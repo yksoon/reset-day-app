@@ -2,6 +2,7 @@ import {
   addDays,
   addMonths,
   differenceInCalendarDays,
+  differenceInMilliseconds,
   eachDayOfInterval,
   endOfMonth,
   format,
@@ -179,6 +180,11 @@ export function getCalendarWeeks(month: string): (string | null)[][] {
   const weeks: (string | null)[][] = [];
   for (let index = 0; index < cells.length; index += 7) weeks.push(cells.slice(index, index + 7));
   return weeks;
+}
+
+/** since 이후 아직 ms가 지나지 않았는지 (캐시 유효기간 판정용) */
+export function isWithinMs(since: Date, ms: number): boolean {
+  return differenceInMilliseconds(new Date(), since) < ms;
 }
 
 export function nowIsoString(): string {

@@ -6,6 +6,8 @@ import { Alert } from 'react-native';
 import {
   AFFILIATE_FETCH_TIMEOUT_MS,
   AFFILIATE_GIST_RAW_URL,
+  AFFILIATE_HEALTHCHECK_CACHE_MS,
+  AFFILIATE_HEALTHCHECK_TIMEOUT_MS,
   AFFILIATE_LOCAL_ENABLED,
   BLOCKED_PURCHASE_URL_PATTERNS,
   COUPANG_APP_SEARCH_DEEPLINK,
@@ -18,6 +20,7 @@ import {
 import type { ConsumableItem } from '@/types/consumable';
 
 import { normalizeName } from './consumable';
+import { isWithinMs } from './date';
 
 /**
  * 쿠팡 파트너스 하이브리드 연결 (안내 팝업 없음)
@@ -250,29 +253,141 @@ async function tryOpen(url: string): Promise<boolean> {
   }
 }
 
+/** 설정 모달 앱 정보에 노출하는 안내 (비공개 릴레이는 앱에서 감지할 수 없어 사용자 안내로 보완) */
+export const PRIVATE_RELAY_TIP =
+  "💡 쿠팡 연결 시 '권한 없음' 화면이 뜨면 iPhone 설정 > iCloud > 비공개 릴레이를 잠시 꺼주세요.";
+
+// ── 단축 링크 사전 헬스체크 ──────────────────────────────────────
+
 /**
- * 구매 버튼 처리 (화면은 이 함수만 호출한다). 안내 팝업 없이 바로 이동한다.
- * - 사용자 링크 / 매칭된 공식 단축 링크: 그대로 연다.
- * - 그 외: 품목명을 조용히 클립보드에 복사(실패해도 무시) → 쿠팡 앱 검색 딥링크
- *   → 실패(앱 미설치) 시에만 쿠팡 홈. (canOpenURL은 Info.plist 스킴 등록이 필요해 쓰지 않는다)
+ * - `ok`: 정상 응답 → 단축 링크를 연다
+ * - `blocked`: 403 / 'Access Denied' / 네트워크 오류 → 단축 링크 대신 쿠팡 앱 딥링크로 우회
+ * - `unknown`: 1.2초 안에 응답이 없음(느린 네트워크) → 판단 불가, 수익을 지키기 위해 단축 링크를 연다
+ */
+export type LinkHealth = 'ok' | 'blocked' | 'unknown';
+
+/** 같은 네트워크에서 탭마다 기다리지 않도록 결과를 잠시 재사용한다 (unknown은 저장하지 않음) */
+let healthCache: { health: Exclude<LinkHealth, 'unknown'>; checkedAt: Date } | null = null;
+
+function isAccessDeniedText(text: string): boolean {
+  return /access denied|사용권한이 없습니다/i.test(text);
+}
+
+/**
+ * 파트너스 단축 링크(link.coupang.com)가 현재 네트워크에서 쿠팡 방화벽에 막히는지 미리 확인한다.
+ * ⚠️ iCloud 비공개 릴레이는 Safari 트래픽만 프록시를 태우므로 이 앱 내부 fetch로는 감지되지 않는다
+ *    (VPN처럼 앱 트래픽까지 막히는 경우만 감지) → PRIVATE_RELAY_TIP 안내로 보완.
+ */
+export async function checkPartnerLinkHealth(url: string): Promise<LinkHealth> {
+  if (healthCache && isWithinMs(healthCache.checkedAt, AFFILIATE_HEALTHCHECK_CACHE_MS)) {
+    return healthCache.health;
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, AFFILIATE_HEALTHCHECK_TIMEOUT_MS);
+
+  let health: LinkHealth;
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: { 'Cache-Control': 'no-cache' },
+    });
+    if (response.status === 403) {
+      health = 'blocked';
+    } else if (response.ok) {
+      health = 'ok';
+    } else {
+      // 403이 아닌 오류 응답: 본문에 방화벽 차단 문구가 있을 때만 차단으로 본다
+      let text = '';
+      try {
+        text = await response.text();
+      } catch {
+        // 본문을 못 읽으면 판단 불가
+      }
+      health = isAccessDeniedText(text) ? 'blocked' : 'unknown';
+    }
+  } catch {
+    health = timedOut ? 'unknown' : 'blocked';
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (health !== 'unknown') healthCache = { health, checkedAt: new Date() };
+  return health;
+}
+
+/** 쿠팡이 차단된 네트워크에서 쿠팡 앱도 없을 때의 마지막 안내 */
+function alertBlocked(url: string) {
+  Alert.alert(
+    '쿠팡 연결이 차단됐어요',
+    'VPN 또는 iCloud 비공개 릴레이가 켜져 있으면 쿠팡 페이지가 열리지 않을 수 있어요.\n잠시 끄고 다시 시도해 주세요.',
+    [
+      { text: '닫기', style: 'cancel' },
+      { text: '그래도 열기', onPress: () => void tryOpen(url) },
+    ],
+  );
+}
+
+/**
+ * 파트너스 단축 링크 열기 (사전 헬스체크 포함).
+ * 차단이 감지되면 Safari 에러 페이지 대신 쿠팡 앱 검색 딥링크로 우회한다.
+ * @returns 실제로 무언가를 열었거나 안내를 띄웠으면 true
+ */
+async function openPartnerLinkSafely(url: string, query: string): Promise<boolean> {
+  const health = await checkPartnerLinkHealth(url);
+  if (health !== 'blocked') return tryOpen(url);
+
+  console.warn('[affiliate] 쿠팡 방화벽 차단 감지 → 앱 딥링크로 우회', url);
+  if (query && (await tryOpen(buildAppSearchDeepLink(query)))) return true;
+  alertBlocked(url);
+  return true;
+}
+
+async function copySilently(text: string) {
+  try {
+    await Clipboard.setStringAsync(text);
+  } catch {
+    // 클립보드 복사는 검색 편의용 — 실패해도 이동은 계속한다
+  }
+}
+
+/**
+ * 구매 버튼 처리 (화면은 이 함수만 호출한다). 정상 경로에서는 안내 팝업 없이 바로 이동한다.
+ * - 사용자 링크 / 매칭된 공식 단축 링크: 사전 헬스체크 → 정상이면 연다, 차단이면 쿠팡 앱 검색으로 우회.
+ * - 그 외: 품목명을 조용히 클립보드에 복사 → 쿠팡 앱 검색 딥링크
+ *   → 실패(앱 미설치) 시에만 쿠팡 홈 (홈 단축 링크도 헬스체크).
+ *   (canOpenURL은 Info.plist 스킴 등록이 필요해 쓰지 않는다)
  * 모든 경로가 실패했을 때만 안내 Alert를 띄운다.
  */
 export async function openPurchaseLink(
   item: Pick<ConsumableItem, 'name' | 'purchaseUrl'>,
 ): Promise<void> {
   const link = resolvePurchaseLink(item);
+  const query = item.name.trim();
 
   if (link.source === 'search') {
-    try {
-      await Clipboard.setStringAsync(link.query);
-    } catch {
-      // 클립보드 복사는 검색 편의용 — 실패해도 이동은 계속한다
-    }
+    await copySilently(link.query);
     if (await tryOpen(link.deepLink)) return;
+    // 쿠팡 앱이 없음 → 홈으로. 앱이 없으니 차단돼도 딥링크 우회는 불가 → 차단이면 안내만 띄운다
+    if (isPartnerShortLink(link.fallbackUrl)) {
+      if ((await checkPartnerLinkHealth(link.fallbackUrl)) === 'blocked') {
+        alertBlocked(link.fallbackUrl);
+        return;
+      }
+    }
     if (await tryOpen(link.fallbackUrl)) return;
     console.warn('[affiliate] 쿠팡 열기 실패', link.deepLink, link.fallbackUrl);
   } else {
-    if (await tryOpen(link.url)) return;
+    const opened = isPartnerShortLink(link.url)
+      ? await openPartnerLinkSafely(link.url, query)
+      : await tryOpen(link.url);
+    if (opened) return;
     console.warn('[affiliate] 링크 열기 실패', link.url);
   }
   Alert.alert('링크를 열 수 없어요', '구매 링크 주소를 확인해 주세요.');

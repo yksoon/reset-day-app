@@ -28,6 +28,7 @@ import {
 } from '@/constants/theme';
 import { useConsumableStore } from '@/store/useConsumableStore';
 import { useSettingsStore, type ThemeMode } from '@/store/useSettingsStore';
+import { PRIVATE_RELAY_TIP } from '@/utils/affiliate';
 import { parseBackup, serializeBackup } from '@/utils/backup';
 import { formatTimeOfDay } from '@/utils/date';
 import {
@@ -386,6 +387,9 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
             알림부터 최대 {MAX_SCHEDULED_NOTIFICATIONS}개까지 미리 예약해 두고, 나머지는 앱을 열 때
             이어서 예약해요.
           </Text>
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          {/* 비공개 릴레이는 Safari만 프록시를 태워 앱에서 감지할 수 없으므로 사용자 안내로 보완 */}
+          <Text style={[styles.tipNote, { color: colors.textTertiary }]}>{PRIVATE_RELAY_TIP}</Text>
         </GlassSurface>
       </View>
     </SheetModal>
@@ -511,6 +515,11 @@ const styles = StyleSheet.create({
   infoNote: {
     fontSize: fontSize.xs,
     lineHeight: 18,
+    paddingBottom: spacing.sm,
+  },
+  tipNote: {
+    fontSize: fontSize.caption,
+    lineHeight: 16,
     paddingBottom: spacing.sm,
   },
 });
