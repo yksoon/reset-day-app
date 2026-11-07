@@ -198,7 +198,7 @@ export default function HomeScreen() {
   };
 
   const handlePurchase = async (item: ConsumableItem) => {
-    const opened = await openPurchaseLink(item);
+    const { opened } = await openPurchaseLink(item);
     if (!opened) Alert.alert('링크를 열 수 없어요', '구매 링크 주소를 확인해 주세요.');
   };
 

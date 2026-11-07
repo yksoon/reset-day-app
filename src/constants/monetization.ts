@@ -10,7 +10,7 @@
 // 쿠팡 파트너스
 // ─────────────────────────────────────────────────────────────
 
-/** 쿠팡 파트너스 트래킹 코드. 검색 링크 뒤에 `&lptag=<ID>`로 붙는다 */
+/** 쿠팡 파트너스 트래킹 코드. 아래 단축 링크들은 모두 이 계정으로 발급된 링크다 */
 export const COUPANG_PARTNER_ID = 'AF6940907';
 
 /**
@@ -34,41 +34,90 @@ export const AFFILIATE_FETCH_TIMEOUT_MS = 4000;
 export const AFFILIATE_LOCAL_ENABLED = true;
 
 /**
- * 2순위 파트너스 단축 링크로 인정하는 주소 접두사.
- * 쿠팡 공식 유니버설 링크라 앱이 설치돼 있으면 쿠팡 앱이 바로 열린다.
- * 이 접두사로 시작하지 않는 키워드 링크(원격·로컬 모두)는 무시한다.
+ * 수익이 집계되는 공식 파트너스 단축 링크의 접두사.
+ * 쿠팡 공식 유니버설 링크라 앱이 설치돼 있으면 쿠팡 앱이 바로 열리고, 트래킹 쿠키가 심어진다.
+ * 이 접두사로 시작하지 않는 키워드 링크·홈 링크(원격·로컬 모두)는 무시한다.
+ *
+ * ⛔ 제휴가 켜져 있을 때 이 접두사 외의 쿠팡 주소는 열지 않는다:
+ *    - `coupang://` 앱 딥링크 → 파트너스 수익 집계 안 됨
+ *    - 웹 검색 URL(m.coupang.com/nm/search·applink 등) → 아이폰 사파리 리다이렉트 중 Akamai 'Access Denied'
  */
 export const COUPANG_PARTNER_LINK_PREFIX = 'https://link.coupang.com/';
 
 /**
- * 3순위(검색 폴백) ① 쿠팡 앱 네이티브 딥링크. `{query}` = URL 인코딩된 품목명.
- * 사파리를 거치지 않고 설치된 쿠팡 앱의 검색 화면으로 바로 연다.
+ * 키워드에 매칭되지 않는 사용자 정의 품목용 '쿠팡 홈' 파트너스 단축 링크 (AF6940907 발급).
+ * 품목명을 클립보드에 복사한 뒤 이 링크를 연다 → 쿠팡 검색창에 붙여넣기만 하면 된다.
+ * 원격 JSON의 `defaultHomeLink`가 있으면 그 값이 우선한다.
  */
-export const COUPANG_APP_SEARCH_DEEPLINK = 'coupang://search?q={query}';
+export const DEFAULT_COUPANG_HOME_LINK = 'https://link.coupang.com/a/iuhxbjtYzs';
 
 /**
- * 3순위(검색 폴백) ② 쿠팡 앱이 없을 때만 여는 웹 검색 주소.
- * 제휴가 켜져 있으면 뒤에 `&lptag=<파트너 ID>`가 붙는다.
- * ⚠️ `m.coupang.com/nm/search`·`applink.coupang.com`은 아이폰 사파리에서 리다이렉트 중
- *    퍼센트 인코딩이 깨져 Akamai 'Access Denied'가 나므로 절대 쓰지 않는다.
+ * 제휴가 꺼져 있을 때(스토어 심사 중 등) 여는 트래킹 없는 쿠팡 홈.
+ * 검색 쿼리가 없는 홈 주소라 리다이렉트 인코딩 문제와 무관하다.
  */
-export const COUPANG_WEB_SEARCH_URL = 'https://www.coupang.com/np/search?component=&q={query}&channel=user';
+export const COUPANG_PLAIN_HOME_URL = 'https://www.coupang.com/';
+
+/** 핵심 8대 품목 공식 파트너스 단축 링크 (AF6940907 발급) */
+const LINK_TOOTHBRUSH = 'https://link.coupang.com/a/iuhzp5dTCS';
+const LINK_SHOWER_FILTER = 'https://link.coupang.com/a/iuhA2toIAS';
+const LINK_KITCHEN_SPONGE = 'https://link.coupang.com/a/iuhCTxkOQ0';
+const LINK_WATER_FILTER = 'https://link.coupang.com/a/iuhDLadTYO';
+const LINK_AIRCON_FILTER = 'https://link.coupang.com/a/iuhFbLtfzg';
+const LINK_LENS_SOLUTION = 'https://link.coupang.com/a/iuhFQqmPKe';
+const LINK_WIPER = 'https://link.coupang.com/a/iuhGGEjiCa';
+const LINK_ENGINE_OIL = 'https://link.coupang.com/a/iuhHJBrZxA';
 
 /**
- * 2순위 키워드별 베스트셀러 단축 링크 슬롯 (원터치 추천 프리셋 8종).
- * 쿠팡 파트너스 > 링크 생성에서 만든 'https://link.coupang.com/a/...' 만 넣는다 (검증된 실제 링크만).
- * 빈 문자열이거나 위 접두사가 아니면 무시되고 3순위 검색 폴백(앱 딥링크 → 웹)으로 연결된다.
- * 품목명에 키워드가 '포함'되면 매칭되며, 여러 개가 겹치면 더 긴 키워드가 우선한다.
+ * 키워드 → 공식 단축 링크 (유사어 포함).
+ * 매칭 규칙(`affiliate.ts`): 품목명·키워드 모두 공백 제거 + 소문자로 정규화한 뒤
+ * 품목명에 키워드가 '포함'되면 매칭, 여러 개가 겹치면 **더 긴 키워드가 우선**한다.
+ *   예) '세면대 필터 교체' → '세면대필터', '공기청정기 필터' → '공기청정기필터'(에어컨 필터 링크)
+ * 띄어쓰기 변형은 정규화로 같아지지만, 원격 Gist에 그대로 옮겨 쓰기 쉽도록 함께 적어 둔다.
+ * 원격 `keywordLinks`와 합쳐지며, 같은 키워드는 원격 값이 우선한다.
  */
-export const COUPANG_KEYWORD_LINKS: Record<string, string> = {
-  칫솔: '',
-  '샤워기 필터': '',
-  수세미: '',
-  '정수기 필터': '',
-  '에어컨 필터': '',
-  렌즈: '',
-  와이퍼: '',
-  엔진오일: '',
+export const DEFAULT_KEYWORD_LINKS: Record<string, string> = {
+  // 칫솔
+  칫솔: LINK_TOOTHBRUSH,
+  전동칫솔: LINK_TOOTHBRUSH,
+  치간칫솔: LINK_TOOTHBRUSH,
+  // 샤워기 필터
+  '샤워기 필터': LINK_SHOWER_FILTER,
+  샤워기필터: LINK_SHOWER_FILTER,
+  샤워기: LINK_SHOWER_FILTER,
+  '세면대 필터': LINK_SHOWER_FILTER,
+  세면대필터: LINK_SHOWER_FILTER,
+  // 주방 수세미
+  '주방 수세미': LINK_KITCHEN_SPONGE,
+  주방수세미: LINK_KITCHEN_SPONGE,
+  수세미: LINK_KITCHEN_SPONGE,
+  행주: LINK_KITCHEN_SPONGE,
+  // 정수기 필터
+  '정수기 필터': LINK_WATER_FILTER,
+  정수기필터: LINK_WATER_FILTER,
+  정수기: LINK_WATER_FILTER,
+  '브리타 필터': LINK_WATER_FILTER,
+  브리타필터: LINK_WATER_FILTER,
+  브리타: LINK_WATER_FILTER,
+  // 에어컨 필터
+  '에어컨 필터': LINK_AIRCON_FILTER,
+  에어컨필터: LINK_AIRCON_FILTER,
+  에어컨: LINK_AIRCON_FILTER,
+  '공기청정기 필터': LINK_AIRCON_FILTER,
+  공기청정기필터: LINK_AIRCON_FILTER,
+  // 렌즈 세척액
+  '렌즈 세척액': LINK_LENS_SOLUTION,
+  렌즈세척액: LINK_LENS_SOLUTION,
+  렌즈: LINK_LENS_SOLUTION,
+  리뉴: LINK_LENS_SOLUTION,
+  // 자동차 와이퍼
+  '자동차 와이퍼': LINK_WIPER,
+  자동차와이퍼: LINK_WIPER,
+  와이퍼: LINK_WIPER,
+  // 자동차 엔진오일
+  '자동차 엔진오일': LINK_ENGINE_OIL,
+  자동차엔진오일: LINK_ENGINE_OIL,
+  엔진오일: LINK_ENGINE_OIL,
+  '엔진 오일': LINK_ENGINE_OIL,
 };
 
 // ─────────────────────────────────────────────────────────────

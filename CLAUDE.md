@@ -236,35 +236,37 @@ export interface ConsumableItem {
 6. 프로덕션 빌드: `npx eas-cli@latest build --profile production`. 이후에도 Expo Go에서는 계속 Mock UI로 동작한다.
 7. `app-ads.txt`를 개발자 웹사이트에 게시한다 (AdMob 콘솔 안내 참고).
 
-### 4.2 쿠팡 파트너스 3단계 하이브리드 매칭 — `src/utils/affiliate.ts`
+### 4.2 쿠팡 파트너스 링크 매칭 ("수익 누수 0%") — `src/utils/affiliate.ts`
 
-구매 버튼 클릭 시 링크 결정 우선순위:
+**원칙: 제휴가 켜져 있으면 공식 파트너스 단축 링크(`https://link.coupang.com/...`, AF6940907 발급)만 연다.**
+- ⛔ `coupang://` 앱 딥링크 금지 — 파트너스 수익이 집계되지 않는다.
+- ⛔ 쿠팡 웹 검색 URL 금지 (`www.coupang.com/np/search`, `m.coupang.com/nm/search`, `applink.coupang.com` 등) — 아이폰 사파리 리다이렉트 중 `%` 인코딩이 깨져 Akamai `Access Denied`(요청하신 페이지의 사용권한이 없습니다)가 난다 (실기기 확인).
+
+구매 버튼 클릭 시 링크 결정 우선순위 (`resolvePurchaseLink` / `openPurchaseLink`):
 
 1. **1순위:** 사용자가 직접 입력한 `item.purchaseUrl`
-2. **2순위:** `AffiliateConfig.isEnabled === true`일 때, 품목명에 포함된 키워드(`'칫솔'`, `'샤워기'` 등)와 매칭되는 **공식 파트너스 단축 링크**(`https://link.coupang.com/...`만 인정) → `Linking.openURL`로 바로 연다 (유니버설 링크 → 쿠팡 앱).
-3. **3순위 (검색 폴백):** 단축 링크가 없을 때 `encodeURIComponent(item.name)`으로
-   1. 쿠팡 앱 딥링크 `coupang://search?q=<품목명>`를 먼저 `openURL` (사파리를 거치지 않음),
-   2. 앱이 없어 `openURL`이 실패(catch)할 때만 웹 `https://www.coupang.com/np/search?component=&q=<품목명>&channel=user`
-      — `isEnabled && partnerTag`이면 뒤에 `&lptag=<partnerTag>`.
-   - `canOpenURL`은 쓰지 않는다 (iOS는 `LSApplicationQueriesSchemes` 등록이 필요하고 Expo Go에서는 불가).
-   - ⛔ **`m.coupang.com/nm/search`·`applink.coupang.com`을 절대 쓰지 않는다.** 아이폰 사파리에서 리다이렉트 중 `%` 인코딩이 깨져 Akamai `Access Denied`(요청하신 페이지의 사용권한이 없습니다)가 난다 (실기기 확인).
+2. **2순위 (Case A, 키워드 매칭):** 품목명과 키워드를 모두 **공백 제거 + 소문자**로 정규화한 뒤, 품목명에 키워드가 **포함**되면 매칭한다. 여러 개가 겹치면 **더 긴 키워드가 우선**한다. 매칭된 공식 단축 링크를 `Linking.openURL`로 바로 연다 (유니버설 링크라 쿠팡 앱이 열린다).
+3. **3순위 (Case B, 목록에 없는 품목):** 품목명을 `expo-clipboard`로 **클립보드에 복사**한 뒤 **쿠팡 홈 공식 단축 링크**(`defaultHomeLink`, 기본 `DEFAULT_COUPANG_HOME_LINK`)를 연다. 트래킹 쿠키는 심어지고, 사용자는 쿠팡 검색창에 붙여넣기만 하면 된다. 복사가 실패해도 링크 열기는 막지 않는다.
+- **제휴 OFF(`isEnabled: false`, 심사 중):** 1순위 외에는 품목명을 복사하고 트래킹 없는 쿠팡 홈 `COUPANG_PLAIN_HOME_URL`(검색어 없는 홈)을 연다.
 
 ```ts
 export interface AffiliateConfig {
   isEnabled: boolean;
-  partnerTag: string;                   // 쿠팡 파트너스 트래킹 코드 'AF6940907'
-  keywordLinks: Record<string, string>; // { '칫솔': 'https://link.coupang.com/...', ... } — 공식 단축 링크만
+  keywordLinks: Record<string, string>; // 로컬 DEFAULT_KEYWORD_LINKS + 원격 keywordLinks 병합 — 공식 단축 링크만
+  defaultHomeLink: string;              // 매칭 실패 시 쿠팡 홈 공식 단축 링크
 }
 ```
 
-- **상수 위치:** `COUPANG_PARTNER_ID`(`'AF6940907'`), `AFFILIATE_GIST_RAW_URL`, `AFFILIATE_LOCAL_ENABLED`, `COUPANG_PARTNER_LINK_PREFIX`, `COUPANG_APP_SEARCH_DEEPLINK`, `COUPANG_WEB_SEARCH_URL`, `COUPANG_KEYWORD_LINKS`(프리셋 8종 슬롯, 검증된 실제 링크만, 빈 값 무시) → `src/constants/monetization.ts`. `affiliate.ts`는 이 값으로 `DEFAULT_AFFILIATE_CONFIG`(로컬 폴백)를 만든다.
-- 검색 폴백 주소는 앱 코드에 고정한다. 원격 JSON의 예전 `searchUrlTemplate` 필드는 무시한다 (예전 캐시에 남아 있어도 영향 없음).
-- **원격 제어:** 스토어 심사 중에는 제휴 링크를 끄고, 통과 후 켤 수 있도록 원격 JSON(`AFFILIATE_GIST_RAW_URL`)을 `fetch`하여 `isEnabled`와 키워드 맵을 가져온다.
-  - 원격 JSON 템플릿: `docs/affiliate-config.sample.json` (프리셋 8종 키워드 슬롯 포함, 빈 값은 무시).
-  - 타임아웃 적용, 실패 시 **로컬 폴백 설정** 사용. 원격(또는 마지막 성공 캐시) 값이 있으면 항상 로컬 값보다 우선한다.
+- **상수 위치 (`src/constants/monetization.ts`):** `COUPANG_PARTNER_ID`(`'AF6940907'`), `AFFILIATE_GIST_RAW_URL`, `AFFILIATE_LOCAL_ENABLED`, `COUPANG_PARTNER_LINK_PREFIX`, `DEFAULT_COUPANG_HOME_LINK`, `COUPANG_PLAIN_HOME_URL`, `DEFAULT_KEYWORD_LINKS`.
+  - `DEFAULT_KEYWORD_LINKS`: 핵심 8대 품목의 실제 단축 링크와 유사어(칫솔/전동칫솔/치간칫솔, 샤워기·세면대 필터, 수세미·행주, 정수기·브리타, 에어컨·공기청정기 필터, 렌즈 세척액·리뉴, 와이퍼, 엔진오일)를 담는다.
+  - `https://link.coupang.com/` 접두사가 아닌 값(원격·로컬 모두)은 무시한다. 새 링크는 반드시 파트너스에서 발급한 실제 링크만 넣는다.
+- **원격 제어:** 스토어 심사 중에는 제휴 링크를 끄고, 통과 후 켤 수 있도록 원격 JSON(`AFFILIATE_GIST_RAW_URL`)을 `fetch`하여 `isEnabled`·`keywordLinks`·`defaultHomeLink`를 가져온다.
+  - 원격 JSON 템플릿: `docs/affiliate-config.sample.json` (실제 9개 링크·유사어 전체 포함 — 그대로 Gist에 붙여넣기).
+  - `isEnabled`·`defaultHomeLink`는 원격 값이 우선한다. `keywordLinks`는 로컬 기본 맵에 원격 맵을 덮어써 병합한다 (원격에 없는 키워드도 로컬 링크로 매칭된다).
+  - 예전 필드(`searchUrlTemplate`, `partnerTag`)는 무시한다. 캐시에는 원격 원본 JSON을 저장하므로, 앱 업데이트로 로컬 링크가 바뀌면 병합이 다시 계산된다.
+  - 타임아웃 적용, 실패 시 **로컬 폴백 설정** 사용. 원격 설정 실패가 앱 사용을 막아서는 안 된다.
   - ⚠️ 로컬 폴백은 **현재 실기기 테스트용으로 `isEnabled: true`**. 심사 제출 전 원격 JSON으로 `false`를 내려주거나 로컬 값을 `false`로 되돌린다.
-  - 원격 설정 실패가 앱 사용을 막아서는 안 된다.
-- 링크 열기는 `expo-linking`의 `Linking.openURL` 사용 (`openPurchaseLink`: 1·2순위는 URL 그대로, 3순위는 앱 딥링크 → 웹 순차 시도).
+- 링크 열기는 `expo-linking`의 `Linking.openURL`, 클립보드는 `expo-clipboard`를 쓴다 (모두 `affiliate.ts` 안에서 처리, 화면은 `openPurchaseLink(item)`만 호출).
 - **동적 버튼 UX:**
   - 기본: 일반 톤 구매 버튼.
   - **D-3 이하(지난 경우 포함)**: 주황/빨간색 강조 + 문구 `[⚡ 최저가로 로켓배송 받기]`.
@@ -371,8 +373,8 @@ graph TD
     P01 --> Q{item.purchaseUrl 있음?}
     Q -->|1순위 Yes| R[사용자 URL]
     Q -->|No| S{AffiliateConfig.isEnabled<br/>&& 키워드 매칭?}
-    S -->|2순위 Yes| T[파트너스 베스트셀러 단축 링크]
-    S -->|3순위 No| U[coupang://search 앱 딥링크<br/>실패 시 www 웹 검색 + lptag]
+    S -->|2순위 Yes| T[품목 공식 단축 링크<br/>link.coupang.com]
+    S -->|3순위 No| U[품목명 클립보드 복사<br/>+ 쿠팡 홈 공식 단축 링크]
     R --> V[expo-linking openURL]
     T --> V
     U --> V
@@ -405,8 +407,8 @@ npx expo-doctor             # 설정/의존성 진단
 
 - [ ] §4.1 'AdMob 실광고 전환 가이드' 수행: `ADMOB_CONFIG` 실제 ID 교체 + `npx expo install react-native-google-mobile-ads` + `app.json` 플러그인/App ID → dev/production build
 - [ ] `monetization.ts`의 `AFFILIATE_GIST_RAW_URL`에 Gist raw URL 설정 → 원격 JSON `isEnabled: false` 상태로 심사 제출 → 승인 후 `true` (원격 미설정 시 `AFFILIATE_LOCAL_ENABLED`를 `false`로)
-- [ ] `lptag` 검색 링크 실적이 쿠팡 파트너스 리포트에 집계되는지 확인 (앱 딥링크 `coupang://search` 경로는 파트너 태그가 없으므로 실적 집계 여부 별도 확인 → 주력 품목은 `link.coupang.com` 단축 링크로 채우기)
-- [ ] 쿠팡 앱 설치/미설치 기기에서 구매 버튼이 각각 앱 검색 화면 / www 웹 검색으로 열리는지 확인
+- [ ] 8대 품목 단축 링크·쿠팡 홈 링크 클릭이 쿠팡 파트너스 리포트(AF6940907)에 집계되는지 확인
+- [ ] 쿠팡 앱 설치/미설치 기기 모두에서 단축 링크가 정상 열리는지, 미매칭 품목은 품목명이 클립보드에 복사되는지 확인
 - [ ] 첫 iOS 빌드에서 `assets/expo.icon` 아이콘이 의도대로 렌더링되는지 확인 (Expo Go에서는 앱 아이콘이 보이지 않음)
 - [ ] 대가성 문구가 메인 푸터·상세 모달에 노출되는지 확인
 - [ ] 새 기기 복원 시나리오에서 `rescheduleAllNotifications`로 알림이 재예약되는지 확인
