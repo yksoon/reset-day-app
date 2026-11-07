@@ -87,8 +87,9 @@ export default function HomeScreen() {
 
   // 상단 여백: 상태바·다이나믹 아일랜드·Expo Go 오버레이와 겹치지 않도록 최소 20pt를 보장한 뒤 여유를 더한다
   const listTopSpace = Math.max(insets.top, MIN_TOP_INSET) + spacing.lg;
-  // 배너는 화면 맨 아래에 고정된 영역(리스트 바깥)이므로, 리스트는 FAB만 피하면 된다
-  const fabBottom = spacing.lg;
+  // 배너는 스크롤 콘텐츠 맨 끝(푸터)에 있으므로 FAB은 홈 인디케이터 바로 위로 내린다
+  const fabBottom = insets.bottom + spacing.lg;
+  // 맨 끝까지 스크롤하면 푸터(배너)가 FAB 위로 올라와 가려지지 않도록
   const listBottomSpace = fabBottom + layout.fabSize + spacing.lg;
 
   // ── 핸들러 ──────────────────────────────────────────────
@@ -176,30 +177,30 @@ export default function HomeScreen() {
 
   const listHeader = (
     <View style={styles.headerArea}>
-      <View style={styles.titleRow}>
-        <View style={styles.titleBox}>
-          <Text style={[styles.appTitle, { color: colors.text }]}>리셋데이</Text>
-          <Text style={[styles.appSubtitle, { color: colors.textSecondary }]}>
-            잊기 쉬운 소모품, 교체할 때 알려드려요
-          </Text>
-        </View>
+      <View style={styles.titleBox}>
+        <Text style={[styles.appTitle, { color: colors.text }]}>리셋데이</Text>
+        <Text style={[styles.appSubtitle, { color: colors.textSecondary }]}>
+          잊기 쉬운 소모품, 교체할 때 알려드려요
+        </Text>
         {/*
-          설정: 애플 순정 앱 스타일 투명 유리 원형 버튼.
-          화면 구석에 고정하지 않고 타이틀 행(스크롤 콘텐츠) 안에 두며, 타이틀·부제 블록 세로 가운데에
-          맞춰 안전 영역 상단에서 충분히 떨어뜨린다 (오른쪽 위 구석 터치 미전달 이슈 회피).
+          설정: 아이콘 + '설정' 텍스트의 투명 유리 캡슐.
+          아이폰 실기기(Expo Go)에서 오른쪽 위 구석은 터치가 앱에 전달되지 않아
+          타이틀 아래 왼쪽(실기기에서 정상 동작이 확인된 자리)에 둔다.
         */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="설정"
           hitSlop={SETTINGS_HIT_SLOP}
-          onPress={() => setSettingsVisible(true)}>
+          onPress={() => setSettingsVisible(true)}
+          style={styles.settingsPressable}>
           {({ pressed }) => (
             <GlassSurface
               variant="clear"
               radius={radius.pill}
               pressed={pressed}
               style={styles.settingsButton}>
-              <Settings size={20} color={colors.onGlass} strokeWidth={2.1} />
+              <Settings size={16} color={colors.onGlass} strokeWidth={2.2} />
+              <Text style={[styles.settingsButtonText, { color: colors.onGlass }]}>설정</Text>
             </GlassSurface>
           )}
         </Pressable>
@@ -310,82 +311,70 @@ export default function HomeScreen() {
     </GlassSurface>
   );
 
-  const listFooter = <AffiliateDisclosure style={styles.disclosure} />;
+  // 리스트 맨 아래 푸터: 대가성 문구 → 배너 광고 (플로팅 없이 스크롤 콘텐츠 끝에 정박)
+  const listFooter = (
+    <View style={styles.footer}>
+      <AffiliateDisclosure />
+      <View style={styles.bannerSlot}>
+        <AdBannerPlaceholder />
+      </View>
+    </View>
+  );
 
   return (
     <View style={styles.root}>
       {/* 배경은 레일·상태바 아래까지 깔고(pointerEvents="none"), 안전 영역은 콘텐츠 컨테이너에만 적용한다 */}
       <AmbientBackground />
-      {/* 콘텐츠 영역: 하단 광고 영역을 제외한 나머지 전체 */}
-      <View style={styles.content}>
-        <FlatList
-          // 단일 FlatList를 유지 → 폴드 접힘/펼침·Split View 리사이즈에도 스크롤 위치 보존
-          data={rows}
-          keyExtractor={(row) => row[0].id}
-          renderItem={({ item: row }) => (
-            <View style={[styles.gridRow, { gap: columnGap }]}>
-              {row.map((item) => (
-                <View key={item.id} style={{ width: itemWidth }}>
-                  <ConsumableCard
-                    item={item}
-                    today={today}
-                    onPress={openEditForm}
-                    onReplace={handleReplace}
-                    onPurchase={handlePurchase}
-                  />
-                </View>
-              ))}
-            </View>
-          )}
-          extraData={`${today}-${columns}-${itemWidth}`}
-          ListHeaderComponent={listHeader}
-          ListEmptyComponent={emptyState}
-          ListFooterComponent={listFooter}
-          ItemSeparatorComponent={Separator}
-          // Edge-to-Edge: 리스트는 콘텐츠 영역 맨 위(상태바 뒤)부터 깔리고,
-          // 여백은 콘텐츠 컨테이너에서만 확보한다 (스크롤 영역을 잘라먹지 않음)
-          style={StyleSheet.absoluteFill}
-          contentContainerStyle={{
-            paddingTop: listTopSpace,
-            paddingLeft,
-            paddingRight,
-            // FAB 아래로 마지막 카드가 가려지지 않도록
-            paddingBottom: listBottomSpace,
-          }}
-          scrollIndicatorInsets={{ top: insets.top }}
-          showsVerticalScrollIndicator={false}
-        />
-
-        {/*
-          상단에는 어떤 고정 오버레이도 두지 않는다 — 콘텐츠가 가로 경계선 없이 화면 맨 위까지 올라간다.
-          FAB: iOS 26+에서는 네이티브 Liquid Glass(렌즈 굴절·interactive), 그 외에는 투명 유리 폴백.
-          가이드: right는 insets.right + 여백 (floatingRight)
-        */}
-        <LiquidGlassButton
-          size={layout.fabSize}
-          accessibilityLabel="새 소모품 추가"
-          onPress={openCreateForm}
-          style={[styles.fab, { right: floatingRight, bottom: fabBottom }]}>
-          <Plus size={28} color={colors.onGlass} strokeWidth={2.4} />
-        </LiquidGlassButton>
-      </View>
+      <FlatList
+        // 단일 FlatList를 유지 → 폴드 접힘/펼침·Split View 리사이즈에도 스크롤 위치 보존
+        data={rows}
+        keyExtractor={(row) => row[0].id}
+        renderItem={({ item: row }) => (
+          <View style={[styles.gridRow, { gap: columnGap }]}>
+            {row.map((item) => (
+              <View key={item.id} style={{ width: itemWidth }}>
+                <ConsumableCard
+                  item={item}
+                  today={today}
+                  onPress={openEditForm}
+                  onReplace={handleReplace}
+                  onPurchase={handlePurchase}
+                />
+              </View>
+            ))}
+          </View>
+        )}
+        extraData={`${today}-${columns}-${itemWidth}`}
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={emptyState}
+        ListFooterComponent={listFooter}
+        ItemSeparatorComponent={Separator}
+        // Edge-to-Edge: 리스트는 화면 맨 위(상태바 뒤)~맨 아래까지 전체에 깔리고,
+        // 여백은 콘텐츠 컨테이너에서만 확보한다 (스크롤 영역을 잘라먹지 않음)
+        style={StyleSheet.absoluteFill}
+        contentContainerStyle={{
+          paddingTop: listTopSpace,
+          paddingLeft,
+          paddingRight,
+          // 끝까지 스크롤했을 때 푸터(배너)가 FAB·홈 인디케이터에 가려지지 않도록
+          paddingBottom: listBottomSpace,
+        }}
+        scrollIndicatorInsets={{ top: insets.top, bottom: insets.bottom }}
+        showsVerticalScrollIndicator={false}
+      />
 
       {/*
-        하단 광고: 떠 있는 필이 아니라 메인 화면 맨 아래에 고정된 영역.
-        리스트와 겹치지 않는 별도 행이며, 홈 인디케이터와 좌우 레일(insets)을 피한다.
+        상단에는 어떤 고정 오버레이도 두지 않는다 — 콘텐츠가 가로 경계선 없이 화면 맨 위까지 올라간다.
+        FAB: iOS 26+에서는 네이티브 Liquid Glass(렌즈 굴절·interactive), 그 외에는 투명 유리 폴백.
+        가이드: right는 insets.right + 여백 (floatingRight), bottom은 홈 인디케이터 위
       */}
-      <View
-        style={[
-          styles.bannerBar,
-          {
-            backgroundColor: colors.background,
-            paddingBottom: insets.bottom,
-            paddingLeft: insets.left,
-            paddingRight: insets.right,
-          },
-        ]}>
-        <AdBannerPlaceholder />
-      </View>
+      <LiquidGlassButton
+        size={layout.fabSize}
+        accessibilityLabel="새 소모품 추가"
+        onPress={openCreateForm}
+        style={[styles.fab, { right: floatingRight, bottom: fabBottom }]}>
+        <Plus size={28} color={colors.onGlass} strokeWidth={2.4} />
+      </LiquidGlassButton>
 
       {/*
         모달은 열 때 마운트 / 닫을 때 언마운트한다.
@@ -421,13 +410,6 @@ const styles = StyleSheet.create({
   gridRow: {
     flexDirection: 'row',
   },
-  content: {
-    flex: 1,
-  },
-  bannerBar: {
-    alignItems: 'center',
-    paddingTop: spacing.xs,
-  },
   headerArea: {
     // 헤더(설정 버튼 포함)가 형제 레이어보다 항상 위에서 터치를 받도록
     zIndex: 20,
@@ -435,13 +417,8 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
   titleBox: {
-    flex: 1,
+    alignItems: 'flex-start',
     gap: spacing.xs,
   },
   appTitle: {
@@ -452,11 +429,19 @@ const styles = StyleSheet.create({
   appSubtitle: {
     fontSize: fontSize.sm,
   },
+  settingsPressable: {
+    marginTop: spacing.sm,
+  },
   settingsButton: {
-    width: layout.touchTarget,
-    height: layout.touchTarget,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: spacing.xs,
+    minHeight: layout.touchTarget,
+    paddingHorizontal: spacing.lg,
+  },
+  settingsButtonText: {
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.semibold,
   },
   summaryCard: {
     padding: spacing.xl,
@@ -550,8 +535,12 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     textAlign: 'center',
   },
-  disclosure: {
+  footer: {
     marginTop: spacing.xxl,
+    gap: spacing.lg,
+  },
+  bannerSlot: {
+    alignItems: 'center',
   },
   fab: {
     position: 'absolute',

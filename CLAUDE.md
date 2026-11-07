@@ -58,7 +58,8 @@
 - **Edge-to-Edge:** 메인 리스트는 상태바 뒤부터 하단 광고 영역 위까지 깔고, 여백은 `contentContainerStyle`로만 준다.
   - 상단 여백은 `Math.max(insets.top, 20) + spacing.lg` 이상 (insets가 0으로 보고되는 환경 대비).
   - **상단에 고정 블러/오버레이를 두지 않는다.** 고정 사각형 블러의 끝선이 스크롤되는 큰 타이틀을 칼로 자른 것처럼 보이게 만든다 (실기기 확인).
-  - **하단 광고(AdMob 배너)는 플로팅이 아니라 메인 화면 맨 아래에 고정된 영역**이다. 리스트 바깥의 별도 행으로 두고 `insets.bottom/left/right`를 피한다. `borderTop` 같은 가로 칼경계선은 긋지 않는다 (배경색으로만 구분).
+  - **AdMob 배너는 플로팅하지 않는다.** 메인 리스트의 `ListFooterComponent`(대가성 문구 아래, 스크롤 콘텐츠 맨 끝)에 정박한다. 화면 위 고정 광고 레이어를 두지 않는다.
+  - FAB은 `bottom: insets.bottom + spacing.lg`(홈 인디케이터 바로 위). 리스트 `paddingBottom`은 끝까지 스크롤했을 때 배너가 FAB에 가리지 않도록 FAB 높이만큼 확보한다.
 - **터치 차단 금지:** 배경·장식용 절대 위치 레이어(`AmbientBackground`, `GlassSurface` 내부 블러/막/하이라이트/테두리)는 반드시 `pointerEvents="none"`. 화면 위에 터치를 받는 투명 레이어를 두지 않는다.
 - **루트 레이아웃은 `Slot`** (단일 화면). 네이티브 `Stack`은 `headerShown: false`여도 숨은 내비게이션 바가 iOS 상단 터치를 가로챌 수 있어 쓰지 않는다. 화면 이동이 필요해지면 `Stack` + `headerShown: false`로 전환하고 상단 터치를 실기기에서 재확인한다.
 - 넉넉한 여백, 큰 라운드(16~28), 명확한 위계의 타이포그래피, 한 화면 한 목적.
@@ -66,7 +67,7 @@
   - 사용자 테마 선택(설정 > 화면 테마: 시스템/라이트/다크)은 `src/store/useSettingsStore.ts`(`reset-day-settings`)에 저장되고,
     `Appearance.setColorScheme()`으로 네이티브(BlurView·pageSheet·GlassView·키보드)까지 함께 덮어쓴다.
 - **오른쪽 위 구석에 핵심 버튼을 두지 않는다.** 실기기(iPhone)에서 이 영역의 터치가 앱에 전달되지 않는 현상을 확인했다. 닫기 버튼은 왼쪽 위.
-  - 예외: 메인 타이틀 행의 `⚙️ 설정` 버튼 — 화면 구석에 고정하지 않고 스크롤 콘텐츠(타이틀 행) 안에서 타이틀·부제 블록 세로 가운데에 둔다 (안전 영역 상단에서 약 38pt 아래). 실기기에서 터치가 안 되면 타이틀 왼쪽/아래로 옮긴다.
+  - 타이틀 오른쪽에 둔 `⚙️` 버튼도 Expo Go 실기기에서 눌리지 않았다 (안전 영역 상단에서 약 38pt 아래였는데도). → `[⚙️ 설정]` 캡슐은 **타이틀·부제 아래 왼쪽**에 둔다.
 - **단일 화면(Single-Screen) 구조 유지:** 하단 탭 바를 두지 않는다. 부가 기능(테마·백업·앱 정보)은 `SettingsModal` 한 곳으로 모은다.
 
 ### iPhone Duo · 폴더블 · 대화면 대응 — `src/utils/useResponsiveLayout.ts`
@@ -155,7 +156,7 @@ export interface ConsumableItem {
 
 ### 3.5 설정 모달 & 1초 JSON 수동 백업/복원 — `src/components/SettingsModal.tsx`
 
-메인 타이틀 우측 `⚙️ 설정` 버튼으로 연다. 섹션 순서: ① 화면 테마(시스템/라이트/다크 세그먼트, `useSettingsStore`에 영구 저장) ② 데이터 백업 및 복원 ③ 앱 정보(버전 `expoConfig.version`, 로컬 알림 안내).
+메인 타이틀 아래 왼쪽 `[⚙️ 설정]` 캡슐 버튼으로 연다. 섹션 순서: ① 화면 테마(시스템/라이트/다크 세그먼트, `useSettingsStore`에 영구 저장) ② 데이터 백업 및 복원 ③ 앱 정보(버전 `expoConfig.version`, 로컬 알림 안내).
 
 ### 3.6 마지막 교체일 입력 — `ItemFormModal` + `src/components/MiniCalendar.tsx`
 
@@ -179,7 +180,7 @@ export interface ConsumableItem {
 ### 4.1 AdMob 광고 (런타임 자동 전환 어댑터) — `src/components/AdComponents.tsx` + `src/utils/admob.ts`
 
 - 화면 코드는 오직 `AdComponents.tsx`의 export만 사용한다 (Props 고정):
-  - `AdBannerPlaceholder` — 메인 화면 맨 아래 고정 광고 영역의 배너 (320×50, 50pt 높이 점유).
+  - `AdBannerPlaceholder` — 메인 리스트 푸터(스크롤 콘텐츠 맨 끝)의 배너 (320×50, 50pt 높이 점유).
   - `InterstitialAdModal` — `오늘 교체 완료` 액션이 **3회 누적**될 때마다 표시되는 전면 광고 (카운터는 store에 persist, 표시 후 0으로 리셋).
 - `src/utils/admob.ts`가 런타임 환경을 감지한다:
   - **Expo Go / 웹 / 패키지 미설치 / 네이티브 모듈 미링크** → `googleMobileAds === null` → Liquid Glass **Mock UI**.
