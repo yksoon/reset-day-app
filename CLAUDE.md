@@ -110,13 +110,16 @@ export interface ConsumableItem {
   cycleDays: number;          // 교체 주기 (일)
   lastReplacedDate: string;   // 마지막 교체일 'YYYY-MM-DD'
   nextReplaceDate: string;    // 다음 교체일 'YYYY-MM-DD' (= lastReplacedDate + cycleDays)
-  notificationId: string | null; // expo-notifications 스케줄 ID
+  notificationIds?: string[]; // expo-notifications 스케줄 ID 목록 (시점별 최대 4개)
+  /** @deprecated v1 단일 ID — 하이드레이션 시 notificationIds로 이전 */
+  notificationId?: string | null;
   purchaseUrl?: string;       // 사용자 지정 구매 링크 (선택)
 }
 ```
 
 - `nextReplaceDate`는 **항상 `lastReplacedDate` + `cycleDays`로 파생 계산**하여 저장한다 (수동 입력 금지).
-- `notificationId`는 기기 종속 값이므로 백업 JSON 복원 / 기기 변경 후에는 신뢰하지 않고 재스케줄 결과로 덮어쓴다.
+- `notificationIds`는 기기 종속 값이므로 백업 JSON 복원 / 기기 변경 후에는 신뢰하지 않고 전체 재예약 결과로 덮어쓴다. 백업 내보내기에는 포함하지 않는다.
+- store `version: 2` + `migrate`: v1의 `notificationId`를 `notificationIds`로 옮긴다. 남아 있던 실제 예약은 전체 재예약(`cancelAll`)에서 함께 정리된다.
 
 ### 3.2 원터치 추천 프리셋 8종 — `src/constants/presets.ts`
 
@@ -136,27 +139,37 @@ export interface ConsumableItem {
 ### 3.3 Store — `src/store/useConsumableStore.ts`
 
 - `zustand` + `persist(createJSONStorage(() => AsyncStorage))`, 저장 키: `reset-day-storage`.
-- 주요 액션(예시): `addItem`, `updateItem`, `removeItem`, `markReplacedToday`, `importItems`, `setNotificationId`.
-- 상태 변경 액션은 **알림 스케줄 변경과 쌍으로** 처리한다 (추가→예약, 수정→취소 후 재예약, 삭제→취소, 교체 완료→취소 후 다음 주기 예약).
+- 주요 액션: `addItem`, `addFromPreset`, `updateItem`, `removeItem`, `markReplacedToday`, `importItems`, `resyncNotifications`.
+- 상태를 바꾸는 액션은 모두 **상태 반영 → `resyncNotifications()`(전체 재예약)** 순서로 처리한다.
+  iOS 64개 한도 때문에 "어떤 알림을 예약할지"는 전체 품목을 함께 보고 정해야 하므로 단건 예약/취소 API를 쓰지 않는다.
+- 재예약 결과를 반영할 때, 그 사이 수정·삭제된 품목(스냅샷과 다른 객체)은 건너뛴다. 그 변경이 다시 요청한 재예약이 최종 상태를 맞춘다.
 - `persist`의 `version` + `migrate`를 사용해 스키마 변경에 대비한다.
 - 하이드레이션 완료 여부(`hasHydrated`)를 노출하여, 하이드레이션 전에 알림 동기화가 실행되지 않도록 한다.
 
 ### 3.4 알림 — `src/utils/notifications.ts`
 
-- 권한 요청, Android 알림 채널 생성, 단건 스케줄/취소, 전체 재동기화를 담당.
-- 알림 시각: `nextReplaceDate` 당일 오전 9시 (로컬 시간, date-fns `setHours`/`setMinutes`로 계산).
-- **`syncAllNotifications(items)` — 기기 변경(마이그레이션) 대비 자동 재동기화**
-  - iCloud/Google 백업으로 새 기기에 `AsyncStorage` 데이터만 복원되면 OS 로컬 알림 스케줄은 유실된다.
-  - 따라서 **앱 최초 마운트 시점(`src/app/_layout.tsx`, 하이드레이션 완료 후)** 에:
-    1. `cancelAllScheduledNotificationsAsync()`로 기존 스케줄을 정리하고,
-    2. 저장된 모든 품목을 순회하며 **미래에 도래할 `nextReplaceDate`** 에 대해서만 알림을 재스케줄링하고,
-    3. 새로 받은 `notificationId`를 store에 일괄 반영한다.
-  - 이미 지난 교체일(D+N)은 예약하지 않는다 (UI에서 '교체 필요'로 표시).
-  - 멱등(idempotent)하게 동작해야 하며, 몇 번 호출되어도 품목당 알림은 1개만 존재해야 한다.
+- 권한 요청, Android 알림 채널 생성, 시점별 문구, 전체 재예약을 담당.
+- **알림 설정** (`useSettingsStore`, `reset-day-settings` v3):
+  `notificationsEnabled`(기본 true) / `notifyDaysBefore`(7·3·1·0 중 1개 이상, 기본 `[3, 0]`) / `notifyHour`·`notifyMinute`(기본 9:00).
+- 알림 시각: 교체일 `daysBefore`일 전 `notifyHour:notifyMinute` (로컬, `getReminderDate()` — date-fns `subDays`/`setHours`/`setMinutes`).
+- 시점별 문구 (`buildReminderContent`):
+  - D-7 `📦 [품목명] 교체 일주일 전이에요! 미리 여분을 준비해 두세요.`
+  - D-3 `🛒 [품목명] 교체 3일 전입니다. 새 소모품을 미리 준비해 볼까요?`
+  - D-1 `⏰ 내일은 [품목명] 교체 날이에요!`
+  - D-Day `✨ 오늘은 [품목명] 교체 날입니다! 상쾌하게 리셋해 보세요.`
+- **`rescheduleAllNotifications(getSnapshot)` — 유일한 예약 경로 (멱등):**
+  1. `cancelAllScheduledNotificationsAsync()`로 기존 예약 전체 정리 (v1 단일 ID 예약 포함),
+  2. `planReminders()`: 마스터 OFF면 0개. 아니면 (품목 × 선택 시점) 중 **미래 시각만** 후보로 모으고,
+  3. **가장 빨리 오는 순서로 최대 60개**(`MAX_SCHEDULED_NOTIFICATIONS`, iOS 64개 한도 방어)만 예약하고,
+  4. itemId별 `notificationIds`를 store에 반영한다.
+  - 직렬 큐 + 요청 병합: 대기 중인 요청이 있으면 합쳐지고, 실행 시점에 최신 품목·설정을 읽는다 (스테퍼 연타 대응).
+  - 60개 밖으로 밀린 알림은 이후 앱 실행·변경 때 다시 계산되어 예약된다.
+- **재예약 트리거:** ① 하이드레이션 완료 후 1회(기기 변경·OS 백업 복원 대비) ② 모든 품목 변경 액션 ③ JSON 복원 ④ 알림 설정 변경(`_layout.tsx`에서 `useSettingsStore.subscribe`).
+- 설정에서 알림을 다시 켜면 권한을 요청하고, 거부 상태면 `Linking.openSettings()` 안내 Alert를 띄운다.
 
 ### 3.5 설정 모달 & 1초 JSON 수동 백업/복원 — `src/components/SettingsModal.tsx`
 
-메인 타이틀 아래 왼쪽 `[⚙️ 설정]` 캡슐 버튼으로 연다. 섹션 순서: ① 화면 테마(시스템/라이트/다크 세그먼트, `useSettingsStore`에 영구 저장) ② 데이터 백업 및 복원 ③ 앱 정보(버전 `expoConfig.version`, 로컬 알림 안내).
+메인 타이틀 아래 왼쪽 `[⚙️ 설정]` 캡슐 버튼으로 연다. 섹션 순서: ① 화면 테마(시스템/라이트/다크 세그먼트, `useSettingsStore`에 영구 저장) ② 푸시 알림 설정(마스터 스위치 · 알림 시점 칩 복수 선택(최소 1개) · 알림 시간 `TimePicker`(프리셋 칩 + 오전/오후 + 시/분 스테퍼, 5분 단위), OFF면 하위 옵션 비활성) ③ 데이터 백업 및 복원 ④ 앱 정보(버전 `expoConfig.version`, 로컬 알림 안내).
 
 ### 3.6 마지막 교체일 입력 — `ItemFormModal` + `src/components/MiniCalendar.tsx`
 
@@ -182,7 +195,7 @@ export interface ConsumableItem {
 
 - 목적: OS 교차 기기 변경(아이폰 ↔ 갤럭시)처럼 OS 백업이 동작하지 않는 경우 대비.
 - **내보내기:** 전체 품목을 `{ app: 'reset-day', version, exportedAt, items }` 형태 JSON 문자열로 직렬화 → `expo-clipboard`로 복사 + `Share` API로 공유 옵션 제공.
-- **가져오기:** 클립보드/입력창의 JSON 붙여넣기 → 스키마 검증(필수 필드, 날짜 형식, `cycleDays > 0`) → 덮어쓰기 확인 Alert → `importItems` → **`syncAllNotifications`로 알림 일괄 재예약.**
+- **가져오기:** 클립보드/입력창의 JSON 붙여넣기 → 스키마 검증(필수 필드, 날짜 형식, `cycleDays > 0`) → 덮어쓰기 확인 Alert → `importItems` → **`rescheduleAllNotifications`로 알림 일괄 재예약.**
 - 잘못된 JSON은 앱을 크래시시키지 않고 사용자 친화적 에러 메시지를 보여준다.
 
 ---
@@ -265,7 +278,7 @@ export interface AffiliateConfig {
 reset-day-app/
 ├── src/
 │   ├── app/                          # Expo Router 라우트 (화면 전용)
-│   │   ├── _layout.tsx               # 루트 레이아웃(Slot): 하이드레이션 대기 → syncAllNotifications, 알림 핸들러 설정
+│   │   ├── _layout.tsx               # 루트 레이아웃(Slot): 하이드레이션 대기 → 전체 알림 재예약, 알림 설정 변경 구독
 │   │   └── index.tsx                 # 메인: 카드 리스트, 프리셋, FAB, 대가성 문구 푸터, 하단 배너
 │   ├── types/
 │   │   └── consumable.ts             # ConsumableItem, ConsumableCategory
@@ -276,21 +289,22 @@ reset-day-app/
 │   │   └── icons.ts                  # 아이콘 키 → lucide 컴포넌트 맵
 │   ├── store/
 │   │   ├── useConsumableStore.ts     # zustand + persist(AsyncStorage), 알림과 쌍으로 동작하는 액션
-│   │   └── useSettingsStore.ts       # 화면 테마 + 리스트 보기 방식·접힌 카테고리 persist, Appearance 오버라이드
+│   │   └── useSettingsStore.ts       # 화면 테마·리스트 보기 방식·접힌 카테고리·알림 설정 persist, Appearance 오버라이드
 │   ├── hooks/
 │   │   └── useToday.ts               # 오늘 날짜 (앱 복귀 시 자정 경과 반영)
 │   ├── utils/
 │   │   ├── useResponsiveLayout.ts    # 4방향 insets + 창 폭 기반 Compact/Expanded, 힌지 정렬 2열 폭, 다이얼로그 배치
 │   │   ├── date.ts                   # date-fns 기반 날짜 계산 (유일한 날짜 로직 위치)
 │   │   ├── consumable.ts             # 품목 생성/검증/정렬/긴급도
-│   │   ├── notifications.ts          # 권한/채널/스케줄(직렬 큐)/syncAllNotifications
+│   │   ├── notifications.ts          # 권한/채널/시점별 문구/rescheduleAllNotifications(직렬 큐·병합·60개 상한)
 │   │   ├── affiliate.ts              # 원격 설정 fetch + 3단계 링크 매칭 + 대가성 문구
 │   │   ├── admob.ts                  # AdMob 런타임 어댑터 (Expo Go 감지 → Mock / 네이티브 → 실광고)
 │   │   └── backup.ts                 # 백업 JSON 직렬화/검증
 │   └── components/
 │       ├── ConsumableCard.tsx        # D-Day 카드, 교체 완료/구매 버튼
 │       ├── ItemFormModal.tsx         # 추가/수정 모달 (+ 대가성 문구)
-│       ├── SettingsModal.tsx         # 설정: 화면 테마 / JSON 백업·복원 / 앱 정보
+│       ├── SettingsModal.tsx         # 설정: 화면 테마 / 푸시 알림 / JSON 백업·복원 / 앱 정보
+│       ├── TimePicker.tsx            # 인라인 알림 시간 선택기 (프리셋·오전/오후·시/분 스테퍼)
 │       ├── SegmentedControl.tsx      # iOS 스타일 세그먼트 스위치
 │       ├── GlassToggle.tsx           # 섹션 헤더용 컴팩트 유리 토글 (임박순 | 카테고리별)
 │       ├── CategorySectionHeader.tsx # 카테고리별 보기 섹션 헤더 (접기/펴기)
@@ -324,10 +338,11 @@ graph TD
     B --> C[zustand persist 하이드레이션<br/>AsyncStorage 'reset-day-storage']
     C -->|OS 백업 복원 데이터 포함| D{hasHydrated?}
     D -->|Yes| E[알림 권한 요청 / Android 채널 생성]
-    E --> F[syncAllNotifications]
+    E --> F[rescheduleAllNotifications]
     F --> F1[기존 스케줄 전체 취소]
-    F1 --> F2[품목 순회: nextReplaceDate가 미래인 항목만<br/>오전 9시 로컬 알림 재예약]
-    F2 --> F3[새 notificationId 일괄 store 반영]
+    F1 --> F2[품목 × 알림 시점 D-7/3/1/0 중 미래 시각만 후보<br/>빠른 순 최대 60개 · 설정 시각에 예약]
+    F2 --> F3[새 notificationIds 일괄 store 반영]
+    S1[SettingsModal 알림 설정 변경<br/>ON/OFF · 시점 · 시각] --> F
     B --> G[affiliate: 원격 JSON fetch<br/>GitHub Gist]
     G -->|성공| G1[AffiliateConfig 적용 + 캐시]
     G -->|실패/타임아웃| G2[로컬 폴백 isEnabled=false]
@@ -335,11 +350,11 @@ graph TD
     D -->|Yes| H[src/app/index.tsx 메인 리스트]
     H --> I[프리셋 원터치 추가 / ItemFormModal]
     I --> J[store.addItem / updateItem<br/>date-fns로 nextReplaceDate 계산]
-    J --> K[scheduleItemNotification]
+    J --> K[resyncNotifications → 전체 재예약]
     J --> C2[(AsyncStorage 자동 저장)]
 
     H --> L[ConsumableCard: '오늘 교체 완료']
-    L --> M[lastReplacedDate=오늘 → 다음 주기 재계산<br/>기존 알림 취소 후 재예약]
+    L --> M[lastReplacedDate=오늘 → 다음 주기 재계산<br/>전체 재예약]
     M --> C2
     M --> N{교체 완료 누적 3회?}
     N -->|Yes| O[InterstitialAdModal Mock 표시 → 카운터 리셋]
@@ -389,4 +404,5 @@ npx expo-doctor             # 설정/의존성 진단
 - [ ] `lptag` 검색 링크 실적이 쿠팡 파트너스 리포트에 집계되는지 확인
 - [ ] 첫 iOS 빌드에서 `assets/expo.icon` 아이콘이 의도대로 렌더링되는지 확인 (Expo Go에서는 앱 아이콘이 보이지 않음)
 - [ ] 대가성 문구가 메인 푸터·상세 모달에 노출되는지 확인
-- [ ] 새 기기 복원 시나리오에서 `syncAllNotifications`로 알림이 재예약되는지 확인
+- [ ] 새 기기 복원 시나리오에서 `rescheduleAllNotifications`로 알림이 재예약되는지 확인
+- [ ] 알림 시점 4개 + 품목 다수일 때 예약 수가 60개를 넘지 않는지 (`getAllScheduledNotificationsAsync`) 확인

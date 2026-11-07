@@ -5,10 +5,20 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { ConsumableCategory } from '@/types/consumable';
 import { isConsumableCategory } from '@/utils/consumable';
+import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  isNotifyDaysBefore,
+  NOTIFY_DAY_OPTIONS,
+  type NotificationPreferences,
+  type NotifyDaysBefore,
+} from '@/utils/notifications';
 
 export const SETTINGS_STORAGE_KEY = 'reset-day-settings';
-/** v2: 메인 리스트 보기 방식(listViewMode)·접힌 카테고리(collapsedCategories) 추가 */
-export const SETTINGS_STORAGE_VERSION = 2;
+/**
+ * v2: 메인 리스트 보기 방식(listViewMode)·접힌 카테고리(collapsedCategories)
+ * v3: 푸시 알림 설정(notificationsEnabled·notifyDaysBefore·notifyHour·notifyMinute)
+ */
+export const SETTINGS_STORAGE_VERSION = 3;
 
 /** 화면 테마: 시스템 설정 따르기 / 항상 라이트 / 항상 다크 */
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -23,6 +33,12 @@ interface PersistedSettings {
   listViewMode: ListViewMode;
   /** 카테고리별 보기에서 접어 둔 카테고리 */
   collapsedCategories: ConsumableCategory[];
+  /** 알림 마스터 스위치 */
+  notificationsEnabled: boolean;
+  /** 알림 시점 (교체일 기준 며칠 전, 1개 이상) */
+  notifyDaysBefore: NotifyDaysBefore[];
+  notifyHour: number;
+  notifyMinute: number;
 }
 
 interface SettingsState extends PersistedSettings {
@@ -30,6 +46,33 @@ interface SettingsState extends PersistedSettings {
   setThemeMode: (mode: ThemeMode) => void;
   setListViewMode: (mode: ListViewMode) => void;
   toggleCategoryCollapsed: (category: ConsumableCategory) => void;
+  setNotificationsEnabled: (enabled: boolean) => void;
+  /** 알림 시점 토글. 마지막 1개를 해제하려 하면 무시하고 false 반환 */
+  toggleNotifyDay: (day: NotifyDaysBefore) => boolean;
+  setNotifyTime: (hour: number, minute: number) => void;
+}
+
+/** 저장된 설정 → 알림 예약용 스냅샷 */
+export function selectNotificationPreferences(state: PersistedSettings): NotificationPreferences {
+  return {
+    enabled: state.notificationsEnabled,
+    daysBefore: state.notifyDaysBefore,
+    hour: state.notifyHour,
+    minute: state.notifyMinute,
+  };
+}
+
+/** 알림 시점은 항상 표시 순서(7 → 3 → 1 → 0)로 정렬해 저장 */
+function sortNotifyDays(days: NotifyDaysBefore[]): NotifyDaysBefore[] {
+  return NOTIFY_DAY_OPTIONS.filter((day) => days.includes(day));
+}
+
+function isValidHour(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 23;
+}
+
+function isValidMinute(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 59;
 }
 
 function isThemeMode(value: unknown): value is ThemeMode {
@@ -56,11 +99,30 @@ function applyThemeMode(mode: ThemeMode) {
 /** 앱 환경설정 (기기 내부 AsyncStorage에 영구 저장) */
 export const useSettingsStore = create<SettingsState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       themeMode: 'system',
       listViewMode: 'urgency',
       collapsedCategories: [],
+      notificationsEnabled: DEFAULT_NOTIFICATION_PREFERENCES.enabled,
+      notifyDaysBefore: [...DEFAULT_NOTIFICATION_PREFERENCES.daysBefore],
+      notifyHour: DEFAULT_NOTIFICATION_PREFERENCES.hour,
+      notifyMinute: DEFAULT_NOTIFICATION_PREFERENCES.minute,
       hasHydrated: false,
+      setNotificationsEnabled: (enabled) => set({ notificationsEnabled: enabled }),
+      toggleNotifyDay: (day) => {
+        const current = get().notifyDaysBefore;
+        if (current.includes(day)) {
+          if (current.length <= 1) return false;
+          set({ notifyDaysBefore: current.filter((value) => value !== day) });
+        } else {
+          set({ notifyDaysBefore: sortNotifyDays([...current, day]) });
+        }
+        return true;
+      },
+      setNotifyTime: (hour, minute) => {
+        if (!isValidHour(hour) || !isValidMinute(minute)) return;
+        set({ notifyHour: hour, notifyMinute: minute });
+      },
       setThemeMode: (mode) => {
         applyThemeMode(mode);
         set({ themeMode: mode });
@@ -81,11 +143,29 @@ export const useSettingsStore = create<SettingsState>()(
         themeMode: state.themeMode,
         listViewMode: state.listViewMode,
         collapsedCategories: state.collapsedCategories,
+        notificationsEnabled: state.notificationsEnabled,
+        notifyDaysBefore: state.notifyDaysBefore,
+        notifyHour: state.notifyHour,
+        notifyMinute: state.notifyMinute,
       }),
-      // 버전과 무관하게 필드별로 검증·기본값 보정 (v1 → v2: 새 필드는 기본값)
+      // 버전과 무관하게 필드별로 검증·기본값 보정 (이전 버전에 없던 필드는 기본값)
       migrate: (persistedState): PersistedSettings => {
         const state = (persistedState ?? {}) as Partial<Record<keyof PersistedSettings, unknown>>;
+        const days = Array.isArray(state.notifyDaysBefore)
+          ? sortNotifyDays(state.notifyDaysBefore.filter(isNotifyDaysBefore))
+          : [];
         return {
+          notificationsEnabled:
+            typeof state.notificationsEnabled === 'boolean'
+              ? state.notificationsEnabled
+              : DEFAULT_NOTIFICATION_PREFERENCES.enabled,
+          notifyDaysBefore: days.length > 0 ? days : [...DEFAULT_NOTIFICATION_PREFERENCES.daysBefore],
+          notifyHour: isValidHour(state.notifyHour)
+            ? state.notifyHour
+            : DEFAULT_NOTIFICATION_PREFERENCES.hour,
+          notifyMinute: isValidMinute(state.notifyMinute)
+            ? state.notifyMinute
+            : DEFAULT_NOTIFICATION_PREFERENCES.minute,
           themeMode: isThemeMode(state.themeMode) ? state.themeMode : 'system',
           listViewMode: isListViewMode(state.listViewMode) ? state.listViewMode : 'urgency',
           collapsedCategories: Array.isArray(state.collapsedCategories)

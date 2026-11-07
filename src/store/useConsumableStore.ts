@@ -5,15 +5,13 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ConsumableDraft, ConsumableItem, ConsumablePreset } from '@/types/consumable';
 import { buildItem, itemToDraft } from '@/utils/consumable';
 import { todayString } from '@/utils/date';
-import {
-  cancelItemNotification,
-  rescheduleItemNotification,
-  scheduleItemNotification,
-  syncAllNotifications,
-} from '@/utils/notifications';
+import { rescheduleAllNotifications } from '@/utils/notifications';
+
+import { selectNotificationPreferences, useSettingsStore } from './useSettingsStore';
 
 export const STORAGE_KEY = 'reset-day-storage';
-export const STORAGE_VERSION = 1;
+/** v2: 품목 알림 ID 단일(notificationId) → 다중(notificationIds) */
+export const STORAGE_VERSION = 2;
 /** '오늘 교체 완료' 누적 N회마다 전면 광고 */
 export const INTERSTITIAL_TRIGGER_COUNT = 3;
 
@@ -33,28 +31,42 @@ interface ConsumableState extends PersistedState {
   markReplacedToday: (id: string) => Promise<{ showInterstitial: boolean }>;
   /** 백업 복원: 전체 덮어쓰기 후 알림 일괄 재예약 */
   importItems: (items: ConsumableItem[]) => Promise<void>;
-  setNotificationId: (id: string, notificationId: string | null) => void;
-  /** 저장된 모든 품목의 알림 재동기화 (앱 시작 / 복원 시) */
+  /**
+   * 저장된 모든 품목의 알림을 현재 알림 설정 기준으로 전체 재예약
+   * (앱 시작 / 품목 변경 / 복원 / 알림 설정 변경 시).
+   */
   resyncNotifications: () => Promise<void>;
+}
+
+/** v1 품목(단일 notificationId) → v2 품목(notificationIds). 실제 예약 정리는 전체 재예약이 담당 */
+function migrateItem(raw: ConsumableItem): ConsumableItem {
+  const { notificationId, ...rest } = raw;
+  const ids = Array.isArray(rest.notificationIds)
+    ? rest.notificationIds.filter((value): value is string => typeof value === 'string')
+    : notificationId
+      ? [notificationId]
+      : [];
+  return { ...rest, notificationIds: ids };
 }
 
 export const useConsumableStore = create<ConsumableState>()(
   persist(
     (set, get) => {
       /**
-       * 비동기 예약 결과 반영. 예약하는 사이 품목이 수정/삭제되었다면
-       * (snapshot이 현재 객체와 다르면) 이 예약은 낡은 것이므로 취소한다.
+       * 상태 변경 후 전체 알림 재예약. iOS 64개 제한 때문에 어떤 알림을 예약할지는
+       * 전체 품목을 함께 보고 정해야 하므로 단건 예약 대신 항상 전체 재예약을 쓴다.
+       * 결과 반영 시 그 사이 수정/삭제된 품목(스냅샷과 다른 객체)은 건너뛴다 —
+       * 해당 변경이 다시 요청한 재예약이 곧 실행되어 최종 상태를 맞춘다.
        */
-      const applyScheduledId = (snapshot: ConsumableItem, notificationId: string | null) => {
-        const current = get().items.find((item) => item.id === snapshot.id);
-        if (current !== snapshot) {
-          if (notificationId) void cancelItemNotification(notificationId);
-          return;
-        }
-        if (current.notificationId === notificationId) return;
+      const resync = async () => {
+        const result = await rescheduleAllNotifications(() => ({
+          items: get().items,
+          preferences: selectNotificationPreferences(useSettingsStore.getState()),
+        }));
+        const snapshot = new Set(result.items);
         set((state) => ({
           items: state.items.map((item) =>
-            item === snapshot ? { ...item, notificationId } : item,
+            snapshot.has(item) ? { ...item, notificationIds: result.ids[item.id] ?? [] } : item,
           ),
         }));
       };
@@ -62,8 +74,7 @@ export const useConsumableStore = create<ConsumableState>()(
       const addItem = async (draft: ConsumableDraft) => {
         const item = buildItem(draft);
         set((state) => ({ items: [...state.items, item] }));
-        const notificationId = await scheduleItemNotification(item);
-        applyScheduledId(item, notificationId);
+        await resync();
         return item;
       };
 
@@ -86,19 +97,18 @@ export const useConsumableStore = create<ConsumableState>()(
         updateItem: async (id, draft) => {
           const previous = get().items.find((item) => item.id === id);
           if (!previous) return;
-          const updated = buildItem(draft, id, previous.notificationId);
+          const updated = buildItem(draft, id, previous.notificationIds);
           set((state) => ({
             items: state.items.map((item) => (item.id === id ? updated : item)),
           }));
-          const notificationId = await rescheduleItemNotification(previous.notificationId, updated);
-          applyScheduledId(updated, notificationId);
+          await resync();
         },
 
         removeItem: async (id) => {
-          const target = get().items.find((item) => item.id === id);
-          if (!target) return;
+          if (!get().items.some((item) => item.id === id)) return;
           set((state) => ({ items: state.items.filter((item) => item.id !== id) }));
-          await cancelItemNotification(target.notificationId);
+          // 전체 취소 후 남은 품목만 재예약 → 삭제된 품목의 알림이 모두 사라진다
+          await resync();
         },
 
         markReplacedToday: async (id) => {
@@ -108,7 +118,7 @@ export const useConsumableStore = create<ConsumableState>()(
           const updated = buildItem(
             { ...itemToDraft(previous), lastReplacedDate: todayString() },
             id,
-            previous.notificationId,
+            previous.notificationIds,
           );
           const nextCount = get().replaceCount + 1;
           const showInterstitial = nextCount >= INTERSTITIAL_TRIGGER_COUNT;
@@ -118,29 +128,16 @@ export const useConsumableStore = create<ConsumableState>()(
             replaceCount: showInterstitial ? 0 : nextCount,
           }));
 
-          const notificationId = await rescheduleItemNotification(previous.notificationId, updated);
-          applyScheduledId(updated, notificationId);
+          await resync();
           return { showInterstitial };
         },
 
         importItems: async (items) => {
-          set({ items: items.map((item) => ({ ...item, notificationId: null })) });
-          await get().resyncNotifications();
+          set({ items: items.map((item) => ({ ...migrateItem(item), notificationIds: [] })) });
+          await resync();
         },
 
-        setNotificationId: (id, notificationId) => {
-          set((state) => ({
-            items: state.items.map((item) => (item.id === id ? { ...item, notificationId } : item)),
-          }));
-        },
-
-        resyncNotifications: async () => {
-          const snapshot = get().items;
-          const scheduled = await syncAllNotifications(snapshot);
-          for (const item of snapshot) {
-            applyScheduledId(item, scheduled[item.id] ?? null);
-          }
-        },
+        resyncNotifications: resync,
       };
     },
     {
@@ -152,10 +149,10 @@ export const useConsumableStore = create<ConsumableState>()(
         replaceCount: state.replaceCount,
       }),
       migrate: (persistedState) => {
-        // v1이 최초 스키마. 이후 버전 변경 시 version 값에 따라 변환 로직을 추가한다.
+        // v1 → v2: notificationId(단일) → notificationIds(다중). 필드별로 검증·보정한다.
         const state = (persistedState ?? {}) as Partial<PersistedState>;
         return {
-          items: Array.isArray(state.items) ? state.items : [],
+          items: Array.isArray(state.items) ? state.items.map(migrateItem) : [],
           replaceCount: typeof state.replaceCount === 'number' ? state.replaceCount : 0,
         };
       },

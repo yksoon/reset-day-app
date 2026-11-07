@@ -1,8 +1,12 @@
 import Constants from 'expo-constants';
 import * as Clipboard from 'expo-clipboard';
+import * as Linking from 'expo-linking';
 import {
   Bell,
+  ChevronDown,
+  ChevronRight,
   ClipboardPaste,
+  Clock,
   Copy,
   Info,
   Moon,
@@ -11,17 +15,34 @@ import {
   Sun,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
-import { fontSize, fontWeight, motion, radius, spacing, useAppTheme } from '@/constants/theme';
+import {
+  fontSize,
+  fontWeight,
+  layout,
+  motion,
+  radius,
+  spacing,
+  useAppTheme,
+} from '@/constants/theme';
 import { useConsumableStore } from '@/store/useConsumableStore';
 import { useSettingsStore, type ThemeMode } from '@/store/useSettingsStore';
 import { parseBackup, serializeBackup } from '@/utils/backup';
-import { NOTIFICATION_HOUR } from '@/utils/date';
+import { formatTimeOfDay } from '@/utils/date';
+import {
+  MAX_SCHEDULED_NOTIFICATIONS,
+  NOTIFY_DAY_LABELS,
+  NOTIFY_DAY_OPTIONS,
+  requestNotificationPermission,
+  type NotifyDaysBefore,
+} from '@/utils/notifications';
 
+import { Chip } from './Chip';
 import { GlassSurface } from './GlassSurface';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { SheetModal } from './SheetModal';
+import { TimePicker } from './TimePicker';
 
 interface SettingsModalProps {
   visible: boolean;
@@ -43,8 +64,9 @@ const THEME_HINT: Record<ThemeMode, string> = {
 };
 
 /**
- * 설정 모달: ① 화면 테마 ② 데이터 백업 및 복원 ③ 앱 정보
+ * 설정 모달: ① 화면 테마 ② 푸시 알림 설정 ③ 데이터 백업 및 복원 ④ 앱 정보
  * 백업/복원은 아이폰 ↔ 갤럭시처럼 OS 백업이 동작하지 않는 기기 변경을 위한 1초 JSON 백업.
+ * 알림 설정을 바꾸면 루트 레이아웃의 구독이 전체 품목 알림을 즉시 재예약한다.
  */
 export function SettingsModal({ visible, onClose }: SettingsModalProps) {
   const { colors } = useAppTheme();
@@ -52,10 +74,51 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
   const importItems = useConsumableStore((state) => state.importItems);
   const themeMode = useSettingsStore((state) => state.themeMode);
   const setThemeMode = useSettingsStore((state) => state.setThemeMode);
+  const notificationsEnabled = useSettingsStore((state) => state.notificationsEnabled);
+  const setNotificationsEnabled = useSettingsStore((state) => state.setNotificationsEnabled);
+  const notifyDaysBefore = useSettingsStore((state) => state.notifyDaysBefore);
+  const toggleNotifyDay = useSettingsStore((state) => state.toggleNotifyDay);
+  const notifyHour = useSettingsStore((state) => state.notifyHour);
+  const notifyMinute = useSettingsStore((state) => state.notifyMinute);
+  const setNotifyTime = useSettingsStore((state) => state.setNotifyTime);
 
   const [importText, setImportText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [timePickerOpen, setTimePickerOpen] = useState(false);
+  const [dayHint, setDayHint] = useState<string | null>(null);
+
+  const notifySummary = notifyDaysBefore.map((day) => NOTIFY_DAY_LABELS[day]).join(' · ');
+
+  const handleToggleNotifications = async (enabled: boolean) => {
+    setDayHint(null);
+    if (!enabled) {
+      // 끄면 전체 재예약에서 예약 대상이 0개가 되어 모든 알림이 취소된다
+      setNotificationsEnabled(false);
+      return;
+    }
+    setNotificationsEnabled(true);
+    const granted = await requestNotificationPermission();
+    if (!granted) {
+      Alert.alert(
+        '알림 권한이 꺼져 있어요',
+        '기기 설정에서 리셋데이 알림을 허용해야 교체 알림을 받을 수 있어요.',
+        [
+          { text: '나중에', style: 'cancel' },
+          { text: '설정 열기', onPress: () => void Linking.openSettings() },
+        ],
+      );
+    }
+  };
+
+  const handleToggleDay = (day: NotifyDaysBefore) => {
+    const toggled = toggleNotifyDay(day);
+    setDayHint(
+      toggled
+        ? null
+        : '알림 시점은 최소 1개를 선택해야 해요. 알림을 모두 끄려면 위 스위치를 꺼주세요.',
+    );
+  };
 
   const handleCopy = async () => {
     try {
@@ -143,7 +206,79 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
         </GlassSurface>
       </View>
 
-      {/* ② 데이터 백업 및 복원 */}
+      {/* ② 푸시 알림 설정 */}
+      <View style={styles.group}>
+        <Text style={[styles.groupTitle, { color: colors.textTertiary }]}>푸시 알림 설정</Text>
+        <GlassSurface style={styles.section}>
+          <View style={styles.switchRow}>
+            <Bell size={18} color={colors.textSecondary} />
+            <View style={styles.flex}>
+              <Text style={[styles.infoLabel, { color: colors.text }]}>알림 받기</Text>
+              <Text style={[styles.switchHint, { color: colors.textTertiary }]}>
+                {notificationsEnabled
+                  ? `${notifySummary} · ${formatTimeOfDay(notifyHour, notifyMinute)}`
+                  : '모든 교체 알림이 꺼져 있어요'}
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel="알림 받기"
+              value={notificationsEnabled}
+              onValueChange={handleToggleNotifications}
+              trackColor={{ true: colors.success, false: colors.input }}
+            />
+          </View>
+
+          {/* 꺼져 있으면 하위 옵션 비활성화 (자리는 유지해 레이아웃이 튀지 않게) */}
+          <View
+            pointerEvents={notificationsEnabled ? 'auto' : 'none'}
+            accessibilityState={{ disabled: !notificationsEnabled }}
+            style={[styles.subOptions, !notificationsEnabled && styles.disabled]}>
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            <Text style={[styles.subLabel, { color: colors.textSecondary }]}>
+              알림 시점 <Text style={{ color: colors.textTertiary }}>(복수 선택)</Text>
+            </Text>
+            <View style={styles.chipRow}>
+              {NOTIFY_DAY_OPTIONS.map((day) => (
+                <Chip
+                  key={day}
+                  label={NOTIFY_DAY_LABELS[day]}
+                  selected={notifyDaysBefore.includes(day)}
+                  onPress={() => handleToggleDay(day)}
+                />
+              ))}
+            </View>
+            {dayHint ? (
+              <Text style={[styles.switchHint, { color: colors.warning }]}>{dayHint}</Text>
+            ) : null}
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`알림 시간 ${formatTimeOfDay(notifyHour, notifyMinute)}`}
+              accessibilityState={{ expanded: timePickerOpen }}
+              onPress={() => setTimePickerOpen((open) => !open)}
+              style={({ pressed }) => [styles.timeRow, { opacity: pressed ? 0.6 : 1 }]}>
+              <Clock size={18} color={colors.textSecondary} />
+              <Text style={[styles.infoLabel, { color: colors.text }]}>알림 시간</Text>
+              <Text style={[styles.timeValue, { color: colors.primary }]}>
+                {formatTimeOfDay(notifyHour, notifyMinute)}
+              </Text>
+              {timePickerOpen ? (
+                <ChevronDown size={18} color={colors.textTertiary} />
+              ) : (
+                <ChevronRight size={18} color={colors.textTertiary} />
+              )}
+            </Pressable>
+            {timePickerOpen ? (
+              <TimePicker hour={notifyHour} minute={notifyMinute} onChange={setNotifyTime} />
+            ) : null}
+          </View>
+        </GlassSurface>
+      </View>
+
+      {/* ③ 데이터 백업 및 복원 */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textTertiary }]}>데이터 백업 및 복원</Text>
         <Text style={[styles.groupDesc, { color: colors.textSecondary }]}>
@@ -234,7 +369,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
         </GlassSurface>
       </View>
 
-      {/* ③ 앱 정보 */}
+      {/* ④ 앱 정보 */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textTertiary }]}>앱 정보</Text>
         <GlassSurface style={styles.infoCard}>
@@ -244,17 +379,12 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
             <Text style={[styles.infoValue, { color: colors.textSecondary }]}>{APP_VERSION}</Text>
           </View>
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
-          <View style={styles.infoRow}>
-            <Bell size={18} color={colors.textSecondary} />
-            <Text style={[styles.infoLabel, { color: colors.text }]}>알림</Text>
-            <Text style={[styles.infoValue, { color: colors.textSecondary }]}>
-              교체일 오전 {NOTIFICATION_HOUR}시
-            </Text>
-          </View>
           <Text style={[styles.infoNote, { color: colors.textSecondary }]}>
             리셋데이는 서버 없이 기기 안에서만 동작해요. 알림은 이 기기에 직접 예약되는 로컬
             알림이라 인터넷이 없어도 울리지만, 기기 설정에서 알림을 꺼두면 받을 수 없어요. 앱을
-            다시 열면 모든 품목의 알림이 자동으로 다시 예약돼요.
+            다시 열면 모든 품목의 알림이 자동으로 다시 예약돼요. 기기 제한 때문에 가장 가까운
+            알림부터 최대 {MAX_SCHEDULED_NOTIFICATIONS}개까지 미리 예약해 두고, 나머지는 앱을 열 때
+            이어서 예약해요.
           </Text>
         </GlassSurface>
       </View>
@@ -319,6 +449,42 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     fontWeight: fontWeight.medium,
     lineHeight: 19,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  switchHint: {
+    fontSize: fontSize.xs,
+    lineHeight: 17,
+    marginTop: spacing.xxs,
+  },
+  subOptions: {
+    gap: spacing.md,
+  },
+  disabled: {
+    opacity: 0.4,
+  },
+  subLabel: {
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.semibold,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  timeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: layout.touchTarget,
+  },
+  timeValue: {
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.semibold,
+    fontVariant: ['tabular-nums'],
   },
   infoCard: {
     paddingHorizontal: spacing.xl,

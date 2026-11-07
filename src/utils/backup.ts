@@ -22,8 +22,8 @@ export function serializeBackup(items: readonly ConsumableItem[]): string {
     app: BACKUP_APP_ID,
     version: BACKUP_VERSION,
     exportedAt: nowIsoString(),
-    // notificationId는 기기 종속 값이므로 내보내지 않는다
-    items: items.map((item) => ({ ...item, notificationId: null })),
+    // 알림 ID는 기기 종속 값이므로 내보내지 않는다 (예전 단일 notificationId 포함)
+    items: items.map(({ notificationId: _legacy, ...item }) => ({ ...item, notificationIds: [] })),
   };
   return JSON.stringify(payload);
 }
@@ -53,7 +53,7 @@ function toDraft(raw: unknown): ConsumableDraft | null {
 /**
  * 붙여넣은 JSON 텍스트를 검증해 품목 배열로 변환한다. 절대 throw하지 않는다.
  * - `{ app, version, items }` 형식과 품목 배열 단독 형식을 모두 허용
- * - nextReplaceDate는 신뢰하지 않고 재계산, notificationId는 null로 초기화
+ * - nextReplaceDate는 신뢰하지 않고 재계산, 알림 ID는 비운다(복원 후 전체 재예약)
  */
 export function parseBackup(text: string): ParseBackupResult {
   const trimmed = text.trim();
@@ -100,7 +100,7 @@ export function parseBackup(text: string): ParseBackupResult {
     let id = typeof rawId === 'string' && rawId.trim() ? rawId : generateId();
     if (usedIds.has(id)) id = generateId();
     usedIds.add(id);
-    items.push(buildItem(draft, id, null));
+    items.push(buildItem(draft, id, []));
   }
 
   return { ok: true, items };

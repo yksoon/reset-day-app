@@ -16,13 +16,21 @@ export interface ConsumableItem {
   lastReplacedDate: string;
   /** 다음 교체일 'YYYY-MM-DD' (= lastReplacedDate + cycleDays, 항상 파생 계산) */
   nextReplaceDate: string;
-  /** expo-notifications 스케줄 ID (기기 종속 값) */
-  notificationId: string | null;
+  /**
+   * expo-notifications 스케줄 ID 목록 (시점별 최대 4개, 기기 종속 값).
+   * 백업 복원·기기 변경 후에는 신뢰하지 않고 전체 재예약 결과로 덮어쓴다.
+   */
+  notificationIds?: string[];
+  /**
+   * @deprecated v1 스키마의 단일 알림 ID. 하이드레이션 시 `notificationIds`로 옮겨지고,
+   * 실제 예약은 전체 재예약(cancelAll)에서 함께 정리된다. 새 코드에서 쓰지 않는다.
+   */
+  notificationId?: string | null;
   /** 사용자 지정 구매 링크 (선택) */
   purchaseUrl?: string;
 }
 
-/** 품목 추가/수정 시 사용자가 입력하는 값. 파생 필드(id, nextReplaceDate, notificationId)는 제외 */
+/** 품목 추가/수정 시 사용자가 입력하는 값. 파생 필드(id, nextReplaceDate, notificationIds)는 제외 */
 export interface ConsumableDraft {
   name: string;
   category: ConsumableCategory;

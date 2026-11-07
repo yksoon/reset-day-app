@@ -43,7 +43,7 @@ export function validateDraft(draft: ConsumableDraft): string | null {
 export function buildItem(
   draft: ConsumableDraft,
   id: string = generateId(),
-  notificationId: string | null = null,
+  notificationIds: string[] = [],
 ): ConsumableItem {
   return {
     id,
@@ -53,7 +53,7 @@ export function buildItem(
     cycleDays: draft.cycleDays,
     lastReplacedDate: draft.lastReplacedDate,
     nextReplaceDate: calcNextReplaceDate(draft.lastReplacedDate, draft.cycleDays),
-    notificationId,
+    notificationIds,
     purchaseUrl: normalizePurchaseUrl(draft.purchaseUrl),
   };
 }

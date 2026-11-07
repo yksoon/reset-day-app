@@ -4,14 +4,53 @@ import { Platform } from 'react-native';
 
 import type { ConsumableItem } from '@/types/consumable';
 
-import { getNotificationDate, isNotificationTimeInFuture } from './date';
+import { formatDisplayDate, getReminderDate, isFutureDateTime } from './date';
 
 /**
  * 로컬 알림 전용 모듈 (원격 푸시 사용 안 함).
- * 모든 스케줄 작업은 직렬 큐로 실행해, 동기화와 단건 예약이 서로 겹쳐 중복 알림이 생기지 않게 한다.
+ *
+ * 품목 하나에 시점별(D-7 / D-3 / D-1 / D-Day) 알림이 여러 개 예약되고, iOS는 앱당 예약 알림이
+ * 64개로 제한되므로 "어떤 알림을 예약할지"는 전체 품목을 함께 보고 결정해야 한다.
+ * 그래서 모든 변경(추가·수정·삭제·교체 완료·복원·알림 설정 변경)은 단건 예약 대신
+ * `rescheduleAllNotifications`로 처리한다:
+ *   1) 기존 예약 전체 취소 → 2) 미래 시점만 후보로 모아 → 3) 가장 빨리 오는 순서로 최대 60개 예약.
+ * 직렬 큐 + 요청 병합(coalescing)으로 연속 호출되어도 마지막 상태 기준으로 한 번만 실행되며 멱등하다.
  */
 
 export const ANDROID_CHANNEL_ID = 'replace-reminder';
+
+/** iOS 로컬 알림 예약 한도(64)보다 여유 있게 */
+export const MAX_SCHEDULED_NOTIFICATIONS = 60;
+
+/** 선택 가능한 알림 시점 (교체일 기준 며칠 전). 표시 순서 = 배열 순서 */
+export const NOTIFY_DAY_OPTIONS = [7, 3, 1, 0] as const;
+export type NotifyDaysBefore = (typeof NOTIFY_DAY_OPTIONS)[number];
+
+export const NOTIFY_DAY_LABELS: Record<NotifyDaysBefore, string> = {
+  7: '일주일 전',
+  3: '3일 전',
+  1: '하루 전',
+  0: '당일',
+};
+
+export function isNotifyDaysBefore(value: unknown): value is NotifyDaysBefore {
+  return (NOTIFY_DAY_OPTIONS as readonly unknown[]).includes(value);
+}
+
+/** 알림 설정 (useSettingsStore에 저장, 예약 시 스냅샷으로 전달) */
+export interface NotificationPreferences {
+  enabled: boolean;
+  daysBefore: readonly NotifyDaysBefore[];
+  hour: number;
+  minute: number;
+}
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  enabled: true,
+  daysBefore: [3, 0],
+  hour: 9,
+  minute: 0,
+};
 
 const isSupported = Platform.OS === 'ios' || Platform.OS === 'android';
 
@@ -41,7 +80,7 @@ export async function ensureAndroidChannel(): Promise<void> {
   try {
     await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
       name: '교체일 알림',
-      description: '소모품 교체일 당일 오전에 알려드려요.',
+      description: '소모품 교체일과 교체 전 미리 알림을 보내드려요.',
       importance: AndroidImportance.HIGH,
     });
   } catch (error) {
@@ -63,79 +102,121 @@ export async function requestNotificationPermission(): Promise<boolean> {
   }
 }
 
-async function scheduleInternal(item: ConsumableItem): Promise<string | null> {
-  if (!isSupported) return null;
-  if (!isNotificationTimeInFuture(item.nextReplaceDate)) return null;
+/** 시점별 맞춤 알림 문구 */
+export function buildReminderContent(
+  item: Pick<ConsumableItem, 'name' | 'nextReplaceDate'>,
+  daysBefore: NotifyDaysBefore,
+): { title: string; body: string } {
+  const due = `교체 예정일: ${formatDisplayDate(item.nextReplaceDate)}`;
+  switch (daysBefore) {
+    case 7:
+      return { title: `📦 ${item.name} 교체 일주일 전이에요! 미리 여분을 준비해 두세요.`, body: due };
+    case 3:
+      return {
+        title: `🛒 ${item.name} 교체 3일 전입니다. 새 소모품을 미리 준비해 볼까요?`,
+        body: due,
+      };
+    case 1:
+      return { title: `⏰ 내일은 ${item.name} 교체 날이에요!`, body: due };
+    case 0:
+      return {
+        title: `✨ 오늘은 ${item.name} 교체 날입니다! 상쾌하게 리셋해 보세요.`,
+        body: "새것으로 바꾼 뒤 앱에서 '오늘 교체 완료'를 눌러주세요.",
+      };
+  }
+}
+
+interface ReminderCandidate {
+  item: ConsumableItem;
+  daysBefore: NotifyDaysBefore;
+  date: Date;
+}
+
+/** 예약 후보: 설정된 모든 시점 중 아직 오지 않은 것만, 빠른 순, 최대 60개 */
+export function planReminders(
+  items: readonly ConsumableItem[],
+  preferences: NotificationPreferences,
+): ReminderCandidate[] {
+  if (!preferences.enabled) return [];
+  const candidates: ReminderCandidate[] = [];
+  for (const item of items) {
+    for (const daysBefore of new Set(preferences.daysBefore)) {
+      const date = getReminderDate(
+        item.nextReplaceDate,
+        daysBefore,
+        preferences.hour,
+        preferences.minute,
+      );
+      if (isFutureDateTime(date)) candidates.push({ item, daysBefore, date });
+    }
+  }
+  candidates.sort((a, b) => a.date.getTime() - b.date.getTime());
+  return candidates.slice(0, MAX_SCHEDULED_NOTIFICATIONS);
+}
+
+async function scheduleCandidate(candidate: ReminderCandidate): Promise<string | null> {
+  const { item, daysBefore, date } = candidate;
   try {
     return await Notifications.scheduleNotificationAsync({
       content: {
-        title: `🔔 오늘은 ${item.name} 교체일이에요`,
-        body: `${item.cycleDays}일 주기가 끝났어요. 새것으로 바꾸고 '오늘 교체 완료'를 눌러주세요!`,
-        data: { itemId: item.id },
+        ...buildReminderContent(item, daysBefore),
+        data: { itemId: item.id, daysBefore },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: getNotificationDate(item.nextReplaceDate),
+        date,
         channelId: ANDROID_CHANNEL_ID,
       },
     });
   } catch (error) {
-    console.warn('[notifications] 예약 실패', item.name, error);
+    console.warn('[notifications] 예약 실패', item.name, daysBefore, error);
     return null;
   }
 }
 
-async function cancelInternal(notificationId: string | null | undefined): Promise<void> {
-  if (!isSupported || !notificationId) return;
-  try {
-    await Notifications.cancelScheduledNotificationAsync(notificationId);
-  } catch (error) {
-    console.warn('[notifications] 취소 실패', error);
-  }
+export interface RescheduleSnapshot {
+  items: readonly ConsumableItem[];
+  preferences: NotificationPreferences;
 }
 
-/** 단건 예약. 교체일 알림 시각이 이미 지났으면 null */
-export function scheduleItemNotification(item: ConsumableItem): Promise<string | null> {
-  return enqueue(() => scheduleInternal(item));
+export interface RescheduleResult {
+  /** 이번 예약에 사용한 품목 스냅샷 (store 반영 시 변경 여부 비교용) */
+  items: readonly ConsumableItem[];
+  /** itemId → 새로 받은 알림 ID 목록 (예약 없음 = 빈 배열) */
+  ids: Record<string, string[]>;
 }
 
-export function cancelItemNotification(notificationId: string | null | undefined): Promise<void> {
-  return enqueue(() => cancelInternal(notificationId));
-}
-
-/** 기존 알림 취소 후 재예약 */
-export function rescheduleItemNotification(
-  previousNotificationId: string | null | undefined,
-  item: ConsumableItem,
-): Promise<string | null> {
-  return enqueue(async () => {
-    await cancelInternal(previousNotificationId);
-    return scheduleInternal(item);
-  });
-}
+let pendingRun: Promise<RescheduleResult> | null = null;
 
 /**
- * 기기 변경(OS 백업 복원) / JSON 복원 대비 전체 재동기화.
- * 1) 기존 스케줄 전체 취소 → 2) 미래 교체일만 재예약 → 3) itemId별 새 notificationId 반환.
- * 몇 번 호출해도 품목당 알림은 최대 1개만 남는다 (멱등).
+ * 전체 알림 재예약 (멱등).
+ * 이미 대기 중인(아직 시작 전) 요청이 있으면 그 요청에 합쳐지고, 실행 시점에 getSnapshot()으로
+ * 최신 품목·설정을 읽으므로 연속 호출(스테퍼 연타 등)도 마지막 상태로 한 번만 처리된다.
  */
-export function syncAllNotifications(
-  items: readonly ConsumableItem[],
-): Promise<Record<string, string | null>> {
-  return enqueue(async () => {
-    const result: Record<string, string | null> = {};
-    if (!isSupported) {
-      for (const item of items) result[item.id] = null;
-      return result;
-    }
+export function rescheduleAllNotifications(
+  getSnapshot: () => RescheduleSnapshot,
+): Promise<RescheduleResult> {
+  if (pendingRun) return pendingRun;
+  const run = enqueue(async (): Promise<RescheduleResult> => {
+    pendingRun = null; // 시작했으므로 이후 요청은 다음 실행으로 예약된다
+    const { items, preferences } = getSnapshot();
+    const ids: Record<string, string[]> = {};
+    for (const item of items) ids[item.id] = [];
+    if (!isSupported) return { items, ids };
+
     try {
+      // 기존 예약 전부 정리 (하위 호환: 예전 단일 notificationId 예약도 함께 취소된다)
       await Notifications.cancelAllScheduledNotificationsAsync();
     } catch (error) {
       console.warn('[notifications] 전체 취소 실패', error);
     }
-    for (const item of items) {
-      result[item.id] = await scheduleInternal(item);
+
+    for (const candidate of planReminders(items, preferences)) {
+      const id = await scheduleCandidate(candidate);
+      if (id) ids[candidate.item.id].push(id);
     }
-    return result;
+    return { items, ids };
   });
+  pendingRun = run;
+  return run;
 }

@@ -67,6 +67,22 @@ export default function RootLayout() {
     })();
   }, [hasHydrated, resyncNotifications]);
 
+  // 알림 설정(ON/OFF·시점·시각)이 바뀌면 전체 품목 알림을 새 기준으로 즉시 재예약한다.
+  // 하이드레이션 이후에만 구독하므로 설정 복원 자체로는 트리거되지 않는다 (위 effect가 1회 동기화).
+  useEffect(() => {
+    if (!hasHydrated) return;
+    return useSettingsStore.subscribe((state, prev) => {
+      if (
+        state.notificationsEnabled !== prev.notificationsEnabled ||
+        state.notifyDaysBefore !== prev.notifyDaysBefore ||
+        state.notifyHour !== prev.notifyHour ||
+        state.notifyMinute !== prev.notifyMinute
+      ) {
+        void resyncNotifications();
+      }
+    });
+  }, [hasHydrated, resyncNotifications]);
+
   if (!hasHydrated) return null;
 
   return (

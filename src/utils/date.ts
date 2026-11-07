@@ -21,7 +21,6 @@ import { ko } from 'date-fns/locale';
 /** 모든 날짜 계산은 이 파일(date-fns)을 통해서만 수행한다. */
 
 export const DATE_FORMAT = 'yyyy-MM-dd';
-export const NOTIFICATION_HOUR = 9;
 
 export function toDateString(date: Date): string {
   return format(date, DATE_FORMAT);
@@ -90,14 +89,42 @@ export function getCycleProgress(
   return Math.min(1, Math.max(0, elapsed / cycleDays));
 }
 
-/** 알림 발송 시각: 교체일 당일 오전 9시 (로컬) */
-export function getNotificationDate(nextReplaceDate: string): Date {
-  return setSeconds(setMinutes(setHours(parseISO(nextReplaceDate), NOTIFICATION_HOUR), 0), 0);
+/** 로컬 시각 지정 (초는 0) */
+function atTime(date: Date, hour: number, minute: number): Date {
+  return setSeconds(setMinutes(setHours(date, hour), minute), 0);
 }
 
-/** 알림 시각이 아직 오지 않았는지 */
-export function isNotificationTimeInFuture(nextReplaceDate: string): boolean {
-  return isAfter(getNotificationDate(nextReplaceDate), new Date());
+/** 알림 발송 시각: 교체일 daysBefore일 전 hour:minute (로컬) */
+export function getReminderDate(
+  nextReplaceDate: string,
+  daysBefore: number,
+  hour: number,
+  minute: number,
+): Date {
+  return atTime(subDays(parseISO(nextReplaceDate), daysBefore), hour, minute);
+}
+
+/** 지금보다 미래 시각인지 */
+export function isFutureDateTime(date: Date): boolean {
+  return isAfter(date, new Date());
+}
+
+/** (9, 0) → '오전 09:00', (20, 30) → '오후 08:30' */
+export function formatTimeOfDay(hour: number, minute: number): string {
+  return format(atTime(startOfToday(), hour, minute), 'a hh:mm', { locale: ko });
+}
+
+export type DayPeriod = 'am' | 'pm';
+
+/** 24시간제 → 오전/오후 + 12시간제 (0시 → 오전 12시, 12시 → 오후 12시) */
+export function to12Hour(hour: number): { period: DayPeriod; hour12: number } {
+  return { period: hour < 12 ? 'am' : 'pm', hour12: hour % 12 === 0 ? 12 : hour % 12 };
+}
+
+/** 오전/오후 + 12시간제 → 24시간제 */
+export function to24Hour(period: DayPeriod, hour12: number): number {
+  const base = hour12 % 12;
+  return period === 'pm' ? base + 12 : base;
 }
 
 /**
