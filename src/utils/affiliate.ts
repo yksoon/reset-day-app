@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
+import { Alert } from 'react-native';
 
 import {
   AFFILIATE_FETCH_TIMEOUT_MS,
@@ -18,11 +19,12 @@ import { normalizeName } from './consumable';
 /**
  * 쿠팡 파트너스 링크 결정 — "수익 누수 0%": 제휴가 켜져 있으면 공식 단축 링크(link.coupang.com)만 연다.
  *
- * 1순위  item.purchaseUrl (사용자가 직접 넣은 링크)
- * 2순위  Case A: 품목명(공백 제거·부분 일치)에 매칭되는 키워드의 공식 단축 링크
- * 3순위  Case B: 매칭 없음 → 품목명을 클립보드에 복사하고 '쿠팡 홈' 공식 단축 링크(defaultHomeLink)
- *        (coupang:// 딥링크는 수익 집계 X, 웹 검색 URL은 사파리 Akamai 차단 → 둘 다 쓰지 않는다)
- * 제휴 OFF(심사 중): 클립보드 복사 + 트래킹 없는 쿠팡 홈
+ * 1순위  item.purchaseUrl (사용자가 직접 넣은 링크) → 바로 열기
+ * 2순위  품목명(공백 제거·부분 일치)에 매칭되는 '단일 상품 상세페이지' 공식 단축 링크 → 바로 열기
+ * 3순위  그 외 모든 품목 → 품목명 클립보드 복사 + 안내 Alert → [쿠팡 열기] 시 '쿠팡 홈' 단축 링크
+ *        (검색 결과 URL 단축 링크·coupang:// 딥링크·웹 검색 URL은 쓰지 않는다:
+ *         아이폰 applink 리다이렉트 Akamai 차단 / 수익 집계 누락)
+ * 제휴 OFF(심사 중): 같은 복사·안내 흐름으로 트래킹 없는 쿠팡 홈
  *
  * 수익화 상수(파트너 ID, Gist URL, 단축 링크·유사어 맵)는 `src/constants/monetization.ts`.
  */
@@ -202,36 +204,49 @@ export function resolvePurchaseLink(
   return { source: 'home', url: config.defaultHomeLink, copyText: name };
 }
 
-export interface OpenPurchaseResult {
-  opened: boolean;
-  /** 클립보드에 복사한 품목명 (홈으로 보낸 경우) */
-  copiedText: string | null;
+/** 링크 열기 (실패 시 사용자에게 안내). 절대 throw하지 않는다 */
+async function openLink(url: string): Promise<void> {
+  try {
+    await Linking.openURL(url);
+  } catch (error) {
+    console.warn('[affiliate] 링크 열기 실패', url, error);
+    Alert.alert('링크를 열 수 없어요', '구매 링크 주소를 확인해 주세요.');
+  }
 }
 
 /**
- * 구매 링크 열기. 홈으로 보낼 때는 먼저 품목명을 클립보드에 복사한다
- * (복사 실패는 링크 열기를 막지 않는다).
+ * 구매 버튼 처리 (화면은 이 함수만 호출한다).
+ * - 사용자 링크 / 키워드에 매칭된 단일 상품 단축 링크: 안내 없이 바로 연다.
+ * - 그 외 모든 품목: 품목명을 클립보드에 복사 → '품목명 복사 완료 📋' 안내 → [쿠팡 열기] 시 홈 링크.
+ *   (제휴 OFF여도 같은 흐름으로, 추적 코드 없는 쿠팡 홈을 연다)
  */
 export async function openPurchaseLink(
   item: Pick<ConsumableItem, 'name' | 'purchaseUrl'>,
-): Promise<OpenPurchaseResult> {
+): Promise<void> {
   const link = resolvePurchaseLink(item);
 
-  let copiedText: string | null = null;
-  if (link.copyText) {
-    try {
-      await Clipboard.setStringAsync(link.copyText);
-      copiedText = link.copyText;
-    } catch (error) {
-      console.warn('[affiliate] 클립보드 복사 실패', error);
-    }
+  if (!link.copyText) {
+    await openLink(link.url);
+    return;
   }
 
+  const name = link.copyText;
+  let copied = false;
   try {
-    await Linking.openURL(link.url);
-    return { opened: true, copiedText };
+    await Clipboard.setStringAsync(name);
+    copied = true;
   } catch (error) {
-    console.warn('[affiliate] 링크 열기 실패', link.url, error);
-    return { opened: false, copiedText };
+    console.warn('[affiliate] 클립보드 복사 실패', error);
   }
+
+  Alert.alert(
+    copied ? '품목명 복사 완료 📋' : '쿠팡에서 검색해 보세요',
+    copied
+      ? `'${name}'이(가) 복사되었어요.\n쿠팡 검색창에 바로 [붙여넣기] 해보세요!`
+      : `쿠팡 검색창에 '${name}'을(를) 입력해 보세요.`,
+    [
+      { text: '취소', style: 'cancel' },
+      { text: '쿠팡 열기', onPress: () => void openLink(link.url) },
+    ],
+  );
 }

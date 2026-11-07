@@ -198,8 +198,8 @@ export default function HomeScreen() {
   };
 
   const handlePurchase = async (item: ConsumableItem) => {
-    const { opened } = await openPurchaseLink(item);
-    if (!opened) Alert.alert('링크를 열 수 없어요', '구매 링크 주소를 확인해 주세요.');
+    // 링크 결정·클립보드 복사·안내 Alert·열기 실패 안내는 모두 affiliate.ts가 처리한다
+    await openPurchaseLink(item);
   };
 
   // ── 렌더 조각 ────────────────────────────────────────────

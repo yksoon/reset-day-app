@@ -241,13 +241,19 @@ export interface ConsumableItem {
 **원칙: 제휴가 켜져 있으면 공식 파트너스 단축 링크(`https://link.coupang.com/...`, AF6940907 발급)만 연다.**
 - ⛔ `coupang://` 앱 딥링크 금지 — 파트너스 수익이 집계되지 않는다.
 - ⛔ 쿠팡 웹 검색 URL 금지 (`www.coupang.com/np/search`, `m.coupang.com/nm/search`, `applink.coupang.com` 등) — 아이폰 사파리 리다이렉트 중 `%` 인코딩이 깨져 Akamai `Access Denied`(요청하신 페이지의 사용권한이 없습니다)가 난다 (실기기 확인).
+- ⛔ **검색 결과 URL(`np/search?q=...`)로 만든 단축 링크도 금지** — `link.coupang.com`이어도 내부적으로 `applink.coupang.com` 리다이렉트를 타서 같은 차단 에러가 난다 (2026-11 실기기 확인). 쿠팡 홈 / 단일 상품 상세페이지 단축 링크만 쓴다.
 
 구매 버튼 클릭 시 링크 결정 우선순위 (`resolvePurchaseLink` / `openPurchaseLink`):
 
 1. **1순위:** 사용자가 직접 입력한 `item.purchaseUrl`
-2. **2순위 (Case A, 키워드 매칭):** 품목명과 키워드를 모두 **공백 제거 + 소문자**로 정규화한 뒤, 품목명에 키워드가 **포함**되면 매칭한다. 여러 개가 겹치면 **더 긴 키워드가 우선**한다. 매칭된 공식 단축 링크를 `Linking.openURL`로 바로 연다 (유니버설 링크라 쿠팡 앱이 열린다).
-3. **3순위 (Case B, 목록에 없는 품목):** 품목명을 `expo-clipboard`로 **클립보드에 복사**한 뒤 **쿠팡 홈 공식 단축 링크**(`defaultHomeLink`, 기본 `DEFAULT_COUPANG_HOME_LINK`)를 연다. 트래킹 쿠키는 심어지고, 사용자는 쿠팡 검색창에 붙여넣기만 하면 된다. 복사가 실패해도 링크 열기는 막지 않는다.
-- **제휴 OFF(`isEnabled: false`, 심사 중):** 1순위 외에는 품목명을 복사하고 트래킹 없는 쿠팡 홈 `COUPANG_PLAIN_HOME_URL`(검색어 없는 홈)을 연다.
+2. **2순위 (단일 상품 링크 매칭):** 품목명과 키워드를 모두 **공백 제거 + 소문자**로 정규화한 뒤, 품목명에 키워드가 **포함**되면 매칭한다. 여러 개가 겹치면 **더 긴 키워드가 우선**한다. 매칭된 단축 링크를 **안내 없이** `Linking.openURL`로 바로 연다.
+3. **3순위 (그 외 모든 품목):**
+   1. `Clipboard.setStringAsync(item.name)`으로 품목명을 복사하고,
+   2. `Alert.alert('품목명 복사 완료 📋', "'<품목명>'이(가) 복사되었어요.\n쿠팡 검색창에 바로 [붙여넣기] 해보세요!", [취소 / 쿠팡 열기])`를 띄운 뒤,
+   3. [쿠팡 열기]를 누르면 **쿠팡 홈 공식 단축 링크**(`defaultHomeLink`, 기본 `DEFAULT_COUPANG_HOME_LINK` = `https://link.coupang.com/a/iuhxbjtYzs`)를 연다.
+   - 복사가 실패하면 '쿠팡에서 검색해 보세요' 안내로 바뀌고, 링크 열기는 막지 않는다.
+- **제휴 OFF(`isEnabled: false`, 심사 중):** 1순위 외에는 같은 복사·안내 흐름으로 트래킹 없는 쿠팡 홈 `COUPANG_PLAIN_HOME_URL`(검색어 없는 홈)을 연다.
+- 링크 열기 실패 안내 Alert까지 `openPurchaseLink`가 처리한다 (화면은 호출만).
 
 ```ts
 export interface AffiliateConfig {
@@ -258,10 +264,10 @@ export interface AffiliateConfig {
 ```
 
 - **상수 위치 (`src/constants/monetization.ts`):** `COUPANG_PARTNER_ID`(`'AF6940907'`), `AFFILIATE_GIST_RAW_URL`, `AFFILIATE_LOCAL_ENABLED`, `COUPANG_PARTNER_LINK_PREFIX`, `DEFAULT_COUPANG_HOME_LINK`, `COUPANG_PLAIN_HOME_URL`, `DEFAULT_KEYWORD_LINKS`.
-  - `DEFAULT_KEYWORD_LINKS`: 핵심 8대 품목의 실제 단축 링크와 유사어(칫솔/전동칫솔/치간칫솔, 샤워기·세면대 필터, 수세미·행주, 정수기·브리타, 에어컨·공기청정기 필터, 렌즈 세척액·리뉴, 와이퍼, 엔진오일)를 담는다.
+  - `DEFAULT_KEYWORD_LINKS`: 현재 **빈 객체 `{}`**. **특정 단일 상품 상세페이지 URL로 만든 단축 링크만** 넣는다. ⛔ 검색 결과 URL(`np/search?q=...`)로 만든 단축 링크는 아이폰에서 `applink.coupang.com` 리다이렉트 차단 에러가 나서 쓰지 않는다 (2026-11 실기기 확인, 8종 제거).
   - `https://link.coupang.com/` 접두사가 아닌 값(원격·로컬 모두)은 무시한다. 새 링크는 반드시 파트너스에서 발급한 실제 링크만 넣는다.
 - **원격 제어:** 스토어 심사 중에는 제휴 링크를 끄고, 통과 후 켤 수 있도록 원격 JSON(`AFFILIATE_GIST_RAW_URL`)을 `fetch`하여 `isEnabled`·`keywordLinks`·`defaultHomeLink`를 가져온다.
-  - 원격 JSON 템플릿: `docs/affiliate-config.sample.json` (실제 9개 링크·유사어 전체 포함 — 그대로 Gist에 붙여넣기).
+  - 원격 JSON 템플릿: `docs/affiliate-config.sample.json` (`defaultHomeLink` + 빈 `keywordLinks` — 그대로 Gist에 붙여넣기).
   - `isEnabled`·`defaultHomeLink`는 원격 값이 우선한다. `keywordLinks`는 로컬 기본 맵에 원격 맵을 덮어써 병합한다 (원격에 없는 키워드도 로컬 링크로 매칭된다).
   - 예전 필드(`searchUrlTemplate`, `partnerTag`)는 무시한다. 캐시에는 원격 원본 JSON을 저장하므로, 앱 업데이트로 로컬 링크가 바뀌면 병합이 다시 계산된다.
   - 타임아웃 적용, 실패 시 **로컬 폴백 설정** 사용. 원격 설정 실패가 앱 사용을 막아서는 안 된다.
@@ -373,8 +379,8 @@ graph TD
     P01 --> Q{item.purchaseUrl 있음?}
     Q -->|1순위 Yes| R[사용자 URL]
     Q -->|No| S{AffiliateConfig.isEnabled<br/>&& 키워드 매칭?}
-    S -->|2순위 Yes| T[품목 공식 단축 링크<br/>link.coupang.com]
-    S -->|3순위 No| U[품목명 클립보드 복사<br/>+ 쿠팡 홈 공식 단축 링크]
+    S -->|2순위 Yes| T[단일 상품 공식 단축 링크<br/>안내 없이 바로 열기]
+    S -->|3순위 No| U[품목명 클립보드 복사 → 안내 Alert<br/>쿠팡 열기 → 쿠팡 홈 공식 단축 링크]
     R --> V[expo-linking openURL]
     T --> V
     U --> V
@@ -407,8 +413,8 @@ npx expo-doctor             # 설정/의존성 진단
 
 - [ ] §4.1 'AdMob 실광고 전환 가이드' 수행: `ADMOB_CONFIG` 실제 ID 교체 + `npx expo install react-native-google-mobile-ads` + `app.json` 플러그인/App ID → dev/production build
 - [ ] `monetization.ts`의 `AFFILIATE_GIST_RAW_URL`에 Gist raw URL 설정 → 원격 JSON `isEnabled: false` 상태로 심사 제출 → 승인 후 `true` (원격 미설정 시 `AFFILIATE_LOCAL_ENABLED`를 `false`로)
-- [ ] 8대 품목 단축 링크·쿠팡 홈 링크 클릭이 쿠팡 파트너스 리포트(AF6940907)에 집계되는지 확인
-- [ ] 쿠팡 앱 설치/미설치 기기 모두에서 단축 링크가 정상 열리는지, 미매칭 품목은 품목명이 클립보드에 복사되는지 확인
+- [ ] 쿠팡 홈 단축 링크(`iuhxbjtYzs`) 경유 구매가 쿠팡 파트너스 리포트(AF6940907)에 집계되는지 확인
+- [ ] 쿠팡 앱 설치/미설치 기기 모두에서 홈 단축 링크가 정상 열리는지, 품목명 복사 안내 후 붙여넣기 검색이 되는지 확인
 - [ ] 첫 iOS 빌드에서 `assets/expo.icon` 아이콘이 의도대로 렌더링되는지 확인 (Expo Go에서는 앱 아이콘이 보이지 않음)
 - [ ] 대가성 문구가 메인 푸터·상세 모달에 노출되는지 확인
 - [ ] 새 기기 복원 시나리오에서 `rescheduleAllNotifications`로 알림이 재예약되는지 확인

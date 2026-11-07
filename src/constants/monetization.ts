@@ -45,8 +45,9 @@ export const AFFILIATE_LOCAL_ENABLED = true;
 export const COUPANG_PARTNER_LINK_PREFIX = 'https://link.coupang.com/';
 
 /**
- * 키워드에 매칭되지 않는 사용자 정의 품목용 '쿠팡 홈' 파트너스 단축 링크 (AF6940907 발급).
- * 품목명을 클립보드에 복사한 뒤 이 링크를 연다 → 쿠팡 검색창에 붙여넣기만 하면 된다.
+ * 기본 구매 링크: '쿠팡 홈' 공식 파트너스 단축 링크 (AF6940907 발급).
+ * 아이폰에서 리다이렉트 오류 없이 쿠팡 앱이 바로 열리는 것을 실기기에서 확인했다.
+ * 키워드 매칭이 없는 모든 품목은 품목명을 클립보드에 복사하고 안내 Alert를 띄운 뒤 이 링크를 연다.
  * 원격 JSON의 `defaultHomeLink`가 있으면 그 값이 우선한다.
  */
 export const DEFAULT_COUPANG_HOME_LINK = 'https://link.coupang.com/a/iuhxbjtYzs';
@@ -57,68 +58,21 @@ export const DEFAULT_COUPANG_HOME_LINK = 'https://link.coupang.com/a/iuhxbjtYzs'
  */
 export const COUPANG_PLAIN_HOME_URL = 'https://www.coupang.com/';
 
-/** 핵심 8대 품목 공식 파트너스 단축 링크 (AF6940907 발급) */
-const LINK_TOOTHBRUSH = 'https://link.coupang.com/a/iuhzp5dTCS';
-const LINK_SHOWER_FILTER = 'https://link.coupang.com/a/iuhA2toIAS';
-const LINK_KITCHEN_SPONGE = 'https://link.coupang.com/a/iuhCTxkOQ0';
-const LINK_WATER_FILTER = 'https://link.coupang.com/a/iuhDLadTYO';
-const LINK_AIRCON_FILTER = 'https://link.coupang.com/a/iuhFbLtfzg';
-const LINK_LENS_SOLUTION = 'https://link.coupang.com/a/iuhFQqmPKe';
-const LINK_WIPER = 'https://link.coupang.com/a/iuhGGEjiCa';
-const LINK_ENGINE_OIL = 'https://link.coupang.com/a/iuhHJBrZxA';
-
 /**
- * 키워드 → 공식 단축 링크 (유사어 포함).
+ * 키워드 → '단일 상품 상세페이지' 공식 단축 링크. 현재는 비어 있다 (모든 품목은 쿠팡 홈 링크로 연결).
+ *
+ * ⚠️ 여기에는 **특정 단일 상품 상세페이지 URL**(예: `https://www.coupang.com/vp/products/...`)로
+ *    만든 단축 링크만 넣는다. **검색 결과 URL(`np/search?q=...`)로 만든 단축 링크는 넣지 않는다.**
+ *    아이폰에서 `applink.coupang.com` 리다이렉트 중 인코딩이 깨져 Akamai 'Access Denied'가 난다
+ *    (2026-11 실기기 확인 → 검색 결과 단축 링크 8종 제거).
+ *
  * 매칭 규칙(`affiliate.ts`): 품목명·키워드 모두 공백 제거 + 소문자로 정규화한 뒤
- * 품목명에 키워드가 '포함'되면 매칭, 여러 개가 겹치면 **더 긴 키워드가 우선**한다.
- *   예) '세면대 필터 교체' → '세면대필터', '공기청정기 필터' → '공기청정기필터'(에어컨 필터 링크)
- * 띄어쓰기 변형은 정규화로 같아지지만, 원격 Gist에 그대로 옮겨 쓰기 쉽도록 함께 적어 둔다.
- * 원격 `keywordLinks`와 합쳐지며, 같은 키워드는 원격 값이 우선한다.
+ * 품목명에 키워드가 '포함'되면 매칭, 여러 개가 겹치면 더 긴 키워드가 우선한다.
+ * 매칭되면 안내 없이 바로 연다. 원격 `keywordLinks`와 합쳐지며, 같은 키워드는 원격 값이 우선한다.
+ *
+ * 예) 칫솔: 'https://link.coupang.com/a/xxxxxxxx',  // ← 단일 상품 상세페이지로 만든 링크
  */
-export const DEFAULT_KEYWORD_LINKS: Record<string, string> = {
-  // 칫솔
-  칫솔: LINK_TOOTHBRUSH,
-  전동칫솔: LINK_TOOTHBRUSH,
-  치간칫솔: LINK_TOOTHBRUSH,
-  // 샤워기 필터
-  '샤워기 필터': LINK_SHOWER_FILTER,
-  샤워기필터: LINK_SHOWER_FILTER,
-  샤워기: LINK_SHOWER_FILTER,
-  '세면대 필터': LINK_SHOWER_FILTER,
-  세면대필터: LINK_SHOWER_FILTER,
-  // 주방 수세미
-  '주방 수세미': LINK_KITCHEN_SPONGE,
-  주방수세미: LINK_KITCHEN_SPONGE,
-  수세미: LINK_KITCHEN_SPONGE,
-  행주: LINK_KITCHEN_SPONGE,
-  // 정수기 필터
-  '정수기 필터': LINK_WATER_FILTER,
-  정수기필터: LINK_WATER_FILTER,
-  정수기: LINK_WATER_FILTER,
-  '브리타 필터': LINK_WATER_FILTER,
-  브리타필터: LINK_WATER_FILTER,
-  브리타: LINK_WATER_FILTER,
-  // 에어컨 필터
-  '에어컨 필터': LINK_AIRCON_FILTER,
-  에어컨필터: LINK_AIRCON_FILTER,
-  에어컨: LINK_AIRCON_FILTER,
-  '공기청정기 필터': LINK_AIRCON_FILTER,
-  공기청정기필터: LINK_AIRCON_FILTER,
-  // 렌즈 세척액
-  '렌즈 세척액': LINK_LENS_SOLUTION,
-  렌즈세척액: LINK_LENS_SOLUTION,
-  렌즈: LINK_LENS_SOLUTION,
-  리뉴: LINK_LENS_SOLUTION,
-  // 자동차 와이퍼
-  '자동차 와이퍼': LINK_WIPER,
-  자동차와이퍼: LINK_WIPER,
-  와이퍼: LINK_WIPER,
-  // 자동차 엔진오일
-  '자동차 엔진오일': LINK_ENGINE_OIL,
-  자동차엔진오일: LINK_ENGINE_OIL,
-  엔진오일: LINK_ENGINE_OIL,
-  '엔진 오일': LINK_ENGINE_OIL,
-};
+export const DEFAULT_KEYWORD_LINKS: Record<string, string> = {};
 
 // ─────────────────────────────────────────────────────────────
 // Google AdMob
