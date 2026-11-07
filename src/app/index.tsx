@@ -11,6 +11,7 @@ import { ConsumableCard } from '@/components/ConsumableCard';
 import { GlassSurface } from '@/components/GlassSurface';
 import { ItemFormModal } from '@/components/ItemFormModal';
 import { ItemIcon } from '@/components/ItemIcon';
+import { LiquidGlassButton } from '@/components/LiquidGlassButton';
 import { CONSUMABLE_PRESETS } from '@/constants/presets';
 import {
   categoryColors,
@@ -346,21 +347,16 @@ export default function HomeScreen() {
 
       {/*
         상단에는 어떤 고정 오버레이도 두지 않는다 — 콘텐츠가 가로 경계선 없이 화면 맨 위까지 올라간다.
-        투명 유리 FAB: 파란 배경 없이 맑은 유리 구슬. 뒤로 카드·글씨가 지나가며 은은하게 비친다.
+        FAB: iOS 26+에서는 네이티브 Liquid Glass(렌즈 굴절·interactive), 그 외에는 투명 유리 폴백.
         가이드: right는 insets.right + 여백 (floatingRight)
       */}
-      <Pressable
-        accessibilityRole="button"
+      <LiquidGlassButton
+        size={layout.fabSize}
         accessibilityLabel="새 소모품 추가"
         onPress={openCreateForm}
-        style={({ pressed }) => [
-          styles.fab,
-          { right: floatingRight, bottom: fabBottom, transform: [{ scale: pressed ? 0.94 : 1 }] },
-        ]}>
-        <GlassSurface variant="clear" radius={layout.fabSize / 2} style={styles.fabSurface}>
-          <Plus size={28} color={colors.onGlass} strokeWidth={2.4} />
-        </GlassSurface>
-      </Pressable>
+        style={[styles.fab, { right: floatingRight, bottom: fabBottom }]}>
+        <Plus size={28} color={colors.onGlass} strokeWidth={2.4} />
+      </LiquidGlassButton>
 
       {/* 하단 배너: 전폭 띠 대신 하단에 떠 있는 리퀴드 글래스 필. 홈 인디케이터·좌우 레일을 피한다 */}
       <GlassSurface
@@ -407,11 +403,6 @@ const styles = StyleSheet.create({
   },
   bannerPill: {
     position: 'absolute',
-  },
-  fabSurface: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   headerArea: {
     gap: spacing.lg,

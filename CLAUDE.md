@@ -51,6 +51,7 @@
   - `card` (기본): 콘텐츠 카드·요약 대시보드·추천 카드. 반투명 화이트 `0.72` + 헤어라인 보더 + 미세한 그림자 → 가독성 최우선.
   - `clear`: 떠 있는 컨트롤(FAB `+`, 백업·복원 캡슐, 카테고리 칩, 하단 광고 필). `BlurView`(65, light) + 맑은 화이트 `0.45` + 쨍한 테두리 `rgba(255,255,255,0.85)` + 상단 하이라이트 + 드롭 섀도우(0.12 / 16). 아이콘·글자는 `colors.onGlass`(라이트 `#111827`, 다크 `#FFFFFF`). **파란 배경으로 칠하지 않는다.**
   - `thick`: 모달·다이얼로그.
+  - **원형 플로팅 버튼(FAB)은 `LiquidGlassButton`** — iOS 26+에서 `expo-glass-effect`의 네이티브 `GlassView`(UIGlassEffect, `isInteractive`)를 쓰고, `isLiquidGlassAvailable() && isGlassEffectAPIAvailable()`가 false이거나 '투명도 줄이기'가 켜져 있으면 `GlassSurface clear`로 폴백한다.
   - 선택된 칩: `fillColor={colors.chipSelected}` — 메일 앱 '모든 메일' 칩처럼 차콜 `#1C1C1E` + 흰 글씨 (다크 모드는 반전).
   - 카드 안 보조 박스(통계·입력창·보조 버튼·진행 바 트랙)는 `colors.input`(iOS tertiarySystemFill 톤의 아주 옅은 필).
   - iOS만 `BlurView` 사용. Android는 블러 없이 `*Fallback`(불투명도↑)으로 폴백 — SDK 58 Android 블러는 `BlurTargetView`가 필요하고 리스트 성능 비용이 크다.
@@ -230,6 +231,7 @@ reset-day-app/
 │       ├── AdComponents.tsx          # AdBannerPlaceholder, InterstitialAdModal (Mock)
 │       ├── AffiliateDisclosure.tsx   # 공정위 대가성 문구 (11px 회색)
 │       ├── GlassSurface.tsx          # Liquid Glass 공통 표면: card / clear / thick (iOS 블러 / Android 폴백)
+│       ├── LiquidGlassButton.tsx     # 원형 버튼: iOS 26+ 네이티브 GlassView / 그 외 GlassSurface 폴백
 │       ├── AmbientBackground.tsx     # 화이트-실버 미세 세로 그라데이션 배경
 │       ├── SheetModal.tsx            # 모달 공용 레이아웃 (iOS 시스템 pageSheet / Android 단일 트리 시트↔힌지 회피 카드)
 │       ├── AppIcon.tsx / ItemIcon.tsx # 아이콘 키 렌더링 / 원형 아이콘
