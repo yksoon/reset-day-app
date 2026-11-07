@@ -6,93 +6,104 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { glass, glassShadow, radius as radiusTokens, useAppTheme } from '@/constants/theme';
 
 /**
- * Liquid Glass 공통 표면.
- *  ① BlurView (systemUltraThinMaterial, intensity 55~75) — 뒤 배경을 뽀얗게 굴절
- *  ② 낮은 알파의 반투명 막 (라이트 0.30) — 투명함 유지
- *  ③ 안쪽 상단 Specular 하이라이트 그라데이션 — 유리 두께감
- *  ④ 1px 빛 반사 테두리 rgba(255,255,255,0.65)
- *  ⑤ 부드러운 그림자 (iOS)
+ * Apple 순정 앱 스타일 Liquid Glass 표면.
+ *
+ * - `card`  : 콘텐츠 카드. 반투명 화이트(0.72) + 헤어라인 보더 + 미세한 그림자 → 가독성 최우선
+ * - `clear` : 떠 있는 컨트롤(FAB·캡슐 버튼·칩·광고 필). BlurView(65, light) + 맑은 화이트(0.45)
+ *             + 쨍한 화이트 테두리(0.85) + 상단 하이라이트 + 부드러운 드롭 섀도우
+ *             → 스크롤되는 카드·글씨가 뒤로 지나가며 은은하게 비치고 블러된다
+ * - `thick` : 모달·다이얼로그
  *
  * Android: expo-blur는 별도 BlurTargetView가 필요하고 리스트에서 비용이 커서,
- * 블러 없이 불투명도를 높인 반투명 폴백으로 렌더링한다.
+ * 블러 없이 불투명도를 높인 폴백으로 렌더링한다.
  */
 
 const SUPPORTS_BLUR = Platform.OS === 'ios';
 
+export type GlassVariant = 'card' | 'clear' | 'thick';
+
 export interface GlassSurfaceProps extends ViewProps {
-  /** BlurView intensity (iOS) */
+  variant?: GlassVariant;
+  /** BlurView intensity (iOS). 기본값은 variant별 토큰 */
   intensity?: number;
   radius?: number;
-  /** 'thick': 모달·다이얼로그처럼 가독성이 중요한 곳 */
-  variant?: 'regular' | 'thick';
   /** 눌림 상태 (막을 조금 더 밝게) */
   pressed?: boolean;
   shadow?: boolean;
-  /** 빛 반사 테두리 표시 (상태바 블러처럼 경계선이 없어야 하는 곳은 false) */
-  bordered?: boolean;
-  /** 상단 Specular 하이라이트 표시 */
-  specular?: boolean;
-  /** 막 색상 직접 지정 (브랜드 컬러 유리: FAB 등) */
-  tintColor?: string;
+  /** 막 색상 직접 지정 (선택된 칩 등 불투명 캡슐) */
+  fillColor?: string;
 }
 
 export function GlassSurface({
-  intensity = glass.card,
+  variant = 'card',
+  intensity,
   radius = radiusTokens.xl,
-  variant = 'regular',
   pressed = false,
   shadow = true,
-  bordered = true,
-  specular = true,
-  tintColor,
+  fillColor,
   style,
   children,
   ...rest
 }: GlassSurfaceProps) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const gradientId = `spec${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
 
   let fill: string;
-  if (tintColor) fill = tintColor;
-  else if (pressed) fill = colors.glassFillPressed;
-  else if (SUPPORTS_BLUR) fill = variant === 'thick' ? colors.glassFillThick : colors.glassFill;
-  else fill = variant === 'thick' ? colors.glassFillFallbackThick : colors.glassFillFallback;
+  let border: string;
+  let borderWidth: number;
+  let blurIntensity: number;
+  if (variant === 'clear') {
+    fill = pressed ? colors.clearFillPressed : SUPPORTS_BLUR ? colors.clearFill : colors.clearFillFallback;
+    border = colors.clearBorder;
+    borderWidth = 1;
+    blurIntensity = intensity ?? glass.clear;
+  } else if (variant === 'thick') {
+    fill = SUPPORTS_BLUR ? colors.thickFill : colors.thickFillFallback;
+    border = colors.cardBorder;
+    borderWidth = StyleSheet.hairlineWidth;
+    blurIntensity = intensity ?? glass.modal;
+  } else {
+    fill = pressed ? colors.cardFillPressed : SUPPORTS_BLUR ? colors.cardFill : colors.cardFillFallback;
+    border = colors.cardBorder;
+    borderWidth = StyleSheet.hairlineWidth;
+    blurIntensity = intensity ?? glass.card;
+  }
+  if (fillColor) fill = fillColor;
+
+  const showSpecular = variant === 'clear' && !fillColor;
 
   return (
     <View
-      style={[{ borderRadius: radius }, shadow && SUPPORTS_BLUR && glassShadow(colors, isDark), style]}
+      style={[
+        { borderRadius: radius },
+        shadow && SUPPORTS_BLUR && glassShadow(colors, variant === 'clear' ? 'clear' : 'card'),
+        style,
+      ]}
       {...rest}>
       <View style={[StyleSheet.absoluteFill, styles.noTouch, { borderRadius: radius, overflow: 'hidden' }]}>
-        {SUPPORTS_BLUR ? (
-          <BlurView
-            intensity={intensity}
-            tint={isDark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'}
-            style={StyleSheet.absoluteFill}
-          />
+        {SUPPORTS_BLUR && !fillColor ? (
+          <BlurView intensity={blurIntensity} tint={colors.blurTint} style={StyleSheet.absoluteFill} />
         ) : null}
         <View style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} />
-        {specular ? (
+        {showSpecular ? (
           <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
             <Defs>
               <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#FFFFFF" stopOpacity={colors.glassSpecular} />
-                <Stop offset="0.42" stopColor="#FFFFFF" stopOpacity={0} />
+                <Stop offset="0" stopColor="#FFFFFF" stopOpacity={colors.clearSpecular} />
+                <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0} />
               </LinearGradient>
             </Defs>
             <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradientId})`} />
           </Svg>
         ) : null}
       </View>
-      {bordered ? (
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            styles.noTouch,
-            styles.highlight,
-            { borderRadius: radius, borderColor: colors.glassBorder },
-          ]}
-        />
-      ) : null}
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          styles.noTouch,
+          { borderRadius: radius, borderColor: fillColor ? 'transparent' : border, borderWidth },
+        ]}
+      />
       {children}
     </View>
   );
@@ -101,8 +112,5 @@ export function GlassSurface({
 const styles = StyleSheet.create({
   noTouch: {
     pointerEvents: 'none',
-  },
-  highlight: {
-    borderWidth: 1,
   },
 });

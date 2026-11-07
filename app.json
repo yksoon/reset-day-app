@@ -7,7 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "resetdayapp",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#EEF2F8",
+    "backgroundColor": "#F4F5F7",
     "ios": {
       "icon": "./assets/expo.icon",
       "supportsTablet": true
@@ -31,11 +31,11 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#EEF2F8",
+          "backgroundColor": "#F4F5F7",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 180,
           "dark": {
-            "backgroundColor": "#080B12",
+            "backgroundColor": "#0C0D10",
             "image": "./assets/images/splash-icon.png"
           }
         }

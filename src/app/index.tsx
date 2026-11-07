@@ -11,7 +11,6 @@ import { ConsumableCard } from '@/components/ConsumableCard';
 import { GlassSurface } from '@/components/GlassSurface';
 import { ItemFormModal } from '@/components/ItemFormModal';
 import { ItemIcon } from '@/components/ItemIcon';
-import { StatusBarBlur } from '@/components/StatusBarBlur';
 import { CONSUMABLE_PRESETS } from '@/constants/presets';
 import {
   categoryColors,
@@ -175,7 +174,10 @@ export default function HomeScreen() {
         <Text style={[styles.appSubtitle, { color: colors.textSecondary }]}>
           잊기 쉬운 소모품, 교체할 때 알려드려요
         </Text>
-        {/* 오른쪽 위 구석은 기기에 따라 터치가 앱에 전달되지 않아 왼쪽에 배치한다 */}
+        {/*
+          애플 순정 '선택' 버튼 스타일의 투명 유리 캡슐.
+          오른쪽 위 구석은 실기기에서 터치가 앱에 전달되지 않아 왼쪽에 둔다.
+        */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="백업 및 복원"
@@ -183,15 +185,12 @@ export default function HomeScreen() {
           style={styles.backupPressable}>
           {({ pressed }) => (
             <GlassSurface
-              intensity={glass.chip}
+              variant="clear"
               radius={radius.pill}
               pressed={pressed}
-              shadow={false}
               style={styles.backupButton}>
-              <DatabaseBackup size={16} color={colors.textSecondary} />
-              <Text style={[styles.backupButtonText, { color: colors.textSecondary }]}>
-                백업 · 복원
-              </Text>
+              <DatabaseBackup size={16} color={colors.onGlass} />
+              <Text style={[styles.backupButtonText, { color: colors.onGlass }]}>백업 · 복원</Text>
             </GlassSurface>
           )}
         </Pressable>
@@ -203,15 +202,11 @@ export default function HomeScreen() {
           <Text style={[styles.summaryText, { color: summaryColor }]}>{summaryText}</Text>
           <View style={styles.statRow}>
             {stats.map((stat) => (
-              <GlassSurface
-                key={stat.label}
-                intensity={glass.chip}
-                radius={radius.lg}
-                shadow={false}
-                style={styles.statPill}>
+              // 카드 안의 보조 박스: iOS 순정 그룹 셀처럼 아주 옅은 시스템 필
+              <View key={stat.label} style={[styles.statPill, { backgroundColor: colors.input }]}>
                 <Text style={[styles.statValue, { color: stat.color }]}>{stat.value}</Text>
                 <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{stat.label}</Text>
-              </GlassSurface>
+              </View>
             ))}
           </View>
         </GlassSurface>
@@ -349,10 +344,11 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
       />
 
-      {/* 상태바 뒤 소프트 블러 (경계선 없음, 세로 레일 모드에서는 top=0이라 렌더링 안 함) */}
-      <StatusBarBlur height={insets.top} />
-
-      {/* 브랜드 컬러 리퀴드 글래스 FAB — 가이드: right는 insets.right + 여백 (floatingRight) */}
+      {/*
+        상단에는 어떤 고정 오버레이도 두지 않는다 — 콘텐츠가 가로 경계선 없이 화면 맨 위까지 올라간다.
+        투명 유리 FAB: 파란 배경 없이 맑은 유리 구슬. 뒤로 카드·글씨가 지나가며 은은하게 비친다.
+        가이드: right는 insets.right + 여백 (floatingRight)
+      */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="새 소모품 추가"
@@ -361,17 +357,14 @@ export default function HomeScreen() {
           styles.fab,
           { right: floatingRight, bottom: fabBottom, transform: [{ scale: pressed ? 0.94 : 1 }] },
         ]}>
-        <GlassSurface
-          radius={layout.fabSize / 2}
-          intensity={glass.chip}
-          tintColor={colors.glassTint}
-          style={styles.fabSurface}>
-          <Plus size={28} color={colors.onPrimary} strokeWidth={2.6} />
+        <GlassSurface variant="clear" radius={layout.fabSize / 2} style={styles.fabSurface}>
+          <Plus size={28} color={colors.onGlass} strokeWidth={2.4} />
         </GlassSurface>
       </Pressable>
 
       {/* 하단 배너: 전폭 띠 대신 하단에 떠 있는 리퀴드 글래스 필. 홈 인디케이터·좌우 레일을 피한다 */}
       <GlassSurface
+        variant="clear"
         radius={radius.xl}
         style={[
           styles.bannerPill,
@@ -496,7 +489,7 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xs,
   },
   presetRow: {
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.md,
     gap: spacing.sm,
   },
   presetCard: {
@@ -518,7 +511,8 @@ const styles = StyleSheet.create({
     fontWeight: fontWeight.medium,
   },
   filterRow: {
-    paddingVertical: spacing.xs,
+    // 가로 ScrollView는 세로로 잘리므로 유리 캡슐 그림자가 보일 만큼 여유를 준다
+    paddingVertical: spacing.md,
     gap: spacing.sm,
   },
   separator: {

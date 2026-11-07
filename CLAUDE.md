@@ -44,14 +44,19 @@
 6. 작업 완료 전 `npx tsc --noEmit` 와 `npx expo lint` 를 통과시킨다.
 7. 비즈니스 로직(날짜 계산, 알림, 제휴 링크)은 컴포넌트에 직접 쓰지 말고 `src/utils/` 또는 store 액션으로 분리한다.
 
-### UI 톤 — Liquid Glass
-- **배경:** 화면마다 `AmbientBackground`(은은한 파스텔/네온 컬러 오브)를 깐다. 단색 배경 금지.
-- **표면:** 카드·요약 배너·통계 박스·칩·버튼·FAB·광고 필·모달 등 모든 표면은 `GlassSurface`를 사용한다. 직접 `backgroundColor: '#fff'`나 회색 단색 박스를 만들지 않는다.
-  - 공식: `systemUltraThinMaterial` 블러(intensity 55~75) + **낮은 알파 막(라이트 0.30)** + 안쪽 상단 Specular 그라데이션 + 1px `rgba(255,255,255,0.65)` 테두리 + 은은한 그림자.
-  - 브랜드 컬러 유리(FAB·선택 칩)는 `tintColor={colors.glassTint}`.
-- **Edge-to-Edge:** 메인 리스트는 화면 전체(상태바 뒤~맨 아래)에 깔고, 여백은 `contentContainerStyle`로만 준다. 상태바 영역은 경계선 없는 `StatusBarBlur`(블러 + 페이드), 하단 배너는 전폭 띠가 아닌 **플로팅 유리 필**. `borderTop`/`borderBottom` 같은 가로 칼경계선 금지.
-  - iOS만 `BlurView` 사용. Android는 블러 없이 `glassFillFallback`(불투명도↑)으로 폴백 — SDK 58 Android 블러는 `BlurTargetView`가 필요하고 리스트 성능 비용이 크다.
-  - 모달/다이얼로그처럼 가독성이 중요한 곳은 `variant="thick"`.
+### UI 톤 — Apple 순정 앱(iOS Mail) 스타일 Liquid Glass
+- **배경:** 깨끗하고 차분한 화이트-실버(`#FAFAFC`→`#F4F5F7`, 다크 `#0C0D10`). **알록달록한 컬러 오브·원색 배경 금지.**
+  유리 효과는 배경색이 아니라 "스크롤되는 콘텐츠가 떠 있는 투명 유리 컨트롤 뒤로 지나갈 때" 드러난다.
+- **표면은 모두 `GlassSurface`** — 용도에 따라 variant를 고른다. 직접 `backgroundColor: '#fff'` 카드나 불투명 원색 버튼을 만들지 않는다.
+  - `card` (기본): 콘텐츠 카드·요약 대시보드·추천 카드. 반투명 화이트 `0.72` + 헤어라인 보더 + 미세한 그림자 → 가독성 최우선.
+  - `clear`: 떠 있는 컨트롤(FAB `+`, 백업·복원 캡슐, 카테고리 칩, 하단 광고 필). `BlurView`(65, light) + 맑은 화이트 `0.45` + 쨍한 테두리 `rgba(255,255,255,0.85)` + 상단 하이라이트 + 드롭 섀도우(0.12 / 16). 아이콘·글자는 `colors.onGlass`(라이트 `#111827`, 다크 `#FFFFFF`). **파란 배경으로 칠하지 않는다.**
+  - `thick`: 모달·다이얼로그.
+  - 선택된 칩: `fillColor={colors.chipSelected}` — 메일 앱 '모든 메일' 칩처럼 차콜 `#1C1C1E` + 흰 글씨 (다크 모드는 반전).
+  - 카드 안 보조 박스(통계·입력창·보조 버튼·진행 바 트랙)는 `colors.input`(iOS tertiarySystemFill 톤의 아주 옅은 필).
+  - iOS만 `BlurView` 사용. Android는 블러 없이 `*Fallback`(불투명도↑)으로 폴백 — SDK 58 Android 블러는 `BlurTargetView`가 필요하고 리스트 성능 비용이 크다.
+- **Edge-to-Edge:** 메인 리스트는 화면 전체(상태바 뒤~맨 아래)에 깔고, 여백은 `contentContainerStyle`로만 준다.
+  - **상단에 고정 블러/오버레이를 두지 않는다.** 고정 사각형 블러의 끝선이 스크롤되는 큰 타이틀을 칼로 자른 것처럼 보이게 만든다 (실기기 확인).
+  - 하단 배너는 전폭 띠가 아닌 **플로팅 유리 필**. `borderTop`/`borderBottom` 같은 가로 칼경계선 금지.
 - 넉넉한 여백, 큰 라운드(16~28), 명확한 위계의 타이포그래피, 한 화면 한 목적.
 - 라이트/다크 모드는 `theme.ts`의 토큰으로 대응한다.
 - **오른쪽 위 구석에 핵심 버튼을 두지 않는다.** 실기기(iPhone)에서 이 영역의 터치가 앱에 전달되지 않는 현상을 확인했다. 닫기 버튼은 왼쪽 위.
@@ -224,9 +229,8 @@ reset-day-app/
 │       ├── BackupModal.tsx           # JSON 내보내기/가져오기
 │       ├── AdComponents.tsx          # AdBannerPlaceholder, InterstitialAdModal (Mock)
 │       ├── AffiliateDisclosure.tsx   # 공정위 대가성 문구 (11px 회색)
-│       ├── GlassSurface.tsx          # Liquid Glass 공통 표면 (iOS 블러 / Android 폴백)
-│       ├── AmbientBackground.tsx     # 컬러 오브 배경 6개 (SVG 방사형 그라데이션)
-│       ├── StatusBarBlur.tsx         # 상태바 뒤 경계선 없는 소프트 블러
+│       ├── GlassSurface.tsx          # Liquid Glass 공통 표면: card / clear / thick (iOS 블러 / Android 폴백)
+│       ├── AmbientBackground.tsx     # 화이트-실버 미세 세로 그라데이션 배경
 │       ├── SheetModal.tsx            # 모달 공용 레이아웃 (iOS 시스템 pageSheet / Android 단일 트리 시트↔힌지 회피 카드)
 │       ├── AppIcon.tsx / ItemIcon.tsx # 아이콘 키 렌더링 / 원형 아이콘
 │       └── Chip.tsx                  # 선택형 칩

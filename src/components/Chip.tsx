@@ -13,7 +13,7 @@ interface ChipProps {
   disabled?: boolean;
 }
 
-/** 선택형 칩. 리퀴드 글래스 알약 — 선택 시 브랜드 컬러 유리 */
+/** 선택형 칩. 비선택은 투명 유리 캡슐, 선택은 차콜 캡슐 + 흰 글씨 (다크 모드는 반전) */
 export function Chip({ label, selected = false, onPress, icon, disabled = false }: ChipProps) {
   const { colors } = useAppTheme();
 
@@ -23,7 +23,7 @@ export function Chip({ label, selected = false, onPress, icon, disabled = false 
       <Text
         style={[
           styles.label,
-          { color: selected ? colors.onPrimary : colors.textSecondary },
+          { color: selected ? colors.onChipSelected : colors.onGlass },
           selected && styles.labelSelected,
         ]}>
         {label}
@@ -39,13 +39,14 @@ export function Chip({ label, selected = false, onPress, icon, disabled = false 
       onPress={onPress}
       style={({ pressed }) => ({ opacity: disabled ? 0.45 : pressed ? 0.7 : 1 })}>
       {({ pressed }) => (
-        // 선택 여부와 무관하게 같은 유리 표면 — 선택 시 브랜드 컬러 유리로 물든다
+        // 비선택: 투명 유리 캡슐 / 선택: 메일 앱 '모든 메일' 칩처럼 차분한 차콜 캡슐
+        // (같은 GlassSurface를 유지하고 막 색만 바꿔 선택 전환 시 다시 마운트하지 않는다)
         <GlassSurface
+          variant="clear"
           intensity={glass.chip}
           radius={radius.pill}
           pressed={pressed}
-          tintColor={selected ? colors.glassTint : undefined}
-          shadow={false}
+          fillColor={selected ? colors.chipSelected : undefined}
           style={styles.chip}>
           {content}
         </GlassSurface>

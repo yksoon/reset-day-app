@@ -3,24 +3,35 @@ import { useColorScheme, type ViewStyle } from 'react-native';
 import type { ConsumableCategory } from '@/types/consumable';
 
 /**
- * 리셋데이 디자인 토큰 — Liquid Glass (글래스모피즘)
- * 은은한 컬러 오브(AmbientBackground) 위에 반투명 유리 표면(GlassSurface)을 얹는 구조.
+ * 리셋데이 디자인 토큰 — Apple 순정 앱 스타일 Liquid Glass
+ *
+ * 배경은 깨끗한 화이트-실버(다크: 거의 검정) 단색 계열로 차분하게 두고,
+ * 유리 효과는 "스크롤되는 콘텐츠가 떠 있는 투명 유리 컨트롤 뒤로 지나갈 때" 드러나게 한다.
+ *  - 콘텐츠 카드: 가독성 우선의 반투명 화이트 (card)
+ *  - 플로팅 컨트롤(FAB·캡슐 버튼·칩·광고 필): 맑은 투명 유리 (clear)
  */
 
 const light = {
   primary: '#2F7BF6',
   primarySoft: 'rgba(47, 123, 246, 0.12)',
   onPrimary: '#FFFFFF',
-  background: '#E8EDF7',
+  /** 배경: 위는 거의 흰색, 아래로 갈수록 은은한 실버 */
+  background: '#F4F5F7',
+  backgroundTop: '#FAFAFC',
   /** 불투명 표면이 꼭 필요한 곳 (거의 사용하지 않음) */
   card: '#FFFFFF',
-  /** 카드 안의 입력창·보조 버튼·진행 바 트랙: 회색 대신 반투명 흰 유리 */
-  input: 'rgba(255, 255, 255, 0.42)',
-  border: 'rgba(20, 32, 56, 0.08)',
-  text: '#131824',
-  textSecondary: '#475266',
-  textTertiary: '#838EA1',
-  disclosure: '#8B95A5',
+  /** 카드 안 보조 영역(입력창·통계 박스·보조 버튼·진행 바 트랙): iOS tertiarySystemFill 톤 */
+  input: 'rgba(118, 118, 128, 0.08)',
+  border: 'rgba(17, 24, 39, 0.08)',
+  text: '#111827',
+  textSecondary: '#4B5563',
+  textTertiary: '#8E8E93',
+  disclosure: '#8E8E93',
+  /** 투명 유리 위 아이콘·글자 (FAB의 +, 캡슐 버튼 글자) */
+  onGlass: '#111827',
+  /** 선택된 칩: 메일 앱 '모든 메일' 칩 스타일 */
+  chipSelected: '#1C1C1E',
+  onChipSelected: '#FFFFFF',
   success: '#0FA874',
   successSoft: 'rgba(15, 168, 116, 0.14)',
   warning: '#F57F00',
@@ -31,26 +42,31 @@ const light = {
   adBackground: 'rgba(110, 124, 150, 0.14)',
   adText: '#838EA1',
 
-  // ── Glass ─────────────────────────────
-  /** iOS: BlurView 위에 얹는 반투명 막 — 낮은 알파 + 강한 블러 = 투명하지만 뒤가 뽀얗게 굴절되는 유리 */
-  glassFill: 'rgba(255, 255, 255, 0.30)',
-  glassFillPressed: 'rgba(255, 255, 255, 0.48)',
-  /** 모달·다이얼로그처럼 가독성이 중요한 두꺼운 유리 */
-  glassFillThick: 'rgba(255, 255, 255, 0.50)',
-  /** Android 등 블러 미사용 환경의 폴백 (블러가 없으니 가독성을 위해 불투명도를 높임) */
-  glassFillFallback: 'rgba(255, 255, 255, 0.66)',
-  glassFillFallbackThick: 'rgba(255, 255, 255, 0.88)',
-  /** 유리 가장자리의 빛 반사(Specular) 테두리 */
-  glassBorder: 'rgba(255, 255, 255, 0.65)',
-  /** 유리 안쪽 상단 하이라이트 그라데이션 시작 불투명도 */
-  glassSpecular: 0.38,
-  glassShadow: '#1B2A4A',
-  /** 브랜드 컬러 유리 (FAB·선택된 칩) */
-  glassTint: 'rgba(47, 123, 246, 0.62)',
+  // ── Glass: 콘텐츠 카드 (가독성 우선) ─────────
+  cardFill: 'rgba(255, 255, 255, 0.72)',
+  cardFillPressed: 'rgba(255, 255, 255, 0.88)',
+  /** 얇고 고급스러운 헤어라인 보더 */
+  cardBorder: 'rgba(17, 24, 39, 0.06)',
+  cardShadowOpacity: 0.05,
+  /** Android(블러 없음) 카드 */
+  cardFillFallback: 'rgba(255, 255, 255, 0.92)',
 
-  /** 배경 컬러 오브 — 블루 / 바이올렛 / 시안 / 코랄 / 스카이 / 민트 */
-  orbs: ['#4F8DFF', '#9B6BFF', '#1FD1C8', '#FF7A6B', '#38BDF8', '#34E0A1'],
-  orbOpacity: 0.78,
+  // ── Glass: 플로팅 컨트롤 (맑은 투명 유리) ─────
+  clearFill: 'rgba(255, 255, 255, 0.45)',
+  clearFillPressed: 'rgba(255, 255, 255, 0.65)',
+  /** 쨍한 화이트 하이라이트 테두리 */
+  clearBorder: 'rgba(255, 255, 255, 0.85)',
+  clearShadowOpacity: 0.12,
+  clearFillFallback: 'rgba(255, 255, 255, 0.82)',
+  /** 유리 안쪽 상단 하이라이트 그라데이션 시작 불투명도 */
+  clearSpecular: 0.5,
+
+  // ── Glass: 모달·다이얼로그 ───────────────────
+  thickFill: 'rgba(250, 250, 252, 0.82)',
+  thickFillFallback: 'rgba(250, 250, 252, 0.97)',
+
+  glassShadow: '#000000',
+  blurTint: 'light' as 'light' | 'dark',
 };
 
 export type ThemeColors = typeof light;
@@ -59,14 +75,19 @@ const dark: ThemeColors = {
   primary: '#4C93FF',
   primarySoft: 'rgba(76, 147, 255, 0.18)',
   onPrimary: '#FFFFFF',
-  background: '#080B12',
-  card: '#171A23',
-  input: 'rgba(255, 255, 255, 0.08)',
+  background: '#0C0D10',
+  backgroundTop: '#111216',
+  card: '#1C1C1E',
+  input: 'rgba(118, 118, 128, 0.2)',
   border: 'rgba(255, 255, 255, 0.08)',
-  text: '#F1F3F7',
-  textSecondary: '#AEB7C4',
-  textTertiary: '#7C8696',
-  disclosure: '#7C8696',
+  text: '#F5F5F7',
+  textSecondary: '#AEAEB2',
+  textTertiary: '#8E8E93',
+  disclosure: '#8E8E93',
+  onGlass: '#FFFFFF',
+  /** 다크 배경에서는 차콜이 묻히므로 반전 (밝은 캡슐 + 검은 글씨) */
+  chipSelected: '#F2F2F7',
+  onChipSelected: '#1C1C1E',
   success: '#2FD08A',
   successSoft: 'rgba(47, 208, 138, 0.16)',
   warning: '#FF9F2E',
@@ -77,19 +98,24 @@ const dark: ThemeColors = {
   adBackground: 'rgba(255, 255, 255, 0.06)',
   adText: '#7C8696',
 
-  glassFill: 'rgba(30, 34, 48, 0.32)',
-  glassFillPressed: 'rgba(48, 53, 70, 0.5)',
-  glassFillThick: 'rgba(24, 27, 38, 0.62)',
-  glassFillFallback: 'rgba(30, 34, 46, 0.8)',
-  glassFillFallbackThick: 'rgba(24, 27, 37, 0.94)',
-  glassBorder: 'rgba(255, 255, 255, 0.2)',
-  glassSpecular: 0.1,
-  glassShadow: '#000000',
-  glassTint: 'rgba(76, 147, 255, 0.6)',
+  cardFill: 'rgba(28, 28, 30, 0.72)',
+  cardFillPressed: 'rgba(44, 44, 46, 0.86)',
+  cardBorder: 'rgba(255, 255, 255, 0.08)',
+  cardShadowOpacity: 0.25,
+  cardFillFallback: 'rgba(28, 28, 30, 0.94)',
 
-  /** 배경 컬러 오브 (네온) */
-  orbs: ['#2E6BFF', '#7B4DFF', '#00C2C7', '#FF5A5F', '#1E9BFF', '#00D69A'],
-  orbOpacity: 0.48,
+  clearFill: 'rgba(58, 58, 60, 0.42)',
+  clearFillPressed: 'rgba(72, 72, 74, 0.6)',
+  clearBorder: 'rgba(255, 255, 255, 0.22)',
+  clearShadowOpacity: 0.35,
+  clearFillFallback: 'rgba(44, 44, 46, 0.86)',
+  clearSpecular: 0.12,
+
+  thickFill: 'rgba(28, 28, 30, 0.82)',
+  thickFillFallback: 'rgba(28, 28, 30, 0.97)',
+
+  glassShadow: '#000000',
+  blurTint: 'dark',
 };
 
 export const palette = { light, dark } as const;
@@ -166,8 +192,8 @@ export const glass = {
   card: 65,
   chip: 55,
   modal: 75,
-  /** 상태바 뒤 블러 */
-  statusBar: 60,
+  /** 플로팅 투명 유리 (FAB·캡슐 버튼) */
+  clear: 65,
 } as const;
 
 export const motion = {
@@ -187,15 +213,25 @@ export const categoryColors: Record<ConsumableCategory, string> = {
   기타: '#94A3B8',
 };
 
-/** 유리 표면용 부드러운 그림자 (iOS). Android는 반투명 배경에 elevation이 지저분해 사용하지 않는다 */
-export function glassShadow(colors: ThemeColors, isDark: boolean): ViewStyle {
-  return {
-    shadowColor: colors.glassShadow,
-    // 막이 투명해진 만큼 그림자가 유리 너머로 비치지 않도록 은은하게
-    shadowOpacity: isDark ? 0.3 : 0.08,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-  };
+/**
+ * 유리 표면 그림자 (iOS). Android는 반투명 배경에 elevation이 지저분해 사용하지 않는다.
+ * - card: 콘텐츠 카드의 미세한 그림자
+ * - clear: 떠 있는 유리 컨트롤의 부드러운 드롭 섀도우 (opacity 0.12, radius 16)
+ */
+export function glassShadow(colors: ThemeColors, kind: 'card' | 'clear'): ViewStyle {
+  return kind === 'clear'
+    ? {
+        shadowColor: colors.glassShadow,
+        shadowOpacity: colors.clearShadowOpacity,
+        shadowRadius: 16,
+        shadowOffset: { width: 0, height: 6 },
+      }
+    : {
+        shadowColor: colors.glassShadow,
+        shadowOpacity: colors.cardShadowOpacity,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 4 },
+      };
 }
 
 export function useAppTheme() {
