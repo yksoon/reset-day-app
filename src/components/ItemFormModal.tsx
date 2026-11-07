@@ -36,6 +36,7 @@ import {
 import { AffiliateDisclosure } from './AffiliateDisclosure';
 import { AppIcon } from './AppIcon';
 import { Chip } from './Chip';
+import { ItemIcon } from './ItemIcon';
 import { MiniCalendar } from './MiniCalendar';
 import { SheetModal } from './SheetModal';
 
@@ -55,6 +56,7 @@ const QUICK_DATES = [
 ] as const;
 
 const DATE_INPUT_LENGTH = 10;
+const EDIT_ICON_SIZE = 40;
 
 /**
  * 품목 추가/수정 모달. 부모가 열 때 마운트 / 닫을 때 언마운트하므로 열 때마다 입력값이 초기화된다.
@@ -148,7 +150,19 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
   return (
     <SheetModal
       visible={visible}
-      title={isEdit ? '품목 수정' : '새 소모품 추가'}
+      // 수정 모드: '소모품 수정' 서브라벨 + 처음 열었을 때의 원래 품목명(prop item.name).
+      // 아래 입력창에서 이름을 지우거나 바꿔도 헤더는 원래 이름을 유지한다.
+      eyebrow={item ? '소모품 수정' : undefined}
+      title={item ? item.name : '새 소모품 추가'}
+      titleIcon={
+        item ? (
+          <ItemIcon
+            iconName={item.iconName}
+            color={categoryColors[item.category]}
+            size={EDIT_ICON_SIZE}
+          />
+        ) : undefined
+      }
       onClose={onClose}
       footer={footer}>
       <View style={styles.section}>

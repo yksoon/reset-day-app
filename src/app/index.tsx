@@ -5,9 +5,11 @@ import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { AdBannerPlaceholder, InterstitialAdModal } from '@/components/AdComponents';
 import { AffiliateDisclosure } from '@/components/AffiliateDisclosure';
 import { AmbientBackground } from '@/components/AmbientBackground';
+import { CategorySectionHeader } from '@/components/CategorySectionHeader';
 import { Chip } from '@/components/Chip';
 import { ConsumableCard } from '@/components/ConsumableCard';
 import { GlassSurface } from '@/components/GlassSurface';
+import { GlassToggle, type GlassToggleOption } from '@/components/GlassToggle';
 import { ItemFormModal } from '@/components/ItemFormModal';
 import { ItemIcon } from '@/components/ItemIcon';
 import { LiquidGlassButton } from '@/components/LiquidGlassButton';
@@ -34,11 +36,14 @@ import {
   type ConsumablePreset,
 } from '@/types/consumable';
 import { openPurchaseLink } from '@/utils/affiliate';
+import { useSettingsStore, type ListViewMode } from '@/store/useSettingsStore';
 import {
   countByCategory,
   countByUrgency,
+  groupByCategory,
   normalizeName,
   sortByUrgency,
+  type CategoryGroup,
 } from '@/utils/consumable';
 import { calcNextReplaceDate, formatDisplayDate } from '@/utils/date';
 import { useResponsiveLayout } from '@/utils/useResponsiveLayout';
@@ -49,6 +54,16 @@ const FILTERS: CategoryFilter[] = ['전체', ...CONSUMABLE_CATEGORIES];
 const MIN_TOP_INSET = 20;
 /** 설정 버튼 터치 인식 확장 영역 */
 const SETTINGS_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
+
+const VIEW_MODE_OPTIONS: readonly GlassToggleOption<ListViewMode>[] = [
+  { value: 'urgency', label: '임박순' },
+  { value: 'category', label: '카테고리별' },
+];
+
+/** 단일 FlatList의 행: 카드 행(1~2열) 또는 카테고리 섹션 헤더 행 */
+type ListRow =
+  | { kind: 'cards'; key: string; items: ConsumableItem[] }
+  | { kind: 'header'; key: string; group: CategoryGroup; collapsed: boolean; first: boolean };
 
 export default function HomeScreen() {
   const { colors } = useAppTheme();
@@ -70,6 +85,11 @@ export default function HomeScreen() {
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [interstitialVisible, setInterstitialVisible] = useState(false);
 
+  const listViewMode = useSettingsStore((state) => state.listViewMode);
+  const setListViewMode = useSettingsStore((state) => state.setListViewMode);
+  const collapsedCategories = useSettingsStore((state) => state.collapsedCategories);
+  const toggleCategoryCollapsed = useSettingsStore((state) => state.toggleCategoryCollapsed);
+
   const sortedItems = sortByUrgency(items, today);
   const visibleItems =
     filter === '전체' ? sortedItems : sortedItems.filter((item) => item.category === filter);
@@ -77,12 +97,35 @@ export default function HomeScreen() {
   const categoryCounts = countByCategory(items);
   const registeredNames = new Set(items.map((item) => normalizeName(item.name)));
 
+  // 카테고리별 묶어보기는 '전체' 칩일 때만 그룹 헤더를 쓴다.
+  // 특정 카테고리 칩을 고르면 그룹 헤더 없이 그 카테고리의 임박순 리스트를 바로 보여준다.
+  const grouped = listViewMode === 'category' && filter === '전체';
+
   // 2열 그리드를 numColumns 대신 "행 단위 데이터"로 만든다.
   // numColumns는 런타임에 바꿀 수 없어 리스트를 다시 만들어야 하고(스크롤 위치 초기화),
-  // 행 단위로 묶으면 접고 펼 때도 같은 FlatList가 유지된다.
-  const rows: ConsumableItem[][] = [];
-  for (let index = 0; index < visibleItems.length; index += columns) {
-    rows.push(visibleItems.slice(index, index + columns));
+  // 행 단위로 묶으면 접고 펼 때·보기 방식을 바꿀 때도 같은 FlatList가 유지된다.
+  // 카테고리별 보기에서는 섹션 헤더도 하나의 행으로 끼워 넣는다.
+  const rows: ListRow[] = [];
+  const pushCardRows = (list: ConsumableItem[]) => {
+    for (let index = 0; index < list.length; index += columns) {
+      const chunk = list.slice(index, index + columns);
+      rows.push({ kind: 'cards', key: `cards-${chunk[0].id}`, items: chunk });
+    }
+  };
+  if (grouped) {
+    groupByCategory(items, today).forEach((group, index) => {
+      const collapsed = collapsedCategories.includes(group.category);
+      rows.push({
+        kind: 'header',
+        key: `header-${group.category}`,
+        group,
+        collapsed,
+        first: index === 0,
+      });
+      if (!collapsed) pushCardRows(group.items);
+    });
+  } else {
+    pushCardRows(visibleItems);
   }
 
   // 상단 여백: 상태바·다이나믹 아일랜드·Expo Go 오버레이와 겹치지 않도록 최소 20pt를 보장한 뒤 여유를 더한다
@@ -104,6 +147,12 @@ export default function HomeScreen() {
   };
 
   const closeForm = () => setFormVisible(false);
+
+  // 카테고리별 보기는 '전체'에서 의미가 있으므로, 특정 카테고리 칩이 선택된 상태라면 '전체'로 함께 전환
+  const handleViewModeChange = (mode: ListViewMode) => {
+    setListViewMode(mode);
+    if (mode === 'category') setFilter('전체');
+  };
 
   const handleSubmitForm = async (draft: ConsumableDraft) => {
     if (formTarget) await updateItem(formTarget.id, draft);
@@ -274,8 +323,14 @@ export default function HomeScreen() {
 
       {items.length > 0 ? (
         <>
-          <View style={styles.sectionHeader}>
+          <View style={[styles.sectionHeader, styles.sectionHeaderRow]}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>내 소모품</Text>
+            <GlassToggle
+              accessibilityLabel="보기 방식"
+              options={VIEW_MODE_OPTIONS}
+              value={listViewMode}
+              onChange={handleViewModeChange}
+            />
           </View>
           <ScrollView
             horizontal
@@ -328,23 +383,33 @@ export default function HomeScreen() {
       <FlatList
         // 단일 FlatList를 유지 → 폴드 접힘/펼침·Split View 리사이즈에도 스크롤 위치 보존
         data={rows}
-        keyExtractor={(row) => row[0].id}
-        renderItem={({ item: row }) => (
-          <View style={[styles.gridRow, { gap: columnGap }]}>
-            {row.map((item) => (
-              <View key={item.id} style={{ width: itemWidth }}>
-                <ConsumableCard
-                  item={item}
-                  today={today}
-                  onPress={openEditForm}
-                  onReplace={handleReplace}
-                  onPurchase={handlePurchase}
-                />
-              </View>
-            ))}
-          </View>
-        )}
-        extraData={`${today}-${columns}-${itemWidth}`}
+        keyExtractor={(row) => row.key}
+        renderItem={({ item: row }) =>
+          row.kind === 'header' ? (
+            <View style={!row.first && styles.groupGap}>
+              <CategorySectionHeader
+                group={row.group}
+                collapsed={row.collapsed}
+                onToggle={toggleCategoryCollapsed}
+              />
+            </View>
+          ) : (
+            <View style={[styles.gridRow, { gap: columnGap }]}>
+              {row.items.map((item) => (
+                <View key={item.id} style={{ width: itemWidth }}>
+                  <ConsumableCard
+                    item={item}
+                    today={today}
+                    onPress={openEditForm}
+                    onReplace={handleReplace}
+                    onPurchase={handlePurchase}
+                  />
+                </View>
+              ))}
+            </View>
+          )
+        }
+        extraData={`${today}-${columns}-${itemWidth}-${listViewMode}`}
         ListHeaderComponent={listHeader}
         ListEmptyComponent={emptyState}
         ListFooterComponent={listFooter}
@@ -479,6 +544,16 @@ const styles = StyleSheet.create({
   sectionHeader: {
     gap: spacing.xxs,
     marginTop: spacing.sm,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  /** 카테고리 섹션 사이 간격 (구분선 대신 여백으로 구분) */
+  groupGap: {
+    marginTop: spacing.md,
   },
   sectionTitle: {
     fontSize: fontSize.lg,

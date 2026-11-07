@@ -111,6 +111,29 @@ export function countByCategory(
   return counts;
 }
 
+export interface CategoryGroup {
+  category: ConsumableCategory;
+  /** 섹션 내부는 D-Day 임박순 */
+  items: ConsumableItem[];
+  overdue: number;
+  urgent: number;
+}
+
+/**
+ * 카테고리별 묶어보기: 카테고리 고정 순서(CONSUMABLE_CATEGORIES)로,
+ * 품목이 1개 이상 있는 카테고리만 반환한다.
+ */
+export function groupByCategory(
+  items: readonly ConsumableItem[],
+  baseDate?: string,
+): CategoryGroup[] {
+  const sorted = sortByUrgency(items, baseDate);
+  return CONSUMABLE_CATEGORIES.map((category) => {
+    const groupItems = sorted.filter((item) => item.category === category);
+    return { category, items: groupItems, ...countByUrgency(groupItems, baseDate) };
+  }).filter((group) => group.items.length > 0);
+}
+
 export function normalizeName(name: string): string {
   return name.replace(/\s+/g, '').toLowerCase();
 }

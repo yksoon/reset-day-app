@@ -23,6 +23,8 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 
+import type { ConsumableCategory } from '@/types/consumable';
+
 /** 품목 아이콘 키 → lucide 컴포넌트. 저장 데이터에는 키(문자열)만 기록한다. */
 export const ICON_MAP: Record<string, LucideIcon> = {
   brush: Brush,
@@ -49,6 +51,15 @@ export const ICON_MAP: Record<string, LucideIcon> = {
 };
 
 export const DEFAULT_ICON_NAME = 'package';
+
+/** 카테고리 대표 아이콘 키 (카테고리별 묶어보기 섹션 헤더) */
+export const CATEGORY_ICON_NAMES: Record<ConsumableCategory, string> = {
+  욕실: 'bath',
+  주방: 'utensils',
+  '생활/가전': 'lightbulb',
+  자동차: 'car',
+  기타: 'package',
+};
 
 export const ICON_NAMES = Object.keys(ICON_MAP);
 

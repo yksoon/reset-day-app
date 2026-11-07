@@ -164,6 +164,20 @@ export interface ConsumableItem {
 - 입력창 오른쪽 달력 버튼 → date-fns 기반 인라인 월간 미니 달력 (이전/다음 달, 미래 날짜·미래 달 비활성화, 탭 시 즉시 반영 후 닫힘).
 - 빠른 선택 칩: `오늘` / `어제` / `일주일 전` (기준일은 `useToday()`).
 
+### 3.6.1 품목 수정 모달 헤더
+
+- 수정 모드에서는 `SheetModal`의 `eyebrow`('소모품 수정') + `titleIcon`(품목 아이콘·카테고리 색) + `title`(**원래 품목명 `item.name`**, 한 줄 말줄임).
+- 헤더 이름은 prop `item`에서 읽는다 — 입력창의 `name` 상태를 쓰지 않으므로 타이핑 중에도 원래 이름이 유지된다.
+
+### 3.6.2 '내 소모품' 보기 방식 — `[임박순 | 카테고리별]` (`GlassToggle`)
+
+- `useSettingsStore`의 `listViewMode`('urgency' 기본 | 'category')와 `collapsedCategories`에 영구 저장 (settings v2).
+- **임박순:** D-Day 오름차순 단일 리스트.
+- **카테고리별:** `groupByCategory()`(utils/consumable.ts) — 고정 카테고리 순서, 품목 1개 이상인 카테고리만, 섹션 내부는 임박순.
+  `CategorySectionHeader`(`[아이콘] 욕실 (3)` + 지남/임박 요약 + Chevron) 탭으로 접기/펴기.
+- 그룹 헤더는 **`전체` 칩일 때만** 쓴다. 특정 카테고리 칩이면 헤더 없이 그 카테고리 리스트를 바로 보여준다. 카테고리별로 전환하면 필터가 자동으로 `전체`가 된다.
+- 단일 FlatList 원칙 유지: 섹션 헤더도 행(`ListRow` kind 'header')으로 끼워 넣는다 (`SectionList`·리스트 재생성 금지).
+
 ### 3.7 JSON 백업/복원 상세 (`SettingsModal` ② 섹션)
 
 - 목적: OS 교차 기기 변경(아이폰 ↔ 갤럭시)처럼 OS 백업이 동작하지 않는 경우 대비.
@@ -262,7 +276,7 @@ reset-day-app/
 │   │   └── icons.ts                  # 아이콘 키 → lucide 컴포넌트 맵
 │   ├── store/
 │   │   ├── useConsumableStore.ts     # zustand + persist(AsyncStorage), 알림과 쌍으로 동작하는 액션
-│   │   └── useSettingsStore.ts       # 화면 테마(system/light/dark) persist + Appearance 오버라이드
+│   │   └── useSettingsStore.ts       # 화면 테마 + 리스트 보기 방식·접힌 카테고리 persist, Appearance 오버라이드
 │   ├── hooks/
 │   │   └── useToday.ts               # 오늘 날짜 (앱 복귀 시 자정 경과 반영)
 │   ├── utils/
@@ -278,6 +292,8 @@ reset-day-app/
 │       ├── ItemFormModal.tsx         # 추가/수정 모달 (+ 대가성 문구)
 │       ├── SettingsModal.tsx         # 설정: 화면 테마 / JSON 백업·복원 / 앱 정보
 │       ├── SegmentedControl.tsx      # iOS 스타일 세그먼트 스위치
+│       ├── GlassToggle.tsx           # 섹션 헤더용 컴팩트 유리 토글 (임박순 | 카테고리별)
+│       ├── CategorySectionHeader.tsx # 카테고리별 보기 섹션 헤더 (접기/펴기)
 │       ├── MiniCalendar.tsx          # date-fns 인라인 월간 미니 달력
 │       ├── AdComponents.tsx          # AdBannerPlaceholder, InterstitialAdModal (Mock ↔ AdMob 자동 전환)
 │       ├── AffiliateDisclosure.tsx   # 공정위 대가성 문구 (11px 회색)

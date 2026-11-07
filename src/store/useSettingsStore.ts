@@ -3,24 +3,41 @@ import { Appearance } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import type { ConsumableCategory } from '@/types/consumable';
+import { isConsumableCategory } from '@/utils/consumable';
+
 export const SETTINGS_STORAGE_KEY = 'reset-day-settings';
-export const SETTINGS_STORAGE_VERSION = 1;
+/** v2: 메인 리스트 보기 방식(listViewMode)·접힌 카테고리(collapsedCategories) 추가 */
+export const SETTINGS_STORAGE_VERSION = 2;
 
 /** 화면 테마: 시스템 설정 따르기 / 항상 라이트 / 항상 다크 */
 export type ThemeMode = 'system' | 'light' | 'dark';
 export const THEME_MODES: readonly ThemeMode[] = ['system', 'light', 'dark'];
 
+/** 메인 '내 소모품' 보기 방식: D-Day 임박순 / 카테고리별 묶어보기 */
+export type ListViewMode = 'urgency' | 'category';
+export const LIST_VIEW_MODES: readonly ListViewMode[] = ['urgency', 'category'];
+
 interface PersistedSettings {
   themeMode: ThemeMode;
+  listViewMode: ListViewMode;
+  /** 카테고리별 보기에서 접어 둔 카테고리 */
+  collapsedCategories: ConsumableCategory[];
 }
 
 interface SettingsState extends PersistedSettings {
   hasHydrated: boolean;
   setThemeMode: (mode: ThemeMode) => void;
+  setListViewMode: (mode: ListViewMode) => void;
+  toggleCategoryCollapsed: (category: ConsumableCategory) => void;
 }
 
 function isThemeMode(value: unknown): value is ThemeMode {
   return typeof value === 'string' && (THEME_MODES as readonly string[]).includes(value);
+}
+
+function isListViewMode(value: unknown): value is ListViewMode {
+  return typeof value === 'string' && (LIST_VIEW_MODES as readonly string[]).includes(value);
 }
 
 /**
@@ -41,20 +58,40 @@ export const useSettingsStore = create<SettingsState>()(
   persist(
     (set) => ({
       themeMode: 'system',
+      listViewMode: 'urgency',
+      collapsedCategories: [],
       hasHydrated: false,
       setThemeMode: (mode) => {
         applyThemeMode(mode);
         set({ themeMode: mode });
       },
+      setListViewMode: (mode) => set({ listViewMode: mode }),
+      toggleCategoryCollapsed: (category) =>
+        set((state) => ({
+          collapsedCategories: state.collapsedCategories.includes(category)
+            ? state.collapsedCategories.filter((value) => value !== category)
+            : [...state.collapsedCategories, category],
+        })),
     }),
     {
       name: SETTINGS_STORAGE_KEY,
       version: SETTINGS_STORAGE_VERSION,
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (state): PersistedSettings => ({ themeMode: state.themeMode }),
-      migrate: (persistedState) => {
-        const state = (persistedState ?? {}) as Partial<PersistedSettings>;
-        return { themeMode: isThemeMode(state.themeMode) ? state.themeMode : 'system' };
+      partialize: (state): PersistedSettings => ({
+        themeMode: state.themeMode,
+        listViewMode: state.listViewMode,
+        collapsedCategories: state.collapsedCategories,
+      }),
+      // 버전과 무관하게 필드별로 검증·기본값 보정 (v1 → v2: 새 필드는 기본값)
+      migrate: (persistedState): PersistedSettings => {
+        const state = (persistedState ?? {}) as Partial<Record<keyof PersistedSettings, unknown>>;
+        return {
+          themeMode: isThemeMode(state.themeMode) ? state.themeMode : 'system',
+          listViewMode: isListViewMode(state.listViewMode) ? state.listViewMode : 'urgency',
+          collapsedCategories: Array.isArray(state.collapsedCategories)
+            ? state.collapsedCategories.filter(isConsumableCategory)
+            : [],
+        };
       },
       onRehydrateStorage: () => (state, error) => {
         if (error) console.warn('[settings] 설정 복원 실패', error);
