@@ -33,13 +33,31 @@ export const AFFILIATE_FETCH_TIMEOUT_MS = 4000;
  */
 export const AFFILIATE_LOCAL_ENABLED = true;
 
-/** 3순위 동적 검색 링크 템플릿. `{query}` 자리에 URL 인코딩된 품목명이 들어간다 */
-export const COUPANG_SEARCH_URL_TEMPLATE = 'https://www.coupang.com/np/search?q={query}';
+/**
+ * 2순위 파트너스 단축 링크로 인정하는 주소 접두사.
+ * 쿠팡 공식 유니버설 링크라 앱이 설치돼 있으면 쿠팡 앱이 바로 열린다.
+ * 이 접두사로 시작하지 않는 키워드 링크(원격·로컬 모두)는 무시한다.
+ */
+export const COUPANG_PARTNER_LINK_PREFIX = 'https://link.coupang.com/';
+
+/**
+ * 3순위(검색 폴백) ① 쿠팡 앱 네이티브 딥링크. `{query}` = URL 인코딩된 품목명.
+ * 사파리를 거치지 않고 설치된 쿠팡 앱의 검색 화면으로 바로 연다.
+ */
+export const COUPANG_APP_SEARCH_DEEPLINK = 'coupang://search?q={query}';
+
+/**
+ * 3순위(검색 폴백) ② 쿠팡 앱이 없을 때만 여는 웹 검색 주소.
+ * 제휴가 켜져 있으면 뒤에 `&lptag=<파트너 ID>`가 붙는다.
+ * ⚠️ `m.coupang.com/nm/search`·`applink.coupang.com`은 아이폰 사파리에서 리다이렉트 중
+ *    퍼센트 인코딩이 깨져 Akamai 'Access Denied'가 나므로 절대 쓰지 않는다.
+ */
+export const COUPANG_WEB_SEARCH_URL = 'https://www.coupang.com/np/search?component=&q={query}&channel=user';
 
 /**
  * 2순위 키워드별 베스트셀러 단축 링크 슬롯 (원터치 추천 프리셋 8종).
- * 쿠팡 파트너스 > 링크 생성에서 만든 'https://link.coupang.com/a/...' 를 채워 넣는다.
- * 빈 문자열은 무시되고 3순위 검색 링크(lptag 포함)로 연결된다.
+ * 쿠팡 파트너스 > 링크 생성에서 만든 'https://link.coupang.com/a/...' 만 넣는다 (검증된 실제 링크만).
+ * 빈 문자열이거나 위 접두사가 아니면 무시되고 3순위 검색 폴백(앱 딥링크 → 웹)으로 연결된다.
  * 품목명에 키워드가 '포함'되면 매칭되며, 여러 개가 겹치면 더 긴 키워드가 우선한다.
  */
 export const COUPANG_KEYWORD_LINKS: Record<string, string> = {
