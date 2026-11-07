@@ -2,7 +2,6 @@ import { Check, ShoppingCart } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
-  cardShadow,
   categoryColors,
   fontSize,
   fontWeight,
@@ -15,6 +14,7 @@ import type { ConsumableItem } from '@/types/consumable';
 import { getUrgencyLevel, type UrgencyLevel } from '@/utils/consumable';
 import { formatDDay, formatDisplayDate, getCycleProgress, getDDay } from '@/utils/date';
 
+import { GlassSurface } from './GlassSurface';
 import { ItemIcon } from './ItemIcon';
 
 interface ConsumableCardProps {
@@ -32,6 +32,12 @@ function urgencyColor(level: UrgencyLevel, colors: ThemeColors): string {
   return colors.primary;
 }
 
+function urgencySoftColor(level: UrgencyLevel, colors: ThemeColors): string {
+  if (level === 'overdue') return colors.dangerSoft;
+  if (level === 'urgent') return colors.warningSoft;
+  return colors.primarySoft;
+}
+
 function statusText(dday: number, nextReplaceDate: string): string {
   if (dday < 0) return `교체일이 ${Math.abs(dday)}일 지났어요`;
   if (dday === 0) return '오늘 교체하는 날이에요';
@@ -39,7 +45,7 @@ function statusText(dday: number, nextReplaceDate: string): string {
 }
 
 export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: ConsumableCardProps) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const dday = getDDay(item.nextReplaceDate, today);
   const level = getUrgencyLevel(dday);
   const accent = urgencyColor(level, colors);
@@ -100,49 +106,51 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
       accessibilityRole="button"
       accessibilityHint="눌러서 품목 정보를 수정할 수 있어요"
       onPress={() => onPress(item)}
-      style={({ pressed }) => [
-        styles.card,
-        cardShadow(isDark),
-        { backgroundColor: pressed ? colors.cardPressed : colors.card },
-      ]}>
-      <View style={styles.topRow}>
-        <ItemIcon iconName={item.iconName} color={categoryColors[item.category]} />
-        <View style={styles.titleBox}>
-          <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-            {item.name}
-          </Text>
-          <Text style={[styles.meta, { color: colors.textTertiary }]} numberOfLines={1}>
-            {item.category} · {item.cycleDays}일 주기
-          </Text>
-        </View>
-        <Text style={[styles.dday, { color: accent }]}>{formatDDay(dday)}</Text>
-      </View>
+      style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+      {({ pressed }) => (
+        <GlassSurface pressed={pressed} style={styles.card}>
+          <View style={styles.topRow}>
+            <ItemIcon iconName={item.iconName} color={categoryColors[item.category]} />
+            <View style={styles.titleBox}>
+              <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+                {item.name}
+              </Text>
+              <Text style={[styles.meta, { color: colors.textTertiary }]} numberOfLines={1}>
+                {item.category} · {item.cycleDays}일 주기
+              </Text>
+            </View>
+            <View style={[styles.ddayBadge, { backgroundColor: urgencySoftColor(level, colors) }]}>
+              <Text style={[styles.dday, { color: accent }]}>{formatDDay(dday)}</Text>
+            </View>
+          </View>
 
-      <View style={styles.progressBox}>
-        <View style={[styles.progressTrack, { backgroundColor: colors.input }]}>
-          <View
-            style={[styles.progressFill, { width: `${progress * 100}%`, backgroundColor: accent }]}
-          />
-        </View>
-        <Text
-          style={[
-            styles.status,
-            { color: level === 'normal' ? colors.textSecondary : accent },
-          ]}>
-          {statusText(dday, item.nextReplaceDate)}
-        </Text>
-      </View>
+          <View style={styles.progressBox}>
+            <View style={[styles.progressTrack, { backgroundColor: colors.input }]}>
+              <View
+                style={[
+                  styles.progressFill,
+                  { width: `${progress * 100}%`, backgroundColor: accent },
+                ]}
+              />
+            </View>
+            <Text
+              style={[styles.status, { color: level === 'normal' ? colors.textSecondary : accent }]}>
+              {statusText(dday, item.nextReplaceDate)}
+            </Text>
+          </View>
 
-      {isUrgentPurchase ? (
-        <View style={styles.buttonColumn}>
-          {purchaseButton}
-          <View style={styles.buttonRow}>{replaceButton}</View>
-        </View>
-      ) : (
-        <View style={styles.buttonRow}>
-          {replaceButton}
-          {purchaseButton}
-        </View>
+          {isUrgentPurchase ? (
+            <View style={styles.buttonColumn}>
+              {purchaseButton}
+              <View style={styles.buttonRow}>{replaceButton}</View>
+            </View>
+          ) : (
+            <View style={styles.buttonRow}>
+              {replaceButton}
+              {purchaseButton}
+            </View>
+          )}
+        </GlassSurface>
       )}
     </Pressable>
   );
@@ -150,7 +158,6 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: radius.xl,
     padding: spacing.xl,
     gap: spacing.lg,
   },
@@ -170,8 +177,13 @@ const styles = StyleSheet.create({
   meta: {
     fontSize: fontSize.sm,
   },
+  ddayBadge: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.pill,
+  },
   dday: {
-    fontSize: fontSize.xxl,
+    fontSize: fontSize.xl,
     fontWeight: fontWeight.heavy,
     fontVariant: ['tabular-nums'],
   },
@@ -203,6 +215,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
+    minHeight: 44,
     paddingVertical: spacing.md,
     borderRadius: radius.md,
   },

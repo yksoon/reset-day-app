@@ -9,10 +9,24 @@ import {
   StyleSheet,
   Text,
   View,
+  type ModalProps,
 } from 'react-native';
-import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { fontSize, fontWeight, layout, spacing, useAppTheme } from '@/constants/theme';
+import {
+  fontSize,
+  fontWeight,
+  glass,
+  layout,
+  radius,
+  spacing,
+  useAppTheme,
+} from '@/constants/theme';
+import { useResponsiveLayout } from '@/utils/useResponsiveLayout';
+
+import { AmbientBackground } from './AmbientBackground';
+import { GlassSurface } from './GlassSurface';
+
 interface SheetModalProps {
   visible: boolean;
   title: string;
@@ -22,65 +36,150 @@ interface SheetModalProps {
   footer?: ReactNode;
 }
 
-// iOS pageSheet는 상단 여백을 시스템이 처리한다
-const SAFE_EDGES: Edge[] = Platform.OS === 'ios' ? ['bottom'] : ['top', 'bottom'];
+/** iOS Modal은 기본값이 세로 전용이라, 회전·리사이즈를 막지 않도록 명시한다 */
+export const MODAL_ORIENTATIONS: ModalProps['supportedOrientations'] = [
+  'portrait',
+  'portrait-upside-down',
+  'landscape',
+  'landscape-left',
+  'landscape-right',
+];
 
-/** 추가/수정·백업 모달 공용 시트 레이아웃 */
+/**
+ * 추가/수정·백업 모달 공용 레이아웃.
+ *
+ * 폴더블 원칙: 접고 펼 때 Modal을 다시 만들지 않는다 (입력 중인 폼·포커스·스크롤 유지).
+ * 플랫폼별로 트리를 하나로 고정하고 스타일만 바꾼다.
+ *
+ * - iOS: 항상 시스템 pageSheet. 넓은 화면에서는 OS가 카드 크기로 줄이고,
+ *        iPhone Duo 부분 접힘에서는 시트를 힌지 한쪽으로 옮겨 준다.
+ *        내부 여백은 네이티브 SafeAreaView(4방향)로 레일·홈 인디케이터를 피한다.
+ * - Android: 투명 Modal 하나. Compact에서는 전체 화면 유리 시트,
+ *        Expanded(폴드 펼침)에서는 힌지를 피해 한쪽 절반에 놓인 카드형 다이얼로그.
+ */
 export function SheetModal({ visible, title, onClose, children, footer }: SheetModalProps) {
   const { colors } = useAppTheme();
+  const { isExpanded, insets, dialog } = useResponsiveLayout();
+
+  // 닫기 버튼은 왼쪽 위 (iOS 시트 표준). 오른쪽 위 구석은 기기에 따라 터치가 앱에 전달되지 않는다.
+  const header = (
+    <View style={styles.header}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="닫기"
+        onPress={onClose}
+        style={({ pressed }) => [
+          styles.closeButton,
+          { backgroundColor: colors.input, opacity: pressed ? 0.6 : 1 },
+        ]}>
+        <X size={20} color={colors.textSecondary} />
+      </Pressable>
+      <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+        {title}
+      </Text>
+    </View>
+  );
+
+  const asCard = Platform.OS === 'android' && isExpanded;
+
+  const body = (
+    <ScrollView
+      style={asCard ? styles.cardScroll : styles.flex}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets>
+      {children}
+    </ScrollView>
+  );
+
+  const footerView = footer ? (
+    <View style={[styles.footer, { borderTopColor: colors.border }]}>{footer}</View>
+  ) : null;
+
+  if (Platform.OS === 'ios') {
+    return (
+      <Modal
+        visible={visible}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={onClose}
+        supportedOrientations={MODAL_ORIENTATIONS}>
+        <View style={styles.flex}>
+          <AmbientBackground />
+          <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.flex}>
+            <KeyboardAvoidingView style={styles.flex} behavior="padding">
+              {header}
+              {body}
+              {footerView}
+            </KeyboardAvoidingView>
+          </SafeAreaView>
+        </View>
+      </Modal>
+    );
+  }
+
+  // Android: 단일 트리 — Compact/Expanded 전환 시 스타일만 바뀐다
   return (
     <Modal
       visible={visible}
+      transparent
       animationType="slide"
-      presentationStyle="pageSheet"
       onRequestClose={onClose}
+      supportedOrientations={MODAL_ORIENTATIONS}
       statusBarTranslucent
       navigationBarTranslucent>
-      <SafeAreaView edges={SAFE_EDGES} style={[styles.root, { backgroundColor: colors.background }]}>
+      <View style={[styles.flex, { backgroundColor: asCard ? colors.overlay : 'transparent' }]}>
+        {asCard ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="닫기"
+            onPress={onClose}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : (
+          <AmbientBackground />
+        )}
         <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          {/*
-            닫기 버튼은 왼쪽 위에 둔다 (iOS 시트 표준).
-            오른쪽 위 구석은 기기에 따라 시스템/오버레이가 터치를 가로채 앱에 전달되지 않는 경우가 있다.
-          */}
-          <View style={styles.header}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="닫기"
-              onPress={onClose}
-              style={({ pressed }) => [
-                styles.closeButton,
-                { backgroundColor: colors.input, opacity: pressed ? 0.6 : 1 },
-              ]}>
-              <X size={20} color={colors.textSecondary} />
-            </Pressable>
-            <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-              {title}
-            </Text>
-          </View>
-          <ScrollView
-            style={styles.flex}
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-            automaticallyAdjustKeyboardInsets>
-            {children}
-          </ScrollView>
-          {footer ? (
-            <View style={[styles.footer, { borderTopColor: colors.border }]}>{footer}</View>
-          ) : null}
+          behavior="height"
+          style={[
+            styles.flex,
+            styles.passThrough,
+            asCard && [styles.cardPositioner, { paddingLeft: dialog.left }],
+          ]}>
+          <GlassSurface
+            variant="thick"
+            intensity={glass.modal}
+            radius={asCard ? radius.xxl : 0}
+            shadow={asCard}
+            style={
+              asCard
+                ? { width: dialog.width, maxHeight: dialog.maxHeight }
+                : [
+                    styles.flex,
+                    {
+                      paddingTop: insets.top,
+                      paddingBottom: insets.bottom,
+                      paddingLeft: insets.left,
+                      paddingRight: insets.right,
+                    },
+                  ]
+            }>
+            {header}
+            {body}
+            {footerView}
+          </GlassSurface>
         </KeyboardAvoidingView>
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
   flex: {
     flex: 1,
+  },
+  passThrough: {
+    pointerEvents: 'box-none',
   },
   header: {
     flexDirection: 'row',
@@ -113,5 +212,14 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     gap: spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  // ── Android Expanded: 힌지를 피한 카드형 다이얼로그 ──
+  cardPositioner: {
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+  },
+  cardScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
   },
 });

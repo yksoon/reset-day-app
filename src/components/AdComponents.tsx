@@ -9,7 +9,11 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { fontSize, fontWeight, layout, radius, spacing, useAppTheme } from '@/constants/theme';
+import { fontSize, fontWeight, glass, layout, radius, spacing, useAppTheme } from '@/constants/theme';
+import { useResponsiveLayout } from '@/utils/useResponsiveLayout';
+
+import { GlassSurface } from './GlassSurface';
+import { MODAL_ORIENTATIONS } from './SheetModal';
 
 /**
  * 광고 컴포넌트 (Mock).
@@ -22,13 +26,14 @@ export interface AdBannerPlaceholderProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** 하단 고정 배너 (실제 배너와 동일한 50pt 높이 점유) */
+/**
+ * 하단 배너 (실제 배너와 동일한 50pt 높이 점유).
+ * 배경은 투명 — 화면에서 플로팅 유리 필로 감싸 배치한다.
+ */
 export function AdBannerPlaceholder({ style }: AdBannerPlaceholderProps) {
   const { colors } = useAppTheme();
   return (
-    <View
-      accessibilityLabel="광고 영역"
-      style={[styles.banner, { backgroundColor: colors.adBackground }, style]}>
+    <View accessibilityLabel="광고 영역" style={[styles.banner, style]}>
       <Text style={[styles.bannerBadge, { color: colors.adText, borderColor: colors.adText }]}>
         AD
       </Text>
@@ -44,6 +49,9 @@ export interface InterstitialAdModalProps {
 }
 
 const CLOSE_DELAY_SECONDS = 3;
+const AD_CARD_MAX_WIDTH = 420;
+/** 카드 헤더(AD 배지·닫기 버튼)와 여백이 차지하는 높이 */
+const AD_HEADER_ALLOWANCE = 96;
 
 /** '오늘 교체 완료' 누적 횟수 도달 시 노출되는 전면 광고 */
 export function InterstitialAdModal({ visible, onClose }: InterstitialAdModalProps) {
@@ -52,6 +60,7 @@ export function InterstitialAdModal({ visible, onClose }: InterstitialAdModalPro
       visible={visible}
       animationType="fade"
       transparent
+      supportedOrientations={MODAL_ORIENTATIONS}
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={() => undefined}>
@@ -78,10 +87,19 @@ function InterstitialContent({ onClose }: { onClose: () => void }) {
   }, []);
 
   const canClose = remaining === 0;
+  // 폴더블 Expanded에서는 힌지를 피해 한쪽 절반에, 그 외에는 가운데에 배치
+  const { dialog } = useResponsiveLayout();
+  const cardWidth = Math.min(dialog.width, AD_CARD_MAX_WIDTH);
+  const left = dialog.left + (dialog.width - cardWidth) / 2;
+  const bodyHeight = Math.min((cardWidth * 4) / 3, dialog.maxHeight - AD_HEADER_ALLOWANCE);
 
   return (
-    <View style={[styles.overlay, { backgroundColor: colors.overlay }]}>
-      <View style={[styles.adCard, { backgroundColor: colors.card }]}>
+    <View style={[styles.overlay, { backgroundColor: colors.overlay, paddingLeft: left }]}>
+      <GlassSurface
+        variant="thick"
+        intensity={glass.modal}
+        radius={radius.xxl}
+        style={[styles.adCard, { width: cardWidth }]}>
         <View style={styles.adHeader}>
           <Text style={[styles.bannerBadge, { color: colors.adText, borderColor: colors.adText }]}>
             AD
@@ -100,13 +118,13 @@ function InterstitialContent({ onClose }: { onClose: () => void }) {
             </Text>
           </Pressable>
         </View>
-        <View style={[styles.adBody, { backgroundColor: colors.adBackground }]}>
+        <View style={[styles.adBody, { height: bodyHeight, backgroundColor: colors.adBackground }]}>
           <Text style={[styles.adTitle, { color: colors.adText }]}>전면 광고 영역</Text>
           <Text style={[styles.adDesc, { color: colors.adText }]}>
             스토어 빌드 시 AdMob 전면 광고로 교체됩니다.
           </Text>
         </View>
-      </View>
+      </GlassSurface>
     </View>
   );
 }
@@ -131,14 +149,10 @@ const styles = StyleSheet.create({
   },
   overlay: {
     flex: 1,
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'center',
-    padding: spacing.xxl,
   },
   adCard: {
-    width: '100%',
-    maxWidth: 420,
-    borderRadius: radius.xl,
     padding: spacing.lg,
     gap: spacing.md,
   },
@@ -158,7 +172,6 @@ const styles = StyleSheet.create({
     fontWeight: fontWeight.semibold,
   },
   adBody: {
-    aspectRatio: 3 / 4,
     borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',

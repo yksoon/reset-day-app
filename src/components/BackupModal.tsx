@@ -1,22 +1,13 @@
 import * as Clipboard from 'expo-clipboard';
-import * as Linking from 'expo-linking';
 import { ClipboardPaste, Copy, Share2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import {
-  cardShadow,
-  fontSize,
-  fontWeight,
-  motion,
-  radius,
-  spacing,
-  useAppTheme,
-} from '@/constants/theme';
+import { fontSize, fontWeight, motion, radius, spacing, useAppTheme } from '@/constants/theme';
 import { useConsumableStore } from '@/store/useConsumableStore';
 import { parseBackup, serializeBackup } from '@/utils/backup';
-import { TEST_NOTIFICATION_DELAY_SECONDS, scheduleTestNotification } from '@/utils/notifications';
 
+import { GlassSurface } from './GlassSurface';
 import { SheetModal } from './SheetModal';
 
 interface BackupModalProps {
@@ -26,39 +17,13 @@ interface BackupModalProps {
 
 /** 1초 JSON 수동 백업/복원 (아이폰 ↔ 갤럭시 교차 기기 변경 대비) */
 export function BackupModal({ visible, onClose }: BackupModalProps) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const items = useConsumableStore((state) => state.items);
   const importItems = useConsumableStore((state) => state.importItems);
 
   const [importText, setImportText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
-  const [testing, setTesting] = useState(false);
-
-  const handleTestNotification = async () => {
-    if (testing) return;
-    setTesting(true);
-    try {
-      const result = await scheduleTestNotification();
-      if (result === 'scheduled') {
-        Alert.alert(
-          '테스트 알림 예약 완료',
-          `${TEST_NOTIFICATION_DELAY_SECONDS}초 뒤에 테스트 알림이 울립니다. 지금 홈 화면으로 나가서 확인해 보세요!`,
-        );
-      } else if (result === 'denied') {
-        Alert.alert('알림 권한이 꺼져 있어요', '설정에서 알림을 허용해야 교체일 알림을 받을 수 있어요.', [
-          { text: '닫기', style: 'cancel' },
-          { text: '설정 열기', onPress: () => void Linking.openSettings() },
-        ]);
-      } else if (result === 'unsupported') {
-        Alert.alert('지원하지 않는 환경', '알림 테스트는 iOS / Android 기기에서만 가능해요.');
-      } else {
-        Alert.alert('예약 실패', '테스트 알림을 예약하지 못했어요. 다시 시도해 주세요.');
-      }
-    } finally {
-      setTesting(false);
-    }
-  };
 
   const handleCopy = async () => {
     try {
@@ -126,36 +91,14 @@ export function BackupModal({ visible, onClose }: BackupModalProps) {
     );
   };
 
-  const sectionStyle = [styles.section, cardShadow(isDark), { backgroundColor: colors.card }];
-
   return (
     <SheetModal visible={visible} title="백업 · 복원" onClose={onClose}>
-      <View style={sectionStyle}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>푸시 알림 테스트</Text>
-        <Text style={[styles.sectionDesc, { color: colors.textSecondary }]}>
-          이 기기에서 교체일 알림이 잘 오는지 바로 확인해 보세요.
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          disabled={testing}
-          onPress={handleTestNotification}
-          style={({ pressed }) => [
-            styles.button,
-            styles.testButton,
-            { backgroundColor: colors.warning, opacity: testing ? 0.5 : pressed ? 0.75 : 1 },
-          ]}>
-          <Text style={[styles.testButtonText, { color: colors.onPrimary }]}>
-            🔔 {TEST_NOTIFICATION_DELAY_SECONDS}초 뒤 푸시 알림 테스트
-          </Text>
-        </Pressable>
-      </View>
-
       <Text style={[styles.intro, { color: colors.textSecondary }]}>
         같은 OS로 기기를 바꾸면 iCloud / Google 백업으로 자동 복원돼요.{'\n'}
         아이폰 ↔ 갤럭시처럼 OS가 바뀔 때는 아래 백업 코드를 이용하세요.
       </Text>
 
-      <View style={sectionStyle}>
+      <GlassSurface style={styles.section}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>내보내기</Text>
         <Text style={[styles.sectionDesc, { color: colors.textSecondary }]}>
           등록된 {items.length}개 품목을 백업 코드(JSON)로 만들어요.
@@ -184,9 +127,9 @@ export function BackupModal({ visible, onClose }: BackupModalProps) {
             <Text style={[styles.buttonText, { color: colors.primary }]}>공유하기</Text>
           </Pressable>
         </View>
-      </View>
+      </GlassSurface>
 
-      <View style={sectionStyle}>
+      <GlassSurface style={styles.section}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>가져오기</Text>
         <Text style={[styles.sectionDesc, { color: colors.textSecondary }]}>
           백업 코드를 붙여넣으면 품목을 복원하고 알림을 다시 예약해요.
@@ -235,7 +178,7 @@ export function BackupModal({ visible, onClose }: BackupModalProps) {
             </Text>
           </Pressable>
         </View>
-      </View>
+      </GlassSurface>
     </SheetModal>
   );
 }
@@ -246,7 +189,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   section: {
-    borderRadius: radius.xl,
     padding: spacing.xl,
     gap: spacing.md,
   },
@@ -275,13 +217,6 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     fontSize: fontSize.md,
-    fontWeight: fontWeight.bold,
-  },
-  testButton: {
-    paddingVertical: spacing.lg,
-  },
-  testButtonText: {
-    fontSize: fontSize.lg,
     fontWeight: fontWeight.bold,
   },
   textArea: {

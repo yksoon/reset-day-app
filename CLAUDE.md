@@ -29,6 +29,7 @@
 | External Links | `expo-linking` |
 | Icons | `lucide-react-native` + `react-native-svg` |
 | Styling | React Native 기본 `StyleSheet` + 디자인 토큰 `src/constants/theme.ts` |
+| Glass | `expo-blur` (`BlurView`, iOS 전용 사용) + `react-native-svg` 방사형 그라데이션 배경 |
 
 ### 절대 규칙 (MUST)
 
@@ -43,9 +44,40 @@
 6. 작업 완료 전 `npx tsc --noEmit` 와 `npx expo lint` 를 통과시킨다.
 7. 비즈니스 로직(날짜 계산, 알림, 제휴 링크)은 컴포넌트에 직접 쓰지 말고 `src/utils/` 또는 store 액션으로 분리한다.
 
-### UI 톤
-- 토스/당근 스타일의 **모던 카드 UI**: 넉넉한 여백, 큰 라운드(16~20), 부드러운 그림자, 명확한 위계의 타이포그래피, 한 화면 한 목적.
+### UI 톤 — Liquid Glass
+- **배경:** 화면마다 `AmbientBackground`(은은한 파스텔/네온 컬러 오브)를 깐다. 단색 배경 금지.
+- **표면:** 카드·요약 배너·통계 박스·칩·버튼·FAB·광고 필·모달 등 모든 표면은 `GlassSurface`를 사용한다. 직접 `backgroundColor: '#fff'`나 회색 단색 박스를 만들지 않는다.
+  - 공식: `systemUltraThinMaterial` 블러(intensity 55~75) + **낮은 알파 막(라이트 0.30)** + 안쪽 상단 Specular 그라데이션 + 1px `rgba(255,255,255,0.65)` 테두리 + 은은한 그림자.
+  - 브랜드 컬러 유리(FAB·선택 칩)는 `tintColor={colors.glassTint}`.
+- **Edge-to-Edge:** 메인 리스트는 화면 전체(상태바 뒤~맨 아래)에 깔고, 여백은 `contentContainerStyle`로만 준다. 상태바 영역은 경계선 없는 `StatusBarBlur`(블러 + 페이드), 하단 배너는 전폭 띠가 아닌 **플로팅 유리 필**. `borderTop`/`borderBottom` 같은 가로 칼경계선 금지.
+  - iOS만 `BlurView` 사용. Android는 블러 없이 `glassFillFallback`(불투명도↑)으로 폴백 — SDK 58 Android 블러는 `BlurTargetView`가 필요하고 리스트 성능 비용이 크다.
+  - 모달/다이얼로그처럼 가독성이 중요한 곳은 `variant="thick"`.
+- 넉넉한 여백, 큰 라운드(16~28), 명확한 위계의 타이포그래피, 한 화면 한 목적.
 - 라이트/다크 모드는 `theme.ts`의 토큰으로 대응한다.
+- **오른쪽 위 구석에 핵심 버튼을 두지 않는다.** 실기기(iPhone)에서 이 영역의 터치가 앱에 전달되지 않는 현상을 확인했다. 닫기 버튼은 왼쪽 위.
+
+### iPhone Duo · 폴더블 · 대화면 대응 — `src/utils/useResponsiveLayout.ts`
+> 기준 문서: [Expo — Supporting iPhone Duo](https://expo.dev/blog/supporting-iphone-duo) (SDK 58 / iOS 27.1 / Xcode 27.1)
+
+1. **4방향 Safe Area (세로 레일):** iPhone Duo는 접힘·가로 펼침·Split View에서 시스템 바를 좌/우 **세로 레일(~84pt)**로 옮긴다. 이때 `top`은 0, `left` 또는 `right`가 커진다.
+   - `top/bottom`만 가정하지 말고 `useResponsiveLayout()`이 주는 `insets`(4방향)·`paddingLeft/Right`·`floatingRight`를 쓴다.
+   - **루트가 아니라 콘텐츠 컨테이너에 패딩**을 준다 (배경은 레일 아래까지 깔림).
+   - 플로팅 버튼·토스트 등 절대 위치 요소: `right: insets.right + 여백` (= `floatingRight`). 고정값 `right: 16` 금지.
+   - 전폭 가로 캐러셀(추천·필터)은 자체 시작/끝 패딩(`paddingLeft/Right`)을 준다.
+   - 하단 배너는 `bottom`과 `left/right`를 모두 피한다. RTL 대비 left·right를 항상 둘 다 읽는다.
+2. **창 크기만으로 판단:** `useWindowDimensions()`를 렌더 시점에 읽는다. `Dimensions.get` 캐싱·`Platform.isPad`·기기 판별 금지. 폭 600 기준.
+   - **Compact (< 600):** 일반 폰·접은 화면·Split View 좁은 창(469pt) → 1열.
+   - **Expanded (≥ 600):** 펼친 화면·태블릿 → **50:50 2열**. 가운데 거터 `layout.foldSafeGap`(56)을 **창 정중앙(힌지 위치)**에 맞추고, 좌우 중 큰 안전 영역 기준으로 두 열 폭을 같게 계산한다 → 부분 접힘(Book pose)에서도 카드가 접히는 선에 걸치지 않는다.
+3. **단일 트리 유지 ("디자인 전환이 아니라 넓히기"):** 접고 펼 때 같은 기능·상태·스크롤 위치를 유지해야 한다.
+   - 그리드는 `numColumns`(변경 시 리스트 재생성 → 스크롤 초기화) 대신 **행 단위 데이터 + 단일 FlatList**로 구현한다. `key`로 리스트를 다시 만들지 않는다.
+   - 레이아웃 값에 따라 컴포넌트를 갈아끼우지 말고 **스타일만** 바꾼다. 조건부 렌더 시 형제 슬롯 위치를 고정한다.
+4. **모달:**
+   - iOS는 항상 시스템 `pageSheet` + 네이티브 `SafeAreaView`(4방향). 넓은 화면의 카드 크기·힌지 회피는 OS가 처리한다.
+   - Android(및 커스텀 투명 모달인 전면 광고)는 `dialog` 배치값을 쓴다. Expanded에서 한쪽 절반에 들어가면 **오른쪽 절반 가운데**에 놓아 힌지를 가로지르지 않게 한다.
+   - 모든 `Modal`에 `supportedOrientations={MODAL_ORIENTATIONS}` 지정 (iOS 기본값은 세로 전용).
+5. **방향/리사이즈:** `app.json` `orientation: "default"`, `ios.supportsTablet: true`. iOS 27에서는 방향 잠금이 "선호"일 뿐이므로 어떤 크기·방향에서도 화면을 채우도록 만든다.
+6. **테스트:** Xcode 27.1 Device Hub의 iPhone Duo 시뮬레이터(접힘 각도 조절) · Android Studio Fold 에뮬레이터 · 웹 브라우저 창 폭 조절.
+   - 확인 항목: 접힘(레일 아래 UI 없음·모든 버튼 반응) / 펼침(디자인 점프 없음) / 부분 접힘(접히는 선에 필요한 요소 없음) / Split View(각 창 레일 회피) / 화면 연 채로 접기(스크롤·상태 유지) / 일반 iPhone(변화 없음).
 
 ---
 
@@ -180,6 +212,7 @@ reset-day-app/
 │   ├── hooks/
 │   │   └── useToday.ts               # 오늘 날짜 (앱 복귀 시 자정 경과 반영)
 │   ├── utils/
+│   │   ├── useResponsiveLayout.ts    # 4방향 insets + 창 폭 기반 Compact/Expanded, 힌지 정렬 2열 폭, 다이얼로그 배치
 │   │   ├── date.ts                   # date-fns 기반 날짜 계산 (유일한 날짜 로직 위치)
 │   │   ├── consumable.ts             # 품목 생성/검증/정렬/긴급도
 │   │   ├── notifications.ts          # 권한/채널/스케줄(직렬 큐)/syncAllNotifications
@@ -191,10 +224,16 @@ reset-day-app/
 │       ├── BackupModal.tsx           # JSON 내보내기/가져오기
 │       ├── AdComponents.tsx          # AdBannerPlaceholder, InterstitialAdModal (Mock)
 │       ├── AffiliateDisclosure.tsx   # 공정위 대가성 문구 (11px 회색)
-│       ├── SheetModal.tsx            # 모달 공용 시트 레이아웃
+│       ├── GlassSurface.tsx          # Liquid Glass 공통 표면 (iOS 블러 / Android 폴백)
+│       ├── AmbientBackground.tsx     # 컬러 오브 배경 6개 (SVG 방사형 그라데이션)
+│       ├── StatusBarBlur.tsx         # 상태바 뒤 경계선 없는 소프트 블러
+│       ├── SheetModal.tsx            # 모달 공용 레이아웃 (iOS 시스템 pageSheet / Android 단일 트리 시트↔힌지 회피 카드)
 │       ├── AppIcon.tsx / ItemIcon.tsx # 아이콘 키 렌더링 / 원형 아이콘
 │       └── Chip.tsx                  # 선택형 칩
 ├── assets/
+│   ├── expo.icon/                    # iOS 26 Icon Composer 번들 (글리프 SVG 레이어 → 시스템이 리퀴드 글래스 적용)
+│   └── images/                       # icon / android-icon-* / splash-icon / favicon (블루→민트 글래스 아이콘)
+├── docs/affiliate-config.sample.json # 제휴 원격 설정 템플릿
 ├── app.json                          # name: "리셋데이", slug: "reset-day-app"
 └── CLAUDE.md
 ```
@@ -275,6 +314,6 @@ npx expo-doctor             # 설정/의존성 진단
 - [ ] `AdComponents.tsx` 내부를 `react-native-google-mobile-ads`로 교체 + `app.json` 플러그인/App ID 설정 → dev/production build로 전환
 - [ ] `AFFILIATE_REMOTE_CONFIG_URL`에 Gist raw URL 설정 → 원격 JSON `isEnabled: false` 상태로 심사 제출 → 승인 후 `true` (원격 미설정 시 로컬 `DEFAULT_AFFILIATE_CONFIG.isEnabled`를 `false`로)
 - [ ] `lptag` 검색 링크 실적이 쿠팡 파트너스 리포트에 집계되는지 확인
-- [ ] `BackupModal`의 푸시 알림 테스트 버튼 유지 여부 결정
+- [ ] 첫 iOS 빌드에서 `assets/expo.icon` 아이콘이 의도대로 렌더링되는지 확인 (Expo Go에서는 앱 아이콘이 보이지 않음)
 - [ ] 대가성 문구가 메인 푸터·상세 모달에 노출되는지 확인
 - [ ] 새 기기 복원 시나리오에서 `syncAllNotifications`로 알림이 재예약되는지 확인
