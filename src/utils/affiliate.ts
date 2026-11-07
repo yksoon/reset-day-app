@@ -1,6 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Linking from 'expo-linking';
 
+import {
+  AFFILIATE_FETCH_TIMEOUT_MS,
+  AFFILIATE_GIST_RAW_URL,
+  AFFILIATE_LOCAL_ENABLED,
+  COUPANG_KEYWORD_LINKS,
+  COUPANG_PARTNER_ID,
+  COUPANG_SEARCH_URL_TEMPLATE,
+} from '@/constants/monetization';
 import type { ConsumableItem } from '@/types/consumable';
 
 import { normalizeName } from './consumable';
@@ -30,42 +38,40 @@ export interface ResolvedPurchaseLink {
 export const AFFILIATE_DISCLOSURE =
   '제공되는 구매 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.';
 
-/**
- * 원격 설정 JSON 주소 (GitHub Gist raw URL 등).
- * 비워두면 원격 fetch 없이 로컬 폴백만 사용한다.
- * 예: 'https://gist.githubusercontent.com/<user>/<gistId>/raw/reset-day-affiliate.json'
- *
- * 원격 JSON 형식: `docs/affiliate-config.sample.json` 참고 (그대로 Gist에 올리면 된다)
- * 원격 값이 내려오면 로컬 기본값보다 항상 우선한다 (예: 심사 중 `isEnabled: false`).
- */
-export const AFFILIATE_REMOTE_CONFIG_URL = '';
+// 수익화 상수(파트너 ID, Gist URL, 키워드 링크 슬롯)는 `src/constants/monetization.ts`에서 관리한다.
 
 const CACHE_KEY = 'reset-day-affiliate-config';
-const FETCH_TIMEOUT_MS = 4000;
 const QUERY_PLACEHOLDER = '{query}';
 /** 쿠팡 파트너스 트래킹 파라미터 */
 const PARTNER_TAG_PARAM = 'lptag';
 
-export const COUPANG_PARTNER_TAG = 'AF6940907';
+function isHttpUrl(value: unknown): value is string {
+  return typeof value === 'string' && /^https?:\/\/\S+$/i.test(value.trim());
+}
+
+/** 키워드 맵 정리: 빈 키워드·빈 값·http(s)가 아닌 링크는 버린다 */
+function sanitizeKeywordLinks(raw: unknown): Record<string, string> {
+  const keywordLinks: Record<string, string> = {};
+  if (typeof raw !== 'object' || raw === null) return keywordLinks;
+  for (const [keyword, url] of Object.entries(raw as Record<string, unknown>)) {
+    if (keyword.trim() && isHttpUrl(url)) keywordLinks[keyword.trim()] = url.trim();
+  }
+  return keywordLinks;
+}
 
 /**
- * 로컬 폴백 설정.
- * ⚠️ 현재 실기기 테스트를 위해 isEnabled: true. 스토어 심사 제출 전에는
- *    원격 JSON에서 false를 내려주거나(권장), 이 값을 false로 바꿔야 한다.
+ * 로컬 폴백 설정 (`constants/monetization.ts` 값으로 구성).
+ * 원격 JSON(또는 마지막 성공 캐시)이 있으면 항상 그 값이 우선한다.
  */
 export const DEFAULT_AFFILIATE_CONFIG: AffiliateConfig = {
-  isEnabled: true,
-  partnerTag: COUPANG_PARTNER_TAG,
-  keywordLinks: {},
-  searchUrlTemplate: `https://www.coupang.com/np/search?q=${QUERY_PLACEHOLDER}`,
+  isEnabled: AFFILIATE_LOCAL_ENABLED,
+  partnerTag: COUPANG_PARTNER_ID,
+  keywordLinks: sanitizeKeywordLinks(COUPANG_KEYWORD_LINKS),
+  searchUrlTemplate: COUPANG_SEARCH_URL_TEMPLATE,
 };
 
 let currentConfig: AffiliateConfig = DEFAULT_AFFILIATE_CONFIG;
 let loadPromise: Promise<AffiliateConfig> | null = null;
-
-function isHttpUrl(value: unknown): value is string {
-  return typeof value === 'string' && /^https?:\/\/\S+$/i.test(value.trim());
-}
 
 /** 신뢰할 수 없는 JSON을 안전한 AffiliateConfig로 변환 (실패 시 null) */
 export function parseAffiliateConfig(raw: unknown): AffiliateConfig | null {
@@ -73,12 +79,7 @@ export function parseAffiliateConfig(raw: unknown): AffiliateConfig | null {
   const record = raw as Record<string, unknown>;
   if (typeof record.isEnabled !== 'boolean') return null;
 
-  const keywordLinks: Record<string, string> = {};
-  if (typeof record.keywordLinks === 'object' && record.keywordLinks !== null) {
-    for (const [keyword, url] of Object.entries(record.keywordLinks as Record<string, unknown>)) {
-      if (keyword.trim() && isHttpUrl(url)) keywordLinks[keyword.trim()] = url.trim();
-    }
-  }
+  const keywordLinks = sanitizeKeywordLinks(record.keywordLinks);
 
   const template = record.searchUrlTemplate;
   const searchUrlTemplate =
@@ -105,11 +106,11 @@ async function readCachedConfig(): Promise<AffiliateConfig | null> {
 }
 
 async function fetchRemoteConfig(): Promise<AffiliateConfig | null> {
-  if (!AFFILIATE_REMOTE_CONFIG_URL) return null;
+  if (!AFFILIATE_GIST_RAW_URL) return null;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), AFFILIATE_FETCH_TIMEOUT_MS);
   try {
-    const response = await fetch(AFFILIATE_REMOTE_CONFIG_URL, {
+    const response = await fetch(AFFILIATE_GIST_RAW_URL, {
       signal: controller.signal,
       headers: { 'Cache-Control': 'no-cache' },
     });

@@ -5,6 +5,8 @@ import { useEffect } from 'react';
 
 import { palette, useAppTheme } from '@/constants/theme';
 import { useConsumableStore } from '@/store/useConsumableStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
+import { initializeAds } from '@/utils/admob';
 import { loadAffiliateConfig } from '@/utils/affiliate';
 import {
   configureNotificationHandler,
@@ -41,12 +43,17 @@ const darkNavTheme = {
 
 export default function RootLayout() {
   const { isDark } = useAppTheme();
-  const hasHydrated = useConsumableStore((state) => state.hasHydrated);
+  const itemsHydrated = useConsumableStore((state) => state.hasHydrated);
+  // 테마 설정이 복원되기 전에 그리면 시스템 테마로 한 번 깜빡이므로 함께 기다린다
+  const settingsHydrated = useSettingsStore((state) => state.hasHydrated);
+  const hasHydrated = itemsHydrated && settingsHydrated;
   const resyncNotifications = useConsumableStore((state) => state.resyncNotifications);
 
   // 제휴 링크 원격 설정 (실패 시 로컬 폴백, 앱 사용을 막지 않음)
+  // AdMob SDK 초기화 (Expo Go에서는 아무것도 하지 않음)
   useEffect(() => {
     void loadAffiliateConfig();
+    void initializeAds();
   }, []);
 
   // 하이드레이션 완료 후: 권한/채널 준비 → 저장된 전체 품목 알림 재동기화 (기기 변경 대비)

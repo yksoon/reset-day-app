@@ -97,6 +97,20 @@ export function countByUrgency(items: readonly ConsumableItem[], baseDate?: stri
   return { overdue, urgent };
 }
 
+/** 카테고리별 품목 수 (등록되지 않은 카테고리는 0) */
+export function countByCategory(
+  items: readonly ConsumableItem[],
+): Record<ConsumableCategory, number> {
+  const counts = Object.fromEntries(CONSUMABLE_CATEGORIES.map((category) => [category, 0])) as Record<
+    ConsumableCategory,
+    number
+  >;
+  for (const item of items) {
+    if (item.category in counts) counts[item.category] += 1;
+  }
+  return counts;
+}
+
 export function normalizeName(name: string): string {
   return name.replace(/\s+/g, '').toLowerCase();
 }

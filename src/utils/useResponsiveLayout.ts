@@ -103,7 +103,7 @@ export function useResponsiveLayout(): ResponsiveLayout {
  * 커스텀 다이얼로그 위치.
  * Expanded에서 창의 한쪽 절반에 다이얼로그가 들어갈 공간이 있으면 오른쪽 절반 가운데에 두어
  * 힌지(창 정중앙)를 가로지르지 않게 한다. 공간이 부족하면 화면 가운데에 둔다.
- * (iOS의 ItemFormModal/BackupModal은 시스템 pageSheet를 쓰므로 OS가 힌지를 피해 배치한다)
+ * (iOS의 ItemFormModal/SettingsModal은 시스템 pageSheet를 쓰므로 OS가 힌지를 피해 배치한다)
  */
 function getDialogPlacement(
   width: number,

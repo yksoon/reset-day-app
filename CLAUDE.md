@@ -59,8 +59,12 @@
   - **상단에 고정 블러/오버레이를 두지 않는다.** 고정 사각형 블러의 끝선이 스크롤되는 큰 타이틀을 칼로 자른 것처럼 보이게 만든다 (실기기 확인).
   - 하단 배너는 전폭 띠가 아닌 **플로팅 유리 필**. `borderTop`/`borderBottom` 같은 가로 칼경계선 금지.
 - 넉넉한 여백, 큰 라운드(16~28), 명확한 위계의 타이포그래피, 한 화면 한 목적.
-- 라이트/다크 모드는 `theme.ts`의 토큰으로 대응한다.
+- 라이트/다크 모드는 `theme.ts`의 토큰으로 대응한다. 색은 항상 `useAppTheme()`로 읽는다 (`useColorScheme()` 직접 사용 금지).
+  - 사용자 테마 선택(설정 > 화면 테마: 시스템/라이트/다크)은 `src/store/useSettingsStore.ts`(`reset-day-settings`)에 저장되고,
+    `Appearance.setColorScheme()`으로 네이티브(BlurView·pageSheet·GlassView·키보드)까지 함께 덮어쓴다.
 - **오른쪽 위 구석에 핵심 버튼을 두지 않는다.** 실기기(iPhone)에서 이 영역의 터치가 앱에 전달되지 않는 현상을 확인했다. 닫기 버튼은 왼쪽 위.
+  - 예외: 메인 타이틀 행의 `⚙️ 설정` 버튼 — 화면 구석에 고정하지 않고 스크롤 콘텐츠(타이틀 행) 안에서 타이틀·부제 블록 세로 가운데에 둔다 (안전 영역 상단에서 약 38pt 아래). 실기기에서 터치가 안 되면 타이틀 왼쪽/아래로 옮긴다.
+- **단일 화면(Single-Screen) 구조 유지:** 하단 탭 바를 두지 않는다. 부가 기능(테마·백업·앱 정보)은 `SettingsModal` 한 곳으로 모은다.
 
 ### iPhone Duo · 폴더블 · 대화면 대응 — `src/utils/useResponsiveLayout.ts`
 > 기준 문서: [Expo — Supporting iPhone Duo](https://expo.dev/blog/supporting-iphone-duo) (SDK 58 / iOS 27.1 / Xcode 27.1)
@@ -146,7 +150,17 @@ export interface ConsumableItem {
   - 이미 지난 교체일(D+N)은 예약하지 않는다 (UI에서 '교체 필요'로 표시).
   - 멱등(idempotent)하게 동작해야 하며, 몇 번 호출되어도 품목당 알림은 1개만 존재해야 한다.
 
-### 3.5 1초 JSON 수동 백업/복원 — `src/components/BackupModal.tsx`
+### 3.5 설정 모달 & 1초 JSON 수동 백업/복원 — `src/components/SettingsModal.tsx`
+
+메인 타이틀 우측 `⚙️ 설정` 버튼으로 연다. 섹션 순서: ① 화면 테마(시스템/라이트/다크 세그먼트, `useSettingsStore`에 영구 저장) ② 데이터 백업 및 복원 ③ 앱 정보(버전 `expoConfig.version`, 로컬 알림 안내).
+
+### 3.6 마지막 교체일 입력 — `ItemFormModal` + `src/components/MiniCalendar.tsx`
+
+- 숫자 키패드(`number-pad`, `maxLength={10}`) + `formatDateInput()`(utils/date.ts)으로 숫자 8자리를 `YYYY-MM-DD`로 자동 하이픈 처리.
+- 입력창 오른쪽 달력 버튼 → date-fns 기반 인라인 월간 미니 달력 (이전/다음 달, 미래 날짜·미래 달 비활성화, 탭 시 즉시 반영 후 닫힘).
+- 빠른 선택 칩: `오늘` / `어제` / `일주일 전` (기준일은 `useToday()`).
+
+### 3.7 JSON 백업/복원 상세 (`SettingsModal` ② 섹션)
 
 - 목적: OS 교차 기기 변경(아이폰 ↔ 갤럭시)처럼 OS 백업이 동작하지 않는 경우 대비.
 - **내보내기:** 전체 품목을 `{ app: 'reset-day', version, exportedAt, items }` 형태 JSON 문자열로 직렬화 → `expo-clipboard`로 복사 + `Share` API로 공유 옵션 제공.
@@ -157,12 +171,39 @@ export interface ConsumableItem {
 
 ## 4. Monetization Architecture
 
-### 4.1 AdMob 광고 (분리형 구조) — `src/components/AdComponents.tsx`
+> 수익화 상수(쿠팡 파트너 ID, Gist URL, 키워드 링크 슬롯, AdMob ID)는 모두 **`src/constants/monetization.ts`** 한 곳에서 관리한다.
 
-- 개발 단계에서는 Expo Go 네이티브 모듈 에러를 피하기 위해 **Mock UI 컴포넌트**로 구현:
-  - `AdBannerPlaceholder` — 메인 화면 하단 고정 배너 (실제 배너와 동일한 높이 영역 점유).
-  - `InterstitialAdModal` — `오늘 교체 완료` 액션이 **3회 누적**될 때마다 표시되는 전면 광고 모달 (카운터는 store에 persist, 표시 후 0으로 리셋).
-- 화면 코드는 오직 `AdComponents.tsx`의 export만 사용한다. 스토어 빌드 직전에 **이 파일 내부 구현만** `react-native-google-mobile-ads`로 교체하면 되도록 Props/인터페이스를 고정한다 (dev build 전환 필요).
+### 4.1 AdMob 광고 (런타임 자동 전환 어댑터) — `src/components/AdComponents.tsx` + `src/utils/admob.ts`
+
+- 화면 코드는 오직 `AdComponents.tsx`의 export만 사용한다 (Props 고정):
+  - `AdBannerPlaceholder` — 메인 화면 하단 플로팅 유리 필 안의 배너 (320×50, 50pt 높이 점유).
+  - `InterstitialAdModal` — `오늘 교체 완료` 액션이 **3회 누적**될 때마다 표시되는 전면 광고 (카운터는 store에 persist, 표시 후 0으로 리셋).
+- `src/utils/admob.ts`가 런타임 환경을 감지한다:
+  - **Expo Go / 웹 / 패키지 미설치 / 네이티브 모듈 미링크** → `googleMobileAds === null` → Liquid Glass **Mock UI**.
+  - **EAS Build + 패키지 설치** → `try { require('react-native-google-mobile-ads') }`로 지연 로드 → **실제 광고**.
+  - 판별 순서: `Platform`(ios/android) → `isRunningInExpoGo()` → `TurboModuleRegistry.get('RNGoogleMobileAdsModule')` → `require`.
+  - Metro는 try/catch 안의 `require`를 옵셔널 의존성으로 처리하므로(`allowOptionalDependencies`) 패키지가 없어도 번들 에러가 나지 않는다.
+  - ⚠️ `react-native-google-mobile-ads`를 **절대 정적 `import` 하지 않는다** (Expo Go 크래시). 새 API가 필요하면 `admob.ts`의 최소 타입 선언에 추가해 쓴다.
+- 광고 ID: `ADMOB_CONFIG` (`monetization.ts`). 기본값은 Google 공식 테스트 ID이며, `__DEV__`에서는 `useTestIdsInDev: true`로 항상 테스트 광고.
+- 실광고 로드 실패 시: 배너는 Mock 자리표시자로 자리 유지, 전면 광고는 실패/타임아웃(8초) 시 조용히 닫힘 → 사용자 흐름을 막지 않는다.
+
+#### AdMob 실광고 전환 가이드 (EAS Build)
+
+1. AdMob 콘솔에서 iOS/Android 앱과 배너·전면 광고 단위를 만든다.
+2. `src/constants/monetization.ts`의 `ADMOB_CONFIG` `TODO(출시)` 값을 실제 ID로 교체한다 (App ID는 `~`, 단위 ID는 `/`).
+3. 패키지 설치: `npx expo install react-native-google-mobile-ads` (npm/yarn 금지).
+4. `app.json` `plugins`에 추가 (App ID는 네이티브 설정이라 2번과 **같은 값**을 여기에도 넣어야 한다):
+   ```json
+   ["react-native-google-mobile-ads", {
+     "iosAppId": "ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY",
+     "androidAppId": "ca-app-pub-XXXXXXXXXXXXXXXX~ZZZZZZZZZZ",
+     "userTrackingUsageDescription": "맞춤형 광고 제공을 위해 사용됩니다."
+   }]
+   ```
+   - 맞춤형 광고/ATT를 쓰려면 `expo-tracking-transparency` + UMP 동의 흐름을 추가하고 `requestNonPersonalizedAdsOnly`를 조정한다 (그 전까지는 `true` 유지).
+5. 개발 빌드로 확인: `npx eas-cli@latest build --profile development` → 테스트 광고가 뜨는지 확인 (코드 수정 없이 자동 전환).
+6. 프로덕션 빌드: `npx eas-cli@latest build --profile production`. 이후에도 Expo Go에서는 계속 Mock UI로 동작한다.
+7. `app-ads.txt`를 개발자 웹사이트에 게시한다 (AdMob 콘솔 안내 참고).
 
 ### 4.2 쿠팡 파트너스 3단계 하이브리드 매칭 — `src/utils/affiliate.ts`
 
@@ -182,7 +223,8 @@ export interface AffiliateConfig {
 }
 ```
 
-- **원격 제어:** 스토어 심사 중에는 제휴 링크를 끄고, 통과 후 켤 수 있도록 원격 JSON(GitHub Gist raw URL 등)을 `fetch`하여 `isEnabled`와 키워드 맵을 가져온다.
+- **상수 위치:** `COUPANG_PARTNER_ID`(`'AF6940907'`), `AFFILIATE_GIST_RAW_URL`, `AFFILIATE_LOCAL_ENABLED`, `COUPANG_SEARCH_URL_TEMPLATE`, `COUPANG_KEYWORD_LINKS`(프리셋 8종 슬롯, 빈 값 무시) → `src/constants/monetization.ts`. `affiliate.ts`는 이 값으로 `DEFAULT_AFFILIATE_CONFIG`(로컬 폴백)를 만든다.
+- **원격 제어:** 스토어 심사 중에는 제휴 링크를 끄고, 통과 후 켤 수 있도록 원격 JSON(`AFFILIATE_GIST_RAW_URL`)을 `fetch`하여 `isEnabled`와 키워드 맵을 가져온다.
   - 원격 JSON 템플릿: `docs/affiliate-config.sample.json` (프리셋 8종 키워드 슬롯 포함, 빈 값은 무시).
   - 타임아웃 적용, 실패 시 **로컬 폴백 설정** 사용. 원격(또는 마지막 성공 캐시) 값이 있으면 항상 로컬 값보다 우선한다.
   - ⚠️ 로컬 폴백은 **현재 실기기 테스트용으로 `isEnabled: true`**. 심사 제출 전 원격 JSON으로 `false`를 내려주거나 로컬 값을 `false`로 되돌린다.
@@ -210,11 +252,13 @@ reset-day-app/
 │   ├── types/
 │   │   └── consumable.ts             # ConsumableItem, ConsumableCategory
 │   ├── constants/
-│   │   ├── theme.ts                  # 디자인 토큰 (colors, spacing, radius, fontSize, shadow) + useAppTheme
+│   │   ├── monetization.ts           # 쿠팡 파트너스 ID·Gist URL·키워드 링크 슬롯 + ADMOB_CONFIG
+│   │   ├── theme.ts                  # 디자인 토큰 (colors, spacing, radius, fontSize, shadow) + useAppTheme(테마 설정 반영)
 │   │   ├── presets.ts                # 추천 프리셋 8종 + 빠른 주기 선택값
 │   │   └── icons.ts                  # 아이콘 키 → lucide 컴포넌트 맵
 │   ├── store/
-│   │   └── useConsumableStore.ts     # zustand + persist(AsyncStorage), 알림과 쌍으로 동작하는 액션
+│   │   ├── useConsumableStore.ts     # zustand + persist(AsyncStorage), 알림과 쌍으로 동작하는 액션
+│   │   └── useSettingsStore.ts       # 화면 테마(system/light/dark) persist + Appearance 오버라이드
 │   ├── hooks/
 │   │   └── useToday.ts               # 오늘 날짜 (앱 복귀 시 자정 경과 반영)
 │   ├── utils/
@@ -223,19 +267,22 @@ reset-day-app/
 │   │   ├── consumable.ts             # 품목 생성/검증/정렬/긴급도
 │   │   ├── notifications.ts          # 권한/채널/스케줄(직렬 큐)/syncAllNotifications
 │   │   ├── affiliate.ts              # 원격 설정 fetch + 3단계 링크 매칭 + 대가성 문구
+│   │   ├── admob.ts                  # AdMob 런타임 어댑터 (Expo Go 감지 → Mock / 네이티브 → 실광고)
 │   │   └── backup.ts                 # 백업 JSON 직렬화/검증
 │   └── components/
 │       ├── ConsumableCard.tsx        # D-Day 카드, 교체 완료/구매 버튼
 │       ├── ItemFormModal.tsx         # 추가/수정 모달 (+ 대가성 문구)
-│       ├── BackupModal.tsx           # JSON 내보내기/가져오기
-│       ├── AdComponents.tsx          # AdBannerPlaceholder, InterstitialAdModal (Mock)
+│       ├── SettingsModal.tsx         # 설정: 화면 테마 / JSON 백업·복원 / 앱 정보
+│       ├── SegmentedControl.tsx      # iOS 스타일 세그먼트 스위치
+│       ├── MiniCalendar.tsx          # date-fns 인라인 월간 미니 달력
+│       ├── AdComponents.tsx          # AdBannerPlaceholder, InterstitialAdModal (Mock ↔ AdMob 자동 전환)
 │       ├── AffiliateDisclosure.tsx   # 공정위 대가성 문구 (11px 회색)
 │       ├── GlassSurface.tsx          # Liquid Glass 공통 표면: card / clear / thick (iOS 블러 / Android 폴백)
 │       ├── LiquidGlassButton.tsx     # 원형 버튼: iOS 26+ 네이티브 GlassView / 그 외 GlassSurface 폴백
 │       ├── AmbientBackground.tsx     # 화이트-실버 미세 세로 그라데이션 배경
 │       ├── SheetModal.tsx            # 모달 공용 레이아웃 (iOS 시스템 pageSheet / Android 단일 트리 시트↔힌지 회피 카드)
 │       ├── AppIcon.tsx / ItemIcon.tsx # 아이콘 키 렌더링 / 원형 아이콘
-│       └── Chip.tsx                  # 선택형 칩
+│       └── Chip.tsx                  # 선택형 칩 (+ 개수 뱃지 count)
 ├── assets/
 │   ├── expo.icon/                    # iOS 26 Icon Composer 번들 (글리프 SVG 레이어 → 시스템이 리퀴드 글래스 적용)
 │   └── images/                       # icon / android-icon-* / splash-icon / favicon (블루→민트 글래스 아이콘)
@@ -291,7 +338,7 @@ graph TD
     T --> V
     U --> V
 
-    H --> W[BackupModal]
+    H --> W[SettingsModal<br/>테마 / 백업·복원 / 앱 정보]
     W -->|내보내기| X[JSON 직렬화 → expo-clipboard / Share]
     W -->|가져오기| Y[JSON 검증 → importItems]
     Y --> C2
@@ -317,8 +364,8 @@ npx expo-doctor             # 설정/의존성 진단
 
 ## 8. 출시 전 체크리스트 (요약)
 
-- [ ] `AdComponents.tsx` 내부를 `react-native-google-mobile-ads`로 교체 + `app.json` 플러그인/App ID 설정 → dev/production build로 전환
-- [ ] `AFFILIATE_REMOTE_CONFIG_URL`에 Gist raw URL 설정 → 원격 JSON `isEnabled: false` 상태로 심사 제출 → 승인 후 `true` (원격 미설정 시 로컬 `DEFAULT_AFFILIATE_CONFIG.isEnabled`를 `false`로)
+- [ ] §4.1 'AdMob 실광고 전환 가이드' 수행: `ADMOB_CONFIG` 실제 ID 교체 + `npx expo install react-native-google-mobile-ads` + `app.json` 플러그인/App ID → dev/production build
+- [ ] `monetization.ts`의 `AFFILIATE_GIST_RAW_URL`에 Gist raw URL 설정 → 원격 JSON `isEnabled: false` 상태로 심사 제출 → 승인 후 `true` (원격 미설정 시 `AFFILIATE_LOCAL_ENABLED`를 `false`로)
 - [ ] `lptag` 검색 링크 실적이 쿠팡 파트너스 리포트에 집계되는지 확인
 - [ ] 첫 iOS 빌드에서 `assets/expo.icon` 아이콘이 의도대로 렌더링되는지 확인 (Expo Go에서는 앱 아이콘이 보이지 않음)
 - [ ] 대가성 문구가 메인 푸터·상세 모달에 노출되는지 확인

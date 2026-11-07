@@ -1,5 +1,6 @@
 import { useColorScheme, type ViewStyle } from 'react-native';
 
+import { useSettingsStore } from '@/store/useSettingsStore';
 import type { ConsumableCategory } from '@/types/consumable';
 
 /**
@@ -32,6 +33,11 @@ const light = {
   /** 선택된 칩: 메일 앱 '모든 메일' 칩 스타일 */
   chipSelected: '#1C1C1E',
   onChipSelected: '#FFFFFF',
+  /** 칩 개수 뱃지: 비선택(유리 위 옅은 회색 필) / 선택(차콜 위 반투명 화이트) */
+  chipBadge: 'rgba(118, 118, 128, 0.14)',
+  chipBadgeSelected: 'rgba(255, 255, 255, 0.2)',
+  /** 세그먼트 컨트롤 선택 썸 (iOS UISegmentedControl 톤) */
+  segmentThumb: '#FFFFFF',
   success: '#0FA874',
   successSoft: 'rgba(15, 168, 116, 0.14)',
   warning: '#F57F00',
@@ -88,6 +94,9 @@ const dark: ThemeColors = {
   /** 다크 배경에서는 차콜이 묻히므로 반전 (밝은 캡슐 + 검은 글씨) */
   chipSelected: '#F2F2F7',
   onChipSelected: '#1C1C1E',
+  chipBadge: 'rgba(255, 255, 255, 0.14)',
+  chipBadgeSelected: 'rgba(28, 28, 30, 0.12)',
+  segmentThumb: '#636366',
   success: '#2FD08A',
   successSoft: 'rgba(47, 208, 138, 0.16)',
   warning: '#FF9F2E',
@@ -234,8 +243,13 @@ export function glassShadow(colors: ThemeColors, kind: 'card' | 'clear'): ViewSt
       };
 }
 
+/**
+ * 현재 테마 토큰. 설정 > 화면 테마(시스템/라이트/다크) 선택을 반영한다.
+ * '시스템'이면 OS 설정을 따르고, 그 외에는 사용자가 고른 값을 강제한다.
+ */
 export function useAppTheme() {
   const scheme = useColorScheme();
-  const isDark = scheme === 'dark';
+  const themeMode = useSettingsStore((state) => state.themeMode);
+  const isDark = themeMode === 'system' ? scheme === 'dark' : themeMode === 'dark';
   return { colors: isDark ? palette.dark : palette.light, isDark };
 }

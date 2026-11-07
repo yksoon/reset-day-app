@@ -1,17 +1,17 @@
-import { Check, DatabaseBackup, Plus } from 'lucide-react-native';
+import { Check, Plus, Settings } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AdBannerPlaceholder, InterstitialAdModal } from '@/components/AdComponents';
 import { AffiliateDisclosure } from '@/components/AffiliateDisclosure';
 import { AmbientBackground } from '@/components/AmbientBackground';
-import { BackupModal } from '@/components/BackupModal';
 import { Chip } from '@/components/Chip';
 import { ConsumableCard } from '@/components/ConsumableCard';
 import { GlassSurface } from '@/components/GlassSurface';
 import { ItemFormModal } from '@/components/ItemFormModal';
 import { ItemIcon } from '@/components/ItemIcon';
 import { LiquidGlassButton } from '@/components/LiquidGlassButton';
+import { SettingsModal } from '@/components/SettingsModal';
 import { CONSUMABLE_PRESETS } from '@/constants/presets';
 import {
   categoryColors,
@@ -34,7 +34,12 @@ import {
   type ConsumablePreset,
 } from '@/types/consumable';
 import { openPurchaseLink } from '@/utils/affiliate';
-import { countByUrgency, normalizeName, sortByUrgency } from '@/utils/consumable';
+import {
+  countByCategory,
+  countByUrgency,
+  normalizeName,
+  sortByUrgency,
+} from '@/utils/consumable';
 import { calcNextReplaceDate, formatDisplayDate } from '@/utils/date';
 import { useResponsiveLayout } from '@/utils/useResponsiveLayout';
 
@@ -58,13 +63,14 @@ export default function HomeScreen() {
   const [filter, setFilter] = useState<CategoryFilter>('전체');
   const [formVisible, setFormVisible] = useState(false);
   const [formTarget, setFormTarget] = useState<ConsumableItem | null>(null);
-  const [backupVisible, setBackupVisible] = useState(false);
+  const [settingsVisible, setSettingsVisible] = useState(false);
   const [interstitialVisible, setInterstitialVisible] = useState(false);
 
   const sortedItems = sortByUrgency(items, today);
   const visibleItems =
     filter === '전체' ? sortedItems : sortedItems.filter((item) => item.category === filter);
   const { overdue, urgent } = countByUrgency(items, today);
+  const categoryCounts = countByCategory(items);
   const registeredNames = new Set(items.map((item) => normalizeName(item.name)));
 
   // 2열 그리드를 numColumns 대신 "행 단위 데이터"로 만든다.
@@ -170,28 +176,29 @@ export default function HomeScreen() {
 
   const listHeader = (
     <View style={styles.headerArea}>
-      <View style={styles.titleBox}>
-        <Text style={[styles.appTitle, { color: colors.text }]}>리셋데이</Text>
-        <Text style={[styles.appSubtitle, { color: colors.textSecondary }]}>
-          잊기 쉬운 소모품, 교체할 때 알려드려요
-        </Text>
+      <View style={styles.titleRow}>
+        <View style={styles.titleBox}>
+          <Text style={[styles.appTitle, { color: colors.text }]}>리셋데이</Text>
+          <Text style={[styles.appSubtitle, { color: colors.textSecondary }]}>
+            잊기 쉬운 소모품, 교체할 때 알려드려요
+          </Text>
+        </View>
         {/*
-          애플 순정 '선택' 버튼 스타일의 투명 유리 캡슐.
-          오른쪽 위 구석은 실기기에서 터치가 앱에 전달되지 않아 왼쪽에 둔다.
+          설정: 애플 순정 앱 스타일 투명 유리 원형 버튼.
+          화면 구석에 고정하지 않고 타이틀 행(스크롤 콘텐츠) 안에 두며, 타이틀·부제 블록 세로 가운데에
+          맞춰 안전 영역 상단에서 충분히 떨어뜨린다 (오른쪽 위 구석 터치 미전달 이슈 회피).
         */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="백업 및 복원"
-          onPress={() => setBackupVisible(true)}
-          style={styles.backupPressable}>
+          accessibilityLabel="설정"
+          onPress={() => setSettingsVisible(true)}>
           {({ pressed }) => (
             <GlassSurface
               variant="clear"
               radius={radius.pill}
               pressed={pressed}
-              style={styles.backupButton}>
-              <DatabaseBackup size={16} color={colors.onGlass} />
-              <Text style={[styles.backupButtonText, { color: colors.onGlass }]}>백업 · 복원</Text>
+              style={styles.settingsButton}>
+              <Settings size={20} color={colors.onGlass} strokeWidth={2.1} />
             </GlassSurface>
           )}
         </Pressable>
@@ -277,6 +284,7 @@ export default function HomeScreen() {
               <Chip
                 key={value}
                 label={value}
+                count={value === '전체' ? items.length : categoryCounts[value]}
                 selected={filter === value}
                 onPress={() => setFilter(value)}
               />
@@ -382,7 +390,9 @@ export default function HomeScreen() {
           onDelete={handleDelete}
         />
       ) : null}
-      {backupVisible ? <BackupModal visible onClose={() => setBackupVisible(false)} /> : null}
+      {settingsVisible ? (
+        <SettingsModal visible onClose={() => setSettingsVisible(false)} />
+      ) : null}
       {interstitialVisible ? (
         <InterstitialAdModal visible onClose={() => setInterstitialVisible(false)} />
       ) : null}
@@ -409,9 +419,14 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
   titleBox: {
+    flex: 1,
     gap: spacing.xs,
-    alignItems: 'flex-start',
   },
   appTitle: {
     fontSize: fontSize.display,
@@ -421,19 +436,11 @@ const styles = StyleSheet.create({
   appSubtitle: {
     fontSize: fontSize.sm,
   },
-  backupPressable: {
-    marginTop: spacing.sm,
-  },
-  backupButton: {
-    flexDirection: 'row',
+  settingsButton: {
+    width: layout.touchTarget,
+    height: layout.touchTarget,
     alignItems: 'center',
-    gap: spacing.xs,
-    minHeight: layout.touchTarget,
-    paddingHorizontal: spacing.lg,
-  },
-  backupButtonText: {
-    fontSize: fontSize.sm,
-    fontWeight: fontWeight.semibold,
+    justifyContent: 'center',
   },
   summaryCard: {
     padding: spacing.xl,

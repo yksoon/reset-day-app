@@ -1,3 +1,4 @@
+import { CalendarDays } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -7,10 +8,12 @@ import {
   categoryColors,
   fontSize,
   fontWeight,
+  layout,
   radius,
   spacing,
   useAppTheme,
 } from '@/constants/theme';
+import { useToday } from '@/hooks/useToday';
 import {
   CONSUMABLE_CATEGORIES,
   type ConsumableCategory,
@@ -20,10 +23,12 @@ import {
 import { MAX_NAME_LENGTH, validateDraft } from '@/utils/consumable';
 import {
   calcNextReplaceDate,
-  daysAgoString,
+  daysBeforeString,
+  formatDateInput,
   formatDDay,
   formatFullDate,
   getDDay,
+  isAfterDateString,
   isValidDateString,
   todayString,
 } from '@/utils/date';
@@ -31,6 +36,7 @@ import {
 import { AffiliateDisclosure } from './AffiliateDisclosure';
 import { AppIcon } from './AppIcon';
 import { Chip } from './Chip';
+import { MiniCalendar } from './MiniCalendar';
 import { SheetModal } from './SheetModal';
 
 interface ItemFormModalProps {
@@ -44,16 +50,18 @@ interface ItemFormModalProps {
 
 const QUICK_DATES = [
   { label: '오늘', daysAgo: 0 },
-  { label: '1주 전', daysAgo: 7 },
-  { label: '2주 전', daysAgo: 14 },
-  { label: '1달 전', daysAgo: 30 },
+  { label: '어제', daysAgo: 1 },
+  { label: '일주일 전', daysAgo: 7 },
 ] as const;
+
+const DATE_INPUT_LENGTH = 10;
 
 /**
  * 품목 추가/수정 모달. 부모가 열 때 마운트 / 닫을 때 언마운트하므로 열 때마다 입력값이 초기화된다.
  */
 export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: ItemFormModalProps) {
   const { colors } = useAppTheme();
+  const today = useToday();
   const isEdit = Boolean(item);
 
   const [name, setName] = useState(item?.name ?? '');
@@ -61,14 +69,24 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
   const [iconName, setIconName] = useState(item?.iconName ?? 'package');
   const [cycleText, setCycleText] = useState(item ? String(item.cycleDays) : '30');
   const [lastReplacedDate, setLastReplacedDate] = useState(item?.lastReplacedDate ?? todayString);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [purchaseUrl, setPurchaseUrl] = useState(item?.purchaseUrl ?? '');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const cycleDays = Number(cycleText);
-  const canPreview =
-    Number.isInteger(cycleDays) && cycleDays > 0 && isValidDateString(lastReplacedDate);
+  const dateValid = isValidDateString(lastReplacedDate);
+  const canPreview = Number.isInteger(cycleDays) && cycleDays > 0 && dateValid;
   const previewDate = canPreview ? calcNextReplaceDate(lastReplacedDate, cycleDays) : null;
+  // 8자리를 다 입력했을 때만 즉시 피드백 (입력 중에는 방해하지 않음)
+  const dateHint =
+    lastReplacedDate.length < DATE_INPUT_LENGTH
+      ? null
+      : !dateValid
+        ? '존재하지 않는 날짜예요.'
+        : isAfterDateString(lastReplacedDate, today)
+          ? '미래 날짜는 선택할 수 없어요.'
+          : null;
 
   const inputStyle = [styles.input, { backgroundColor: colors.input, color: colors.text }];
 
@@ -213,25 +231,56 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
 
       <View style={styles.section}>
         <Text style={[styles.label, { color: colors.textSecondary }]}>마지막 교체일</Text>
-        <TextInput
-          value={lastReplacedDate}
-          onChangeText={setLastReplacedDate}
-          placeholder="YYYY-MM-DD"
-          placeholderTextColor={colors.textTertiary}
-          keyboardType="numbers-and-punctuation"
-          autoCorrect={false}
-          maxLength={10}
-          style={inputStyle}
-        />
+        <View style={styles.dateRow}>
+          {/* 숫자 8자리만 쳐도 'YYYY-MM-DD'로 하이픈이 자동 삽입된다 */}
+          <TextInput
+            value={lastReplacedDate}
+            onChangeText={(text) => setLastReplacedDate(formatDateInput(text))}
+            placeholder="YYYY-MM-DD"
+            placeholderTextColor={colors.textTertiary}
+            keyboardType="number-pad"
+            autoCorrect={false}
+            maxLength={10}
+            style={[inputStyle, styles.flex]}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={calendarOpen ? '달력 닫기' : '달력에서 날짜 선택'}
+            accessibilityState={{ expanded: calendarOpen }}
+            onPress={() => setCalendarOpen((open) => !open)}
+            style={({ pressed }) => [
+              styles.calendarButton,
+              {
+                backgroundColor: calendarOpen ? colors.primarySoft : colors.input,
+                opacity: pressed ? 0.6 : 1,
+              },
+            ]}>
+            <CalendarDays size={20} color={calendarOpen ? colors.primary : colors.textSecondary} />
+          </Pressable>
+        </View>
+        {dateHint ? <Text style={[styles.helper, { color: colors.danger }]}>{dateHint}</Text> : null}
+        {calendarOpen ? (
+          <MiniCalendar
+            value={lastReplacedDate}
+            today={today}
+            onSelect={(value) => {
+              setLastReplacedDate(value);
+              setCalendarOpen(false);
+            }}
+          />
+        ) : null}
         <View style={styles.wrapRow}>
           {QUICK_DATES.map(({ label, daysAgo }) => {
-            const value = daysAgoString(daysAgo);
+            const value = daysBeforeString(today, daysAgo);
             return (
               <Chip
                 key={label}
                 label={label}
                 selected={lastReplacedDate === value}
-                onPress={() => setLastReplacedDate(value)}
+                onPress={() => {
+                  setLastReplacedDate(value);
+                  setCalendarOpen(false);
+                }}
               />
             );
           })}
@@ -285,6 +334,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     borderRadius: radius.md,
+  },
+  flex: {
+    flex: 1,
+  },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: spacing.sm,
+  },
+  calendarButton: {
+    width: layout.touchTarget + spacing.xs,
+    minHeight: layout.touchTarget,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   wrapRow: {
     flexDirection: 'row',

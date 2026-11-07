@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { fontSize, fontWeight, glass, radius, spacing, useAppTheme } from '@/constants/theme';
 
 import { GlassSurface } from './GlassSurface';
+
+const BADGE_SIZE = 20;
 
 interface ChipProps {
   label: string;
@@ -11,29 +13,52 @@ interface ChipProps {
   onPress: () => void;
   icon?: ReactNode;
   disabled?: boolean;
+  /** 개수 뱃지 (예: 카테고리별 품목 수). 없으면 표시하지 않는다 */
+  count?: number;
 }
 
 /** 선택형 칩. 비선택은 투명 유리 캡슐, 선택은 차콜 캡슐 + 흰 글씨 (다크 모드는 반전) */
-export function Chip({ label, selected = false, onPress, icon, disabled = false }: ChipProps) {
+export function Chip({
+  label,
+  selected = false,
+  onPress,
+  icon,
+  disabled = false,
+  count,
+}: ChipProps) {
   const { colors } = useAppTheme();
+  const textColor = selected ? colors.onChipSelected : colors.onGlass;
+  const hasCount = typeof count === 'number';
 
   const content = (
     <>
       {icon}
-      <Text
-        style={[
-          styles.label,
-          { color: selected ? colors.onChipSelected : colors.onGlass },
-          selected && styles.labelSelected,
-        ]}>
+      <Text style={[styles.label, { color: textColor }, selected && styles.labelSelected]}>
         {label}
       </Text>
+      {hasCount ? (
+        // 미니 캡슐 뱃지: 비선택은 옅은 회색 필, 선택은 차콜 위 반투명 화이트. 0개는 더 흐리게
+        <View
+          style={[
+            styles.badge,
+            { backgroundColor: selected ? colors.chipBadgeSelected : colors.chipBadge },
+          ]}>
+          <Text
+            style={[
+              styles.badgeText,
+              { color: textColor, opacity: count === 0 ? 0.45 : selected ? 0.95 : 0.7 },
+            ]}>
+            {count}
+          </Text>
+        </View>
+      ) : null}
     </>
   );
 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={hasCount ? `${label} ${count}개` : undefined}
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -70,5 +95,20 @@ const styles = StyleSheet.create({
   },
   labelSelected: {
     fontWeight: fontWeight.bold,
+  },
+  badge: {
+    minWidth: BADGE_SIZE,
+    height: BADGE_SIZE,
+    paddingHorizontal: spacing.xs + 1,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    // 캡슐 안의 캡슐: 오른쪽 여백을 살짝 줄여 바깥 칩 곡률과 균형을 맞춘다
+    marginRight: -spacing.xs,
+  },
+  badgeText: {
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.bold,
+    fontVariant: ['tabular-nums'],
   },
 });

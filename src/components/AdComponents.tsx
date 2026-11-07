@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -9,17 +9,23 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { ADMOB_CONFIG } from '@/constants/monetization';
 import { fontSize, fontWeight, glass, layout, radius, spacing, useAppTheme } from '@/constants/theme';
+import { AD_REQUEST_OPTIONS, getAdUnitId, googleMobileAds } from '@/utils/admob';
 import { useResponsiveLayout } from '@/utils/useResponsiveLayout';
 
 import { GlassSurface } from './GlassSurface';
 import { MODAL_ORIENTATIONS } from './SheetModal';
 
 /**
- * 광고 컴포넌트 (Mock).
- * Expo Go 네이티브 모듈 에러를 피하기 위해 현재는 UI 자리표시자만 렌더링한다.
- * 스토어 빌드 직전, 아래 Props 인터페이스는 그대로 두고 **이 파일 내부 구현만**
- * `react-native-google-mobile-ads`(BannerAd / InterstitialAd)로 교체한다.
+ * 광고 컴포넌트 — 런타임 환경에 따라 자동 전환되는 어댑터.
+ *
+ * - Expo Go / 웹 / 패키지 미설치: Liquid Glass Mock UI (네이티브 모듈을 전혀 건드리지 않음)
+ * - EAS Build + `react-native-google-mobile-ads` 설치: 실제 AdMob 배너 / 전면 광고
+ *
+ * 화면 코드는 이 파일의 export(`AdBannerPlaceholder`, `InterstitialAdModal`)만 사용하며,
+ * Props 인터페이스는 Mock/실광고 모두 동일하게 고정한다.
+ * 환경 감지·SDK 로드는 `src/utils/admob.ts`, 광고 ID는 `src/constants/monetization.ts`.
  */
 
 export interface AdBannerPlaceholderProps {
@@ -31,6 +37,27 @@ export interface AdBannerPlaceholderProps {
  * 배경은 투명 — 화면에서 플로팅 유리 필로 감싸 배치한다.
  */
 export function AdBannerPlaceholder({ style }: AdBannerPlaceholderProps) {
+  return googleMobileAds ? <NativeBanner style={style} /> : <MockBanner style={style} />;
+}
+
+/** 실제 AdMob 320×50 배너. 로드 실패 시 Mock 자리표시자로 자리를 유지한다 */
+function NativeBanner({ style }: AdBannerPlaceholderProps) {
+  const [failed, setFailed] = useState(false);
+  if (!googleMobileAds || failed) return <MockBanner style={style} />;
+  const { BannerAd, BannerAdSize } = googleMobileAds;
+  return (
+    <View accessibilityLabel="광고" style={[styles.banner, style]}>
+      <BannerAd
+        unitId={getAdUnitId('banner')}
+        size={BannerAdSize.BANNER}
+        requestOptions={AD_REQUEST_OPTIONS}
+        onAdFailedToLoad={() => setFailed(true)}
+      />
+    </View>
+  );
+}
+
+function MockBanner({ style }: AdBannerPlaceholderProps) {
   const { colors } = useAppTheme();
   return (
     <View accessibilityLabel="광고 영역" style={[styles.banner, style]}>
@@ -55,6 +82,58 @@ const AD_HEADER_ALLOWANCE = 96;
 
 /** '오늘 교체 완료' 누적 횟수 도달 시 노출되는 전면 광고 */
 export function InterstitialAdModal({ visible, onClose }: InterstitialAdModalProps) {
+  if (googleMobileAds) {
+    // 실제 전면 광고는 SDK가 자체 전체 화면으로 띄우므로 RN Modal을 쓰지 않는다
+    return visible ? <NativeInterstitial onClose={onClose} /> : null;
+  }
+  return <MockInterstitialModal visible={visible} onClose={onClose} />;
+}
+
+/**
+ * 실제 AdMob 전면 광고: 마운트 시 로드 → 로드되면 표시 → 닫히거나 실패/타임아웃이면 onClose.
+ * 광고가 없더라도 사용자 흐름은 절대 막지 않는다.
+ */
+function NativeInterstitial({ onClose }: { onClose: () => void }) {
+  const handleDone = useEffectEvent(() => onClose());
+
+  useEffect(() => {
+    if (!googleMobileAds) {
+      handleDone();
+      return;
+    }
+    const { InterstitialAd, AdEventType } = googleMobileAds;
+    const ad = InterstitialAd.createForAdRequest(getAdUnitId('interstitial'), AD_REQUEST_OPTIONS);
+    let finished = false;
+    let shown = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      handleDone();
+    };
+    const unsubscribers = [
+      ad.addAdEventListener(AdEventType.LOADED, () => {
+        if (finished) return;
+        shown = true;
+        ad.show().catch(finish);
+      }),
+      ad.addAdEventListener(AdEventType.CLOSED, finish),
+      ad.addAdEventListener(AdEventType.ERROR, finish),
+    ];
+    const timeout = setTimeout(() => {
+      if (!shown) finish();
+    }, ADMOB_CONFIG.interstitialLoadTimeoutMs);
+    ad.load();
+    return () => {
+      clearTimeout(timeout);
+      unsubscribers.forEach((unsubscribe) => unsubscribe());
+    };
+  }, []);
+
+  return null;
+}
+
+/** Expo Go용 Liquid Glass Mock 전면 광고 */
+function MockInterstitialModal({ visible, onClose }: InterstitialAdModalProps) {
   return (
     <Modal
       visible={visible}
@@ -121,7 +200,7 @@ function InterstitialContent({ onClose }: { onClose: () => void }) {
         <View style={[styles.adBody, { height: bodyHeight, backgroundColor: colors.adBackground }]}>
           <Text style={[styles.adTitle, { color: colors.adText }]}>전면 광고 영역</Text>
           <Text style={[styles.adDesc, { color: colors.adText }]}>
-            스토어 빌드 시 AdMob 전면 광고로 교체됩니다.
+            EAS Build에서는 AdMob 전면 광고로 자동 전환됩니다.
           </Text>
         </View>
       </GlassSurface>
