@@ -450,7 +450,36 @@ npx expo install --fix      # SDK 호환 버전 정렬
 npx tsc --noEmit            # 타입 체크
 npx expo lint               # 린트
 npx expo-doctor             # 설정/의존성 진단
+
+# EAS (eas.json: development / preview(internal, Android APK) / production)
+npx eas-cli@latest login                                     # 최초 1회 (본인 Expo 계정)
+npx eas-cli@latest device:create                             # iOS preview: 테스트 아이폰 UDID 등록 (ad hoc)
+npx eas-cli@latest build --profile preview --platform all    # iOS + Android 내부 배포 빌드
+npx eas-cli@latest update --channel preview -m "<메시지>"     # 설치된 preview 빌드에 JS만 OTA 배포
+
+# graphify (코드 지식 그래프, 프로젝트 범위 설치)
+graphify extract . --code-only   # 그래프 생성 (로컬 AST, API 키·네트워크 불필요) → graphify-out/
+graphify update .                # 코드 수정 후 갱신
+graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 ```
+
+### EAS 빌드 메모
+- `eas.json`의 preview 프로필은 `distribution: internal` + `channel: preview`이고, Android는 `buildType: apk`(바로 설치)다. production 프로필은 `autoIncrement` + `appVersionSource: remote`다.
+- iOS 내부 배포(ad hoc)에는 유료 Apple Developer 계정이 필요하다. 설치할 아이폰은 `device:create`로 먼저 등록하고 빌드해야 한다 (등록 후 추가한 기기는 재빌드 필요).
+- 첫 빌드 때 `ios.bundleIdentifier` / `android.package`가 없으면 EAS가 물어보고 `app.json`에 기록한다. **스토어 출시 후에는 바꿀 수 없으니** 신중히 정한다.
+- preview/production 빌드에는 `react-native-google-mobile-ads`가 없으므로 광고는 Mock UI로 나온다 (실광고 전환은 §4.1).
+
+### graphify 메모
+- 설치: `python -m pip install graphifyy==0.9.103`. 공식 저장소는 `Graphify-Labs/graphify`, PyPI 이름은 `graphifyy`(y 2개)이고, 비슷한 이름의 다른 패키지는 무관하다.
+  **`graphify` 실행 파일이 PATH에 있어야 한다.** `.claude/settings.json`의 PreToolUse/SessionStart 훅이 `graphify hook-guard`를 호출하기 때문이다 (`pip install --user`는 PATH 밖에 설치될 수 있다).
+- 프로젝트 범위 설치(`graphify install --project --platform claude`)가 만든 파일:
+  - `.claude/skills/graphify/`
+  - `.claude/CLAUDE.md`
+  - `.claude/settings.json` 훅
+  - 아래 `## graphify` 섹션
+- `graphify-out/`은 커밋하지 않는다(`.gitignore`). 클론한 사람이 각자 `graphify extract . --code-only`로 만든다.
+- 코드 전용 그래프라 심볼 이름 질의(`graphify query "resolvePartnerDeepLink"`)가 잘 맞는다. 자연어 한국어 질문은 매칭되지 않을 수 있다.
+- 제거: `graphify uninstall --project` (그래프까지 지우려면 `--purge`).
 
 ---
 
@@ -468,3 +497,14 @@ npx expo-doctor             # 설정/의존성 진단
 - [ ] 대가성 문구가 메인 푸터·상세 모달에 노출되는지 확인
 - [ ] 새 기기 복원 시나리오에서 `rescheduleAllNotifications`로 알림이 재예약되는지 확인
 - [ ] 알림 시점 4개 + 품목 다수일 때 예약 수가 60개를 넘지 않는지 (`getAllScheduledNotificationsAsync`) 확인
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.

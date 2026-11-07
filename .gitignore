@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# graphify (로컬 지식 그래프 — 각자 `graphify extract . --code-only`로 생성)
+graphify-out/
