@@ -238,52 +238,66 @@ export interface ConsumableItem {
 
 ### 4.2 쿠팡 파트너스 하이브리드 연결 — `src/utils/affiliate.ts`
 
-**원칙: 주요 소모품은 전용 '단일 상품' 단축 링크로 직행, 그 외 모든 품목은 안내 팝업 없이 쿠팡 앱 검색창으로 직행.**
+**최종 구조: 핵심 소모품 15종은 공식 단축 링크로 직행, 그 외 모든 사용자 정의 품목은 안내 팝업 없이 쿠팡 앱 검색창으로 직행.**
 - ⛔ 쿠팡 웹 검색 URL 금지 (`www.coupang.com/np/search`, `m.coupang.com/nm/search`, `applink.coupang.com` 등) — 아이폰 사파리 리다이렉트 중 `%` 인코딩이 깨져 Akamai `Access Denied`(요청하신 페이지의 사용권한이 없습니다)가 난다 (실기기 확인).
-- ⛔ **검색 결과 URL(`np/search?q=...`)로 만든 단축 링크도 금지** — `link.coupang.com`이어도 내부적으로 `applink` 리다이렉트를 타서 같은 차단 에러가 난다 (2026-11 실기기 확인). 슬롯에는 **단일 상품 상세페이지**로 만든 단축 링크만 넣는다.
-- ⚠️ `coupang://search` 딥링크 경로는 파트너스 트래킹이 붙지 않아 수익이 집계되지 않는다 → 수익이 중요한 품목은 슬롯 링크를 채운다.
+  사용자가 직접 넣은 `purchaseUrl`도 이 패턴(`BLOCKED_PURCHASE_URL_PATTERNS`)이면 무시하고 다음 단계로 넘긴다.
+- ⚠️ 검색 결과 URL(`np/search?q=...`)로 만든 단축 링크는 `link.coupang.com`이어도 내부적으로 `applink`로 리다이렉트되어 같은 차단 에러가 날 수 있다. 새 링크는 **단일 상품 상세페이지**로 만들고, 아이폰 실기기에서 열리는지 확인한 뒤 등록한다.
+- ⚠️ `coupang://search` 딥링크 경로는 파트너스 트래킹이 붙지 않아 수익이 집계되지 않는다 → 자주 쓰는 품목은 슬롯 키워드·링크로 커버한다.
 
-구매 버튼 클릭 시 (`resolvePurchaseLink` / `openPurchaseLink`, 안내 팝업 없음):
+구매 버튼 클릭 시 (`resolvePurchaseLink` / `openPurchaseLink`, **안내 팝업 없음**):
 
-1. **1순위:** 사용자가 직접 입력한 `item.purchaseUrl` → 바로 연다.
-2. **2순위 (상품 슬롯):** (제휴 ON) `matchProductSlot(item.name, item.category)`로 매칭된 슬롯에 단일 상품 단축 링크가 있으면 → 바로 연다.
-3. **3순위 (그 외 모두 — 매칭 없음 / 슬롯 링크 비어 있음 / 제휴 OFF):**
-   1. 쿠팡 앱 검색 딥링크 `coupang://search?q=${encodeURIComponent(item.name)}`를 `Linking.openURL`로 실행하고,
-   2. 앱이 없어 실패(catch)할 때만 쿠팡 홈 공식 단축 링크(`defaultHomeLink`, 기본 `DEFAULT_COUPANG_HOME_LINK` = `https://link.coupang.com/a/iuhxbjtYzs`)를 연다. 제휴 OFF면 트래킹 없는 `COUPANG_PLAIN_HOME_URL`을 연다.
-   - `canOpenURL`은 쓰지 않는다 (iOS는 `LSApplicationQueriesSchemes` 등록이 필요하고 Expo Go에서는 불가).
+1. **1순위:** 사용자가 직접 입력한 `item.purchaseUrl`(예전 에러 주소 제외) → 바로 연다.
+2. **2순위 (제휴 ON):** 핵심 15종 복합 키워드에 매칭되는 공식 단축 링크 → 바로 연다.
+3. **3순위 (그 외 모든 품목):**
+   1. `Clipboard.setStringAsync(item.name)`으로 품목명을 **조용히** 복사한다 (Alert 없음, 실패해도 무시).
+   2. 쿠팡 앱 검색 딥링크 `coupang://search?q=${encodeURIComponent(item.name)}`를 `Linking.openURL`로 연다.
+   3. 앱이 없어 실패(catch)할 때만 `defaultHomeLink`(기본 `DEFAULT_COUPANG_HOME_LINK` = `https://link.coupang.com/a/iuhxbjtYzs`)를 연다.
+- **제휴 OFF(`isEnabled: false`, 심사 중):** 2순위를 건너뛰고 같은 딥링크를 시도한다. 실패하면 트래킹 없는 `COUPANG_PLAIN_HOME_URL`(`https://www.coupang.com/`)을 연다.
+- `canOpenURL`은 쓰지 않는다 (iOS는 `LSApplicationQueriesSchemes` 등록이 필요하고 Expo Go에서는 불가).
 - 모든 경로가 실패했을 때만 '링크를 열 수 없어요' Alert를 띄운다 (`openPurchaseLink`가 처리, 화면은 호출만).
 
-#### 상품 슬롯 매칭 엔진 — `PRODUCT_SLOTS` (`src/constants/monetization.ts`) + `matchProductSlot`
+#### 핵심 15종 슬롯 & 매칭 규칙 — `PRODUCT_LINK_SLOTS` (`src/constants/monetization.ts`) + `matchKeywordLink`
 
-- 인기 소모품 **15개 슬롯** (`ProductSlotId`): `toothbrush`, `shower_filter`, `sink_filter`, `razor_blade`, `dish_sponge`, `brita_filter`, `water_filter`, `rubber_gloves`, `home_aircon_filter`, `cleaning_sheet`, `dehumidifier`, `lens_solution`, `car_wiper`, `car_aircon_filter`, `car_engine_oil`.
-- 각 슬롯 필드:
-  - `url` — 단일 상품 단축 링크. 비어 있으면 매칭돼도 3순위로 간다.
-  - `keywords` — **복합 키워드만** 넣는다. '필터'·'오일'·'클리너' 같은 1단어 일반 명사는 금지.
-  - `categoryKeywords` — 특정 카테고리일 때만 추가로 매칭할 키워드.
-  - `excludeCategories` / `excludeKeywords` / `priority`.
-- 매칭 순서: 품목명·키워드를 **공백 제거 + 소문자**로 정규화한다 → 제외 카테고리·제외 키워드에 걸리는 슬롯은 뺀다 → 품목명에 키워드가 **포함**된 슬롯을 후보로 모은다 → **priority 높은 순, 같으면 더 긴 키워드 순**으로 하나를 고른다.
-- 카테고리는 실제 타입 값(`'욕실' | '주방' | '생활/가전' | '자동차' | '기타'`)으로 비교한다.
-  - `'에어컨 필터'`: `자동차` 카테고리면 `car_aircon_filter`, 그 외면 `home_aircon_filter` (`excludeCategories: ['자동차']`).
-  - `'자동차 에어컨 필터'`·`'캐빈필터'`는 카테고리와 상관없이 `car_aircon_filter`.
-  - `'브리타'`는 `brita_filter`(priority 1)라서 `'브리타 정수기 필터'`도 브리타로 간다. 일반 `'정수기 필터'`는 `water_filter`.
-  - `car_engine_oil`은 `슈퍼커브`·`오토바이`·`바이크`·`스쿠터`·`이륜차`·`모터사이클`·`pcx`가 있으면 제외한다.
-  - `'슈퍼커브 필터'`·`'커피 필터'`·`'고양이 모래'`처럼 복합 키워드가 없으면 매칭하지 않고 앱 검색으로 간다.
-- 새 슬롯이나 키워드를 바꾸면 경계 사례(위 예시 + 일반 명사 단독 `'필터'`, `'오일'`)가 기대대로 나오는지 확인한다.
+| 슬롯 | 단축 링크 | 복합 키워드 |
+| --- | --- | --- |
+| 칫솔 | `iuhzp5dTCS` | 칫솔, 전동칫솔, 전동칫솔모, 전동칫솔헤드, 치간칫솔 |
+| 샤워기 필터 | `iuhA2toIAS` | 샤워기필터, 샤워필터, 샤워헤드필터 |
+| 주방 수세미 | `iuhCTxkOQ0` | 주방수세미, 수세미, 일회용수세미, 설거지수세미 |
+| 정수기 필터 | `iuhDLadTYO` | 정수기필터, 언더싱크필터, 직수정수기필터 |
+| 에어컨 필터 | `iuhFbLtfzg` | 에어컨필터, 차량용에어컨필터, 자동차에어컨필터, 캐빈필터 |
+| 렌즈 세척액 | `iuhFQqmPKe` | 렌즈세척액, 리뉴, 렌즈보존액, 렌즈통, 렌즈케이스 |
+| 자동차 와이퍼 | `iuhGGEjiCa` | 자동차와이퍼, 와이퍼, 차량용와이퍼 |
+| 자동차 엔진오일 | `iuhHJBrZxA` | 자동차엔진오일, 엔진오일 (바이크 키워드 있으면 제외) |
+| 브리타 필터 | `iuk2I5YU1Y` | 브리타필터, 브리타, 브리타리필, 막스트라 (priority 1) |
+| 세면대 필터 | `iuk3kWZvB6` | 세면대필터, 수전필터, 싱크대필터, 주방수전필터 |
+| 공기청정기 필터 | `iuk3TbvTSC` | 공기청정기필터, 공청기필터 |
+| 면도날 | `iuk4pk1DEW` | 면도날, 면도기날, 질레트, 도루코 |
+| 물걸레 청소포 | `iuk41PWyrs` | 물걸레청소포, 청소포, 정전기청소포, 부직포청소포 |
+| 돌돌이 리필 | `iuk5ANqGoS` | 테이프크리너, 테이프크리너리필, 돌돌이, 돌돌이리필, 찍찍이리필 |
+| 제습제 | `iuk56i15YO` | 제습제, 물먹는하마, 옷장제습제 |
+
+- `DEFAULT_KEYWORD_LINKS`(키워드 → 링크)는 위 슬롯에서 파생된다. 원격 Gist `keywordLinks`의 기본값이다.
+- 매칭 순서: 품목명을 **공백 제거 + 소문자**로 정규화한다 → 품목명에 키워드가 **포함**된 후보를 모은다 → 그 슬롯의 제외 키워드에 걸린 후보는 뺀다 → **priority 높은 순, 같으면 더 긴 키워드 순**으로 하나를 고른다.
+  - 제외 키워드: 엔진오일 슬롯은 `슈퍼커브`·`오토바이`·`바이크`·`스쿠터`·`이륜차`·`모터사이클`·`pcx`가 있으면 제외한다.
+  - 예) `'브리타 정수기 필터'` → 브리타 / `'자동차 에어컨 필터'` → 에어컨 필터.
+  - 예) `'슈퍼커브 필터'`·`'슈퍼커브 엔진오일'`·`'커피 필터'`·`'청소기 필터'`·`'건조기 필터'`·`'고양이 모래'` → 매칭 없음 → 쿠팡 앱 검색.
+- ⛔ **`'필터'`·`'오일'`·`'렌즈'`·`'샤워기'`·`'에어컨'`·`'청소'` 같은 1단어 일반 명사를 단독 키워드로 넣지 않는다.** 키워드를 추가하면 위 경계 사례가 그대로 앱 검색으로 가는지 확인한다.
+- 제외 키워드·priority 규칙은 앱 코드의 슬롯 정의에만 있다. 원격으로 추가한 키워드는 규칙 없이(priority 0) 매칭된다.
 
 ```ts
 export interface AffiliateConfig {
   isEnabled: boolean;
-  productLinks: Partial<Record<ProductSlotId, string>>; // 로컬 PRODUCT_SLOTS.url + 원격 productLinks 병합 — 공식 단축 링크만
-  defaultHomeLink: string;                               // 쿠팡 앱이 없을 때 여는 쿠팡 홈 공식 단축 링크
+  keywordLinks: Record<string, string>; // 로컬 DEFAULT_KEYWORD_LINKS + 원격 keywordLinks 병합 — 공식 단축 링크만
+  defaultHomeLink: string;              // 쿠팡 앱이 없을 때 여는 쿠팡 홈 공식 단축 링크
 }
 ```
 
-- **상수 위치 (`src/constants/monetization.ts`):** `COUPANG_PARTNER_ID`(`'AF6940907'`), `AFFILIATE_GIST_RAW_URL`, `AFFILIATE_LOCAL_ENABLED`, `COUPANG_PARTNER_LINK_PREFIX`, `COUPANG_APP_SEARCH_DEEPLINK`, `DEFAULT_COUPANG_HOME_LINK`, `COUPANG_PLAIN_HOME_URL`, `PRODUCT_SLOT_IDS`, `PRODUCT_SLOTS`.
-  - 슬롯 `url`(원격 포함)은 `https://link.coupang.com/` 접두사일 때만 인정한다. 반드시 파트너스 [상품 링크]에서 발급한 단일 상품 링크만 넣는다.
-- **원격 제어:** 원격 JSON(`AFFILIATE_GIST_RAW_URL`)에서 `isEnabled`·`productLinks`(슬롯 ID → 링크)·`defaultHomeLink`를 가져온다.
-  - 원격 JSON 템플릿: `docs/affiliate-config.sample.json` (15개 슬롯 빈 값 + `defaultHomeLink` — 링크만 채워 Gist에 붙여넣기).
-  - `isEnabled`·`defaultHomeLink`는 원격 값이 우선한다. `productLinks`는 로컬 슬롯 링크에 원격 값을 덮어써 병합한다. 매칭 키워드는 앱 코드에만 있다.
-  - 예전 필드(`keywordLinks`, `searchUrlTemplate`, `partnerTag`)는 무시한다. 캐시에는 원격 원본 JSON을 저장한다.
+- **상수 위치 (`src/constants/monetization.ts`):** `COUPANG_PARTNER_ID`(`'AF6940907'`), `AFFILIATE_GIST_RAW_URL`, `AFFILIATE_LOCAL_ENABLED`, `COUPANG_PARTNER_LINK_PREFIX`, `COUPANG_APP_SEARCH_DEEPLINK`, `DEFAULT_COUPANG_HOME_LINK`, `COUPANG_PLAIN_HOME_URL`, `BLOCKED_PURCHASE_URL_PATTERNS`, `PRODUCT_LINK_SLOTS`, `DEFAULT_KEYWORD_LINKS`.
+  - 키워드 링크·홈 링크(원격 포함)는 `https://link.coupang.com/` 접두사일 때만 인정한다.
+- **원격 제어:** 원격 JSON(`AFFILIATE_GIST_RAW_URL`)에서 `isEnabled`·`keywordLinks`·`defaultHomeLink`를 가져온다.
+  - 원격 JSON 템플릿: `docs/affiliate-config.sample.json` (15종 키워드 링크 55개 + `defaultHomeLink`). **`DEFAULT_KEYWORD_LINKS`에서 생성하므로** 슬롯을 바꾸면 샘플도 다시 생성해 동기화한다.
+  - `isEnabled`·`defaultHomeLink`는 원격 값이 우선한다. `keywordLinks`는 로컬 맵에 원격 맵을 덮어써 병합한다.
+  - 예전 필드(`productLinks`, `searchUrlTemplate`, `partnerTag`)는 무시한다. 캐시에는 원격 원본 JSON을 저장한다.
   - 타임아웃 적용, 실패 시 **로컬 폴백 설정** 사용. 원격 설정 실패가 앱 사용을 막아서는 안 된다.
   - ⚠️ 로컬 폴백은 **현재 실기기 테스트용으로 `isEnabled: true`**. 심사 제출 전 원격 JSON으로 `false`를 내려주거나 로컬 값을 `false`로 되돌린다.
 - **동적 버튼 UX:**
@@ -391,9 +405,9 @@ graph TD
     P00 --> Q
     P01 --> Q{item.purchaseUrl 있음?}
     Q -->|1순위 Yes| R[사용자 URL]
-    Q -->|No| S{isEnabled && 상품 슬롯 매칭<br/>품목명 복합 키워드 + 카테고리<br/>&& 슬롯 링크 있음?}
-    S -->|2순위 Yes| T[단일 상품 공식 단축 링크<br/>바로 열기]
-    S -->|3순위 No| U[coupang://search 앱 검색 딥링크<br/>앱 없으면 쿠팡 홈 단축 링크]
+    Q -->|No / 예전 에러 주소| S{isEnabled &&<br/>핵심 15종 복합 키워드 매칭?}
+    S -->|2순위 Yes| T[공식 단축 링크<br/>바로 열기]
+    S -->|3순위 No| U[품목명 조용히 클립보드 복사<br/>→ coupang://search 앱 검색<br/>앱 없으면 쿠팡 홈 단축 링크]
     R --> V[expo-linking openURL]
     T --> V
     U --> V
@@ -426,8 +440,8 @@ npx expo-doctor             # 설정/의존성 진단
 
 - [ ] §4.1 'AdMob 실광고 전환 가이드' 수행: `ADMOB_CONFIG` 실제 ID 교체 + `npx expo install react-native-google-mobile-ads` + `app.json` 플러그인/App ID → dev/production build
 - [ ] `monetization.ts`의 `AFFILIATE_GIST_RAW_URL`에 Gist raw URL 설정 → 원격 JSON `isEnabled: false` 상태로 심사 제출 → 승인 후 `true` (원격 미설정 시 `AFFILIATE_LOCAL_ENABLED`를 `false`로)
-- [ ] `PRODUCT_SLOTS` 15개 슬롯에 단일 상품 상세페이지 단축 링크 채우기 (수익 핵심 — 앱 검색 딥링크 경로는 수익 미집계)
-- [ ] 슬롯 링크·쿠팡 홈 단축 링크(`iuhxbjtYzs`) 경유 구매가 쿠팡 파트너스 리포트(AF6940907)에 집계되는지 확인
+- [ ] 아이폰 실기기에서 핵심 15종 단축 링크가 **모두** `applink` 차단 에러 없이 열리는지 확인 (특히 `iuh…` 8종 — 이전에 검색 결과 기반으로 확인된 링크)
+- [ ] 15종 단축 링크·쿠팡 홈 단축 링크(`iuhxbjtYzs`) 경유 구매가 쿠팡 파트너스 리포트(AF6940907)에 집계되는지 확인
 - [ ] 쿠팡 앱 설치 기기: 미등록 품목이 `coupang://search`로 앱 검색 결과에 바로 열리는지 / 미설치 기기: 쿠팡 홈 단축 링크로 열리는지 확인
 - [ ] 첫 iOS 빌드에서 `assets/expo.icon` 아이콘이 의도대로 렌더링되는지 확인 (Expo Go에서는 앱 아이콘이 보이지 않음)
 - [ ] 대가성 문구가 메인 푸터·상세 모달에 노출되는지 확인

@@ -6,8 +6,6 @@
  * - 광고 UI: `src/components/AdComponents.tsx`
  */
 
-import type { ConsumableCategory } from '@/types/consumable';
-
 // ─────────────────────────────────────────────────────────────
 // 쿠팡 파트너스
 // ─────────────────────────────────────────────────────────────
@@ -64,149 +62,147 @@ export const DEFAULT_COUPANG_HOME_LINK = 'https://link.coupang.com/a/iuhxbjtYzs'
  */
 export const COUPANG_PLAIN_HOME_URL = 'https://www.coupang.com/';
 
-// ── 인기 소모품 전용 단일 상품 슬롯 ──────────────────────────────
+/**
+ * 사용자가 직접 넣은 구매 링크(purchaseUrl)라도 이 패턴이면 무시하고 슬롯/앱 검색으로 넘긴다.
+ * 아이폰 사파리에서 리다이렉트 중 인코딩이 깨져 Akamai 'Access Denied'가 나는 예전 에러 주소들.
+ */
+export const BLOCKED_PURCHASE_URL_PATTERNS: readonly RegExp[] = [
+  /^(https?:\/\/)?m\.coupang\.com(\/|$)/i,
+  /^(https?:\/\/)?applink\.coupang\.com(\/|$)/i,
+  /^(https?:\/\/)?(www\.)?coupang\.com\/np\/search/i,
+];
 
-export const PRODUCT_SLOT_IDS = [
-  'toothbrush',
-  'shower_filter',
-  'sink_filter',
-  'razor_blade',
-  'dish_sponge',
-  'brita_filter',
-  'water_filter',
-  'rubber_gloves',
-  'home_aircon_filter',
-  'cleaning_sheet',
-  'dehumidifier',
-  'lens_solution',
-  'car_wiper',
-  'car_aircon_filter',
-  'car_engine_oil',
-] as const;
+// ── 핵심 소모품 15종 공식 단축 링크 슬롯 ────────────────────────────
 
-export type ProductSlotId = (typeof PRODUCT_SLOT_IDS)[number];
+/** 이륜차·특정 기기 키워드 — 자동차 엔진오일 슬롯에서 제외 */
+const BIKE_KEYWORDS = ['슈퍼커브', '오토바이', '바이크', '스쿠터', '이륜차', '모터사이클', 'pcx'] as const;
 
-export interface ProductSlot {
-  /** 사람이 읽는 이름 (문서·로그용) */
+export interface ProductLinkSlot {
+  /** 슬롯 ID (로그·문서용) */
+  id: string;
   label: string;
-  /**
-   * 쿠팡 파트너스 [상품 링크]에서 만든 **단일 상품 상세페이지** 단축 링크 (https://link.coupang.com/...).
-   * 비어 있으면('') 매칭돼도 쿠팡 앱 검색 딥링크로 동작한다.
-   * ⛔ 검색 결과 URL(np/search?q=...)로 만든 단축 링크는 넣지 않는다.
-   */
+  /** 공식 파트너스 단축 링크 (https://link.coupang.com/a/...) */
   url: string;
   /**
-   * 항상 매칭하는 **복합 키워드** (용도가 드러나는 단어). '필터'·'오일'·'클리너' 같은 1단어 일반 명사 금지.
-   * 매칭은 품목명·키워드 모두 공백 제거 + 소문자로 정규화한 뒤 '포함' 여부로 판단한다.
+   * **복합 키워드만** (공백 없이 적는다). '필터'·'오일'·'렌즈'·'샤워기'·'에어컨'·'청소' 같은
+   * 1단어 일반 명사는 절대 단독 키워드로 넣지 않는다 → '슈퍼커브 필터'·'커피 필터'가 오매칭된다.
    */
   keywords: readonly string[];
-  /** 품목 카테고리가 여기 포함될 때만 추가로 매칭하는 키워드 (예: 자동차 카테고리의 '에어컨 필터') */
-  categoryKeywords?: { categories: readonly ConsumableCategory[]; keywords: readonly string[] };
-  /** 이 카테고리의 품목에는 매칭하지 않는다 (예: 가정용 에어컨 필터 ↔ 자동차) */
-  excludeCategories?: readonly ConsumableCategory[];
-  /** 품목명에 이 단어가 있으면 매칭하지 않는다 (예: 엔진오일 ↔ 바이크) */
+  /** 품목명에 이 단어가 있으면 이 슬롯의 키워드로 매칭하지 않는다 (예: 엔진오일 ↔ 바이크) */
   excludeKeywords?: readonly string[];
-  /** 브랜드 슬롯처럼 더 구체적인 슬롯이 이기도록 하는 우선순위 (높을수록 우선, 기본 0) */
+  /** 브랜드처럼 더 구체적인 슬롯이 이기도록 하는 우선순위 (높을수록 우선, 기본 0) */
   priority?: number;
 }
 
-/** 이륜차 키워드 — 자동차 엔진오일 슬롯에서 제외 */
-const BIKE_KEYWORDS = ['슈퍼커브', '오토바이', '바이크', '스쿠터', '이륜차', '모터사이클', 'pcx'] as const;
-
 /**
- * 인기 소모품 15개 슬롯. `url`에 단일 상품 단축 링크만 채우면 바로 작동한다.
- * 원격 JSON의 `productLinks: { [slotId]: url }`가 있으면 슬롯별로 그 값이 우선한다.
- *
- * 매칭 규칙(`src/utils/affiliate.ts` → `matchProductSlot`):
- *  1. 제외 카테고리·제외 키워드에 걸리면 그 슬롯은 건너뛴다.
- *  2. 남은 슬롯 중 품목명에 포함된 키워드가 있는 슬롯을 후보로 모은다.
- *  3. priority가 높은 슬롯 → 더 긴(구체적인) 키워드 순으로 하나를 고른다.
- *  예) '브리타 정수기 필터' → brita_filter (priority) / '자동차 에어컨 필터'(생활/가전) → car_aircon_filter (더 긴 키워드)
- *      '에어컨 필터' + 자동차 → car_aircon_filter, 그 외 카테고리 → home_aircon_filter
- *      '슈퍼커브 필터' → 매칭 없음(일반 명사 '필터'는 키워드가 아님) → 쿠팡 앱 검색
- *      '슈퍼커브 엔진오일' → 매칭 없음(바이크 제외) → 쿠팡 앱 검색
+ * 핵심 소모품 15종 (AF6940907 발급). 매칭 규칙은 `src/utils/affiliate.ts`의 `matchKeywordLink`:
+ *  품목명 공백 제거·소문자 → 품목명에 키워드가 '포함'된 후보 중 제외 키워드에 걸린 것을 빼고
+ *  → priority 높은 순 → 더 긴 키워드 순으로 하나를 고른다.
+ *  예) '브리타 정수기 필터' → 브리타(priority) / '자동차 에어컨 필터' → 에어컨 필터
+ *      '슈퍼커브 엔진오일' → 제외 → 앱 검색 / '슈퍼커브 필터'·'커피 필터'·'청소기 필터'·'건조기 필터' → 앱 검색
  */
-export const PRODUCT_SLOTS: Record<ProductSlotId, ProductSlot> = {
-  toothbrush: {
+export const PRODUCT_LINK_SLOTS: readonly ProductLinkSlot[] = [
+  {
+    id: 'toothbrush',
     label: '칫솔',
-    url: '',
-    keywords: ['칫솔', '전동칫솔모', '치간칫솔'],
+    url: 'https://link.coupang.com/a/iuhzp5dTCS',
+    keywords: ['칫솔', '전동칫솔', '전동칫솔모', '전동칫솔헤드', '치간칫솔'],
   },
-  shower_filter: {
+  {
+    id: 'shower_filter',
     label: '샤워기 필터',
-    url: '',
-    keywords: ['샤워기 필터', '샤워필터'],
+    url: 'https://link.coupang.com/a/iuhA2toIAS',
+    keywords: ['샤워기필터', '샤워필터', '샤워헤드필터'],
   },
-  sink_filter: {
-    label: '세면대 필터',
-    url: '',
-    keywords: ['세면대 필터', '수전필터'],
-  },
-  razor_blade: {
-    label: '면도날',
-    url: '',
-    keywords: ['면도날', '면도기날'],
-  },
-  dish_sponge: {
+  {
+    id: 'dish_sponge',
     label: '주방 수세미',
-    url: '',
-    keywords: ['주방 수세미', '수세미', '일회용수세미'],
+    url: 'https://link.coupang.com/a/iuhCTxkOQ0',
+    keywords: ['주방수세미', '수세미', '일회용수세미', '설거지수세미'],
   },
-  brita_filter: {
-    label: '브리타 필터',
-    url: '',
-    keywords: ['브리타 필터', '브리타'],
-    priority: 1,
-  },
-  water_filter: {
+  {
+    id: 'water_filter',
     label: '정수기 필터',
-    url: '',
-    keywords: ['정수기 필터', '언더싱크필터'],
+    url: 'https://link.coupang.com/a/iuhDLadTYO',
+    keywords: ['정수기필터', '언더싱크필터', '직수정수기필터'],
   },
-  rubber_gloves: {
-    label: '고무장갑',
-    url: '',
-    keywords: ['고무장갑', '주방장갑'],
+  {
+    id: 'aircon_filter',
+    label: '에어컨 필터',
+    url: 'https://link.coupang.com/a/iuhFbLtfzg',
+    keywords: ['에어컨필터', '차량용에어컨필터', '자동차에어컨필터', '캐빈필터'],
   },
-  home_aircon_filter: {
-    label: '가정용 에어컨 필터',
-    url: '',
-    keywords: ['가정용 에어컨 필터', '에어컨 필터', '공기청정기 필터'],
-    excludeCategories: ['자동차'],
-  },
-  cleaning_sheet: {
-    label: '청소포·테이프클리너',
-    url: '',
-    keywords: ['물걸레 청소포', '부직포 청소포', '청소포', '테이프크리너', '테이프클리너', '돌돌이 리필'],
-  },
-  dehumidifier: {
-    label: '제습제',
-    url: '',
-    keywords: ['제습제', '물먹는하마'],
-  },
-  lens_solution: {
+  {
+    id: 'lens_solution',
     label: '렌즈 세척액',
-    url: '',
-    keywords: ['렌즈 세척액', '리뉴', '렌즈보존액'],
+    url: 'https://link.coupang.com/a/iuhFQqmPKe',
+    keywords: ['렌즈세척액', '리뉴', '렌즈보존액', '렌즈통', '렌즈케이스'],
   },
-  car_wiper: {
+  {
+    id: 'car_wiper',
     label: '자동차 와이퍼',
-    url: '',
-    keywords: ['자동차 와이퍼', '와이퍼'],
+    url: 'https://link.coupang.com/a/iuhGGEjiCa',
+    keywords: ['자동차와이퍼', '와이퍼', '차량용와이퍼'],
   },
-  car_aircon_filter: {
-    label: '자동차 에어컨 필터',
-    url: '',
-    keywords: ['자동차 에어컨 필터', '차량용 에어컨 필터', '캐빈필터'],
-    categoryKeywords: { categories: ['자동차'], keywords: ['에어컨 필터'] },
-  },
-  car_engine_oil: {
+  {
+    id: 'car_engine_oil',
     label: '자동차 엔진오일',
-    url: '',
-    keywords: ['자동차 엔진오일', '엔진오일'],
+    url: 'https://link.coupang.com/a/iuhHJBrZxA',
+    keywords: ['자동차엔진오일', '엔진오일'],
     excludeKeywords: BIKE_KEYWORDS,
   },
-};
+  {
+    id: 'brita_filter',
+    label: '브리타 필터',
+    url: 'https://link.coupang.com/a/iuk2I5YU1Y',
+    keywords: ['브리타필터', '브리타', '브리타리필', '막스트라'],
+    priority: 1,
+  },
+  {
+    id: 'sink_filter',
+    label: '세면대 필터',
+    url: 'https://link.coupang.com/a/iuk3kWZvB6',
+    keywords: ['세면대필터', '수전필터', '싱크대필터', '주방수전필터'],
+  },
+  {
+    id: 'air_purifier_filter',
+    label: '공기청정기 필터',
+    url: 'https://link.coupang.com/a/iuk3TbvTSC',
+    keywords: ['공기청정기필터', '공청기필터'],
+  },
+  {
+    id: 'razor_blade',
+    label: '면도날',
+    url: 'https://link.coupang.com/a/iuk4pk1DEW',
+    keywords: ['면도날', '면도기날', '질레트', '도루코'],
+  },
+  {
+    id: 'cleaning_sheet',
+    label: '물걸레 청소포',
+    url: 'https://link.coupang.com/a/iuk41PWyrs',
+    keywords: ['물걸레청소포', '청소포', '정전기청소포', '부직포청소포'],
+  },
+  {
+    id: 'tape_cleaner',
+    label: '돌돌이 리필 (테이프크리너)',
+    url: 'https://link.coupang.com/a/iuk5ANqGoS',
+    keywords: ['테이프크리너', '테이프크리너리필', '돌돌이', '돌돌이리필', '찍찍이리필'],
+  },
+  {
+    id: 'dehumidifier',
+    label: '제습제',
+    url: 'https://link.coupang.com/a/iuk56i15YO',
+    keywords: ['제습제', '물먹는하마', '옷장제습제'],
+  },
+];
+
+/**
+ * 키워드 → 공식 단축 링크 (위 15개 슬롯에서 파생, 원격 Gist `keywordLinks`의 기본값).
+ * 원격 `keywordLinks`가 있으면 이 맵에 덮어써 병합된다 (같은 키워드는 원격 값 우선).
+ */
+export const DEFAULT_KEYWORD_LINKS: Readonly<Record<string, string>> = Object.fromEntries(
+  PRODUCT_LINK_SLOTS.flatMap((slot) => slot.keywords.map((keyword) => [keyword, slot.url])),
+);
 
 // ─────────────────────────────────────────────────────────────
 // Google AdMob
