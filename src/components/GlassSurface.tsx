@@ -80,13 +80,25 @@ export function GlassSurface({
         style,
       ]}
       {...rest}>
-      <View style={[StyleSheet.absoluteFill, styles.noTouch, { borderRadius: radius, overflow: 'hidden' }]}>
+      {/* 장식 레이어(블러·막·하이라이트·테두리)는 모두 터치를 통과시킨다 → children만 터치를 받는다 */}
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, styles.noTouch, { borderRadius: radius, overflow: 'hidden' }]}>
         {SUPPORTS_BLUR && !fillColor ? (
-          <BlurView intensity={blurIntensity} tint={colors.blurTint} style={StyleSheet.absoluteFill} />
+          <BlurView
+            pointerEvents="none"
+            intensity={blurIntensity}
+            tint={colors.blurTint}
+            style={StyleSheet.absoluteFill}
+          />
         ) : null}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} />
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} />
         {showSpecular ? (
-          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+          <Svg
+            pointerEvents="none"
+            style={StyleSheet.absoluteFill}
+            width="100%"
+            height="100%">
             <Defs>
               <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                 <Stop offset="0" stopColor="#FFFFFF" stopOpacity={colors.clearSpecular} />
@@ -98,6 +110,7 @@ export function GlassSurface({
         ) : null}
       </View>
       <View
+        pointerEvents="none"
         style={[
           StyleSheet.absoluteFill,
           styles.noTouch,

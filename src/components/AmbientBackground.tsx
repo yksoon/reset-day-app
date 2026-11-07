@@ -15,8 +15,11 @@ export function AmbientBackground() {
   const gradientId = `bg${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
 
   return (
-    <View style={[StyleSheet.absoluteFill, styles.noTouch, { backgroundColor: colors.background }]}>
-      <Svg width={width} height={height}>
+    // 순수 장식 레이어: 터치를 절대 가로채지 않고 위의 버튼으로 100% 통과시킨다
+    <View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, styles.noTouch, { backgroundColor: colors.background }]}>
+      <Svg width={width} height={height} pointerEvents="none">
         <Defs>
           <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={colors.backgroundTop} />

@@ -45,12 +45,16 @@ import { useResponsiveLayout } from '@/utils/useResponsiveLayout';
 
 type CategoryFilter = '전체' | ConsumableCategory;
 const FILTERS: CategoryFilter[] = ['전체', ...CONSUMABLE_CATEGORIES];
+/** 상단 안전 영역이 0으로 보고되는 경우(일부 환경)에도 확보할 최소 상단 여백 */
+const MIN_TOP_INSET = 20;
+/** 설정 버튼 터치 인식 확장 영역 */
+const SETTINGS_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 
 export default function HomeScreen() {
   const { colors } = useAppTheme();
   const today = useToday();
   // 4방향 안전 영역 + 창 폭 기반 레이아웃 (iPhone Duo 세로 레일·폴드 대응)
-  const { width, insets, columns, columnGap, itemWidth, paddingLeft, paddingRight, floatingRight } =
+  const { insets, columns, columnGap, itemWidth, paddingLeft, paddingRight, floatingRight } =
     useResponsiveLayout();
 
   const items = useConsumableStore((state) => state.items);
@@ -81,15 +85,11 @@ export default function HomeScreen() {
     rows.push(visibleItems.slice(index, index + columns));
   }
 
-  // 플로팅 배너 필: 홈 인디케이터 위로 살짝 띄우고, 좌우 레일을 피해 가운데 정렬 (넓은 화면에서는 최대 폭 제한)
-  const bannerBottom = insets.bottom + layout.bannerFloatGap;
-  const bannerAvailable = width - insets.left - insets.right - spacing.md * 2;
-  const bannerWidth = Math.min(layout.bannerMaxWidth, bannerAvailable);
-  const bannerLeft = insets.left + spacing.md + (bannerAvailable - bannerWidth) / 2;
-  // FAB은 배너 필 위에
-  const fabBottom = bannerBottom + layout.bannerHeight + spacing.md;
-  // 마지막 카드가 배너·FAB에 가려지지 않도록 리스트 하단 여백 (insets.bottom 제외분)
-  const listBottomSpace = fabBottom - insets.bottom + layout.fabSize + spacing.md;
+  // 상단 여백: 상태바·다이나믹 아일랜드·Expo Go 오버레이와 겹치지 않도록 최소 20pt를 보장한 뒤 여유를 더한다
+  const listTopSpace = Math.max(insets.top, MIN_TOP_INSET) + spacing.lg;
+  // 배너는 화면 맨 아래에 고정된 영역(리스트 바깥)이므로, 리스트는 FAB만 피하면 된다
+  const fabBottom = spacing.lg;
+  const listBottomSpace = fabBottom + layout.fabSize + spacing.lg;
 
   // ── 핸들러 ──────────────────────────────────────────────
   const openCreateForm = () => {
@@ -191,6 +191,7 @@ export default function HomeScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="설정"
+          hitSlop={SETTINGS_HIT_SLOP}
           onPress={() => setSettingsVisible(true)}>
           {({ pressed }) => (
             <GlassSurface
@@ -313,69 +314,78 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.root}>
-      {/* 배경은 레일·상태바 아래까지 깔고, 안전 영역은 콘텐츠 컨테이너에만 적용한다 */}
+      {/* 배경은 레일·상태바 아래까지 깔고(pointerEvents="none"), 안전 영역은 콘텐츠 컨테이너에만 적용한다 */}
       <AmbientBackground />
-      <FlatList
-        // 단일 FlatList를 유지 → 폴드 접힘/펼침·Split View 리사이즈에도 스크롤 위치 보존
-        data={rows}
-        keyExtractor={(row) => row[0].id}
-        renderItem={({ item: row }) => (
-          <View style={[styles.gridRow, { gap: columnGap }]}>
-            {row.map((item) => (
-              <View key={item.id} style={{ width: itemWidth }}>
-                <ConsumableCard
-                  item={item}
-                  today={today}
-                  onPress={openEditForm}
-                  onReplace={handleReplace}
-                  onPurchase={handlePurchase}
-                />
-              </View>
-            ))}
-          </View>
-        )}
-        extraData={`${today}-${columns}-${itemWidth}`}
-        ListHeaderComponent={listHeader}
-        ListEmptyComponent={emptyState}
-        ListFooterComponent={listFooter}
-        ItemSeparatorComponent={Separator}
-        // Edge-to-Edge: 리스트는 화면 맨 위(상태바 뒤)~맨 아래까지 전체에 깔리고,
-        // 여백은 콘텐츠 컨테이너에서만 확보한다 (스크롤 영역을 잘라먹지 않음)
-        style={StyleSheet.absoluteFill}
-        contentContainerStyle={{
-          paddingTop: insets.top + spacing.lg,
-          paddingLeft,
-          paddingRight,
-          // 플로팅 배너 필 + FAB 아래로 마지막 카드가 가려지지 않도록
-          paddingBottom: insets.bottom + listBottomSpace,
-        }}
-        scrollIndicatorInsets={{ top: insets.top, bottom: insets.bottom + layout.bannerHeight }}
-        showsVerticalScrollIndicator={false}
-      />
+      {/* 콘텐츠 영역: 하단 광고 영역을 제외한 나머지 전체 */}
+      <View style={styles.content}>
+        <FlatList
+          // 단일 FlatList를 유지 → 폴드 접힘/펼침·Split View 리사이즈에도 스크롤 위치 보존
+          data={rows}
+          keyExtractor={(row) => row[0].id}
+          renderItem={({ item: row }) => (
+            <View style={[styles.gridRow, { gap: columnGap }]}>
+              {row.map((item) => (
+                <View key={item.id} style={{ width: itemWidth }}>
+                  <ConsumableCard
+                    item={item}
+                    today={today}
+                    onPress={openEditForm}
+                    onReplace={handleReplace}
+                    onPurchase={handlePurchase}
+                  />
+                </View>
+              ))}
+            </View>
+          )}
+          extraData={`${today}-${columns}-${itemWidth}`}
+          ListHeaderComponent={listHeader}
+          ListEmptyComponent={emptyState}
+          ListFooterComponent={listFooter}
+          ItemSeparatorComponent={Separator}
+          // Edge-to-Edge: 리스트는 콘텐츠 영역 맨 위(상태바 뒤)부터 깔리고,
+          // 여백은 콘텐츠 컨테이너에서만 확보한다 (스크롤 영역을 잘라먹지 않음)
+          style={StyleSheet.absoluteFill}
+          contentContainerStyle={{
+            paddingTop: listTopSpace,
+            paddingLeft,
+            paddingRight,
+            // FAB 아래로 마지막 카드가 가려지지 않도록
+            paddingBottom: listBottomSpace,
+          }}
+          scrollIndicatorInsets={{ top: insets.top }}
+          showsVerticalScrollIndicator={false}
+        />
+
+        {/*
+          상단에는 어떤 고정 오버레이도 두지 않는다 — 콘텐츠가 가로 경계선 없이 화면 맨 위까지 올라간다.
+          FAB: iOS 26+에서는 네이티브 Liquid Glass(렌즈 굴절·interactive), 그 외에는 투명 유리 폴백.
+          가이드: right는 insets.right + 여백 (floatingRight)
+        */}
+        <LiquidGlassButton
+          size={layout.fabSize}
+          accessibilityLabel="새 소모품 추가"
+          onPress={openCreateForm}
+          style={[styles.fab, { right: floatingRight, bottom: fabBottom }]}>
+          <Plus size={28} color={colors.onGlass} strokeWidth={2.4} />
+        </LiquidGlassButton>
+      </View>
 
       {/*
-        상단에는 어떤 고정 오버레이도 두지 않는다 — 콘텐츠가 가로 경계선 없이 화면 맨 위까지 올라간다.
-        FAB: iOS 26+에서는 네이티브 Liquid Glass(렌즈 굴절·interactive), 그 외에는 투명 유리 폴백.
-        가이드: right는 insets.right + 여백 (floatingRight)
+        하단 광고: 떠 있는 필이 아니라 메인 화면 맨 아래에 고정된 영역.
+        리스트와 겹치지 않는 별도 행이며, 홈 인디케이터와 좌우 레일(insets)을 피한다.
       */}
-      <LiquidGlassButton
-        size={layout.fabSize}
-        accessibilityLabel="새 소모품 추가"
-        onPress={openCreateForm}
-        style={[styles.fab, { right: floatingRight, bottom: fabBottom }]}>
-        <Plus size={28} color={colors.onGlass} strokeWidth={2.4} />
-      </LiquidGlassButton>
-
-      {/* 하단 배너: 전폭 띠 대신 하단에 떠 있는 리퀴드 글래스 필. 홈 인디케이터·좌우 레일을 피한다 */}
-      <GlassSurface
-        variant="clear"
-        radius={radius.xl}
+      <View
         style={[
-          styles.bannerPill,
-          { bottom: bannerBottom, left: bannerLeft, width: bannerWidth },
+          styles.bannerBar,
+          {
+            backgroundColor: colors.background,
+            paddingBottom: insets.bottom,
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+          },
         ]}>
         <AdBannerPlaceholder />
-      </GlassSurface>
+      </View>
 
       {/*
         모달은 열 때 마운트 / 닫을 때 언마운트한다.
@@ -411,10 +421,16 @@ const styles = StyleSheet.create({
   gridRow: {
     flexDirection: 'row',
   },
-  bannerPill: {
-    position: 'absolute',
+  content: {
+    flex: 1,
+  },
+  bannerBar: {
+    alignItems: 'center',
+    paddingTop: spacing.xs,
   },
   headerArea: {
+    // 헤더(설정 버튼 포함)가 형제 레이어보다 항상 위에서 터치를 받도록
+    zIndex: 20,
     gap: spacing.lg,
     paddingTop: spacing.lg,
     paddingBottom: spacing.lg,

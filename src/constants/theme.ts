@@ -171,12 +171,9 @@ export const fontWeight = {
 } as const;
 
 export const layout = {
-  /** 모바일 배너(320x50) 높이 */
+  /** 모바일 배너(320x50) 폭·높이 — 메인 화면 맨 아래 고정 광고 영역 */
+  bannerWidth: 320,
   bannerHeight: 50,
-  /** 플로팅 배너가 화면 하단(홈 인디케이터 위)에서 떠 있는 간격 */
-  bannerFloatGap: 8,
-  /** 넓은 화면에서 플로팅 배너 필 최대 폭 */
-  bannerMaxWidth: 560,
   fabSize: 56,
   iconCircle: 44,
   /** 최소 터치 영역 (iOS HIG 44pt). hitSlop 대신 버튼 자체 크기로 확보한다 */

@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Slot, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -71,7 +71,13 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={isDark ? darkNavTheme : lightNavTheme}>
-      <Stack screenOptions={{ headerShown: false }} />
+      {/*
+        단일 화면 앱이라 네이티브 Stack(react-native-screens) 대신 Slot으로 라우트를 직접 렌더링한다.
+        Stack은 headerShown: false여도 숨겨진 네이티브 내비게이션 바(UINavigationBar)가 남아
+        iOS 상단 영역 터치를 가로챌 수 있다 → 내비게이터·헤더 자체를 없애 원천 차단.
+        (화면을 추가해 스택 이동이 필요해지면 Stack + screenOptions={{ headerShown: false }}로 되돌린다)
+      */}
+      <Slot />
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </ThemeProvider>
   );

@@ -60,7 +60,9 @@ function NativeBanner({ style }: AdBannerPlaceholderProps) {
 function MockBanner({ style }: AdBannerPlaceholderProps) {
   const { colors } = useAppTheme();
   return (
-    <View accessibilityLabel="광고 영역" style={[styles.banner, style]}>
+    <View
+      accessibilityLabel="광고 영역"
+      style={[styles.banner, styles.mockBanner, { backgroundColor: colors.adBackground }, style]}>
       <Text style={[styles.bannerBadge, { color: colors.adText, borderColor: colors.adText }]}>
         AD
       </Text>
@@ -215,6 +217,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
+  },
+  /** Mock: 실제 배너와 같은 320×50 박스 (좁은 창에서는 폭에 맞춰 줄어듦) */
+  mockBanner: {
+    width: layout.bannerWidth,
+    maxWidth: '100%',
+    borderRadius: radius.sm,
   },
   bannerBadge: {
     fontSize: fontSize.caption,

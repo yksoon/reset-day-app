@@ -55,9 +55,12 @@
   - 선택된 칩: `fillColor={colors.chipSelected}` — 메일 앱 '모든 메일' 칩처럼 차콜 `#1C1C1E` + 흰 글씨 (다크 모드는 반전).
   - 카드 안 보조 박스(통계·입력창·보조 버튼·진행 바 트랙)는 `colors.input`(iOS tertiarySystemFill 톤의 아주 옅은 필).
   - iOS만 `BlurView` 사용. Android는 블러 없이 `*Fallback`(불투명도↑)으로 폴백 — SDK 58 Android 블러는 `BlurTargetView`가 필요하고 리스트 성능 비용이 크다.
-- **Edge-to-Edge:** 메인 리스트는 화면 전체(상태바 뒤~맨 아래)에 깔고, 여백은 `contentContainerStyle`로만 준다.
+- **Edge-to-Edge:** 메인 리스트는 상태바 뒤부터 하단 광고 영역 위까지 깔고, 여백은 `contentContainerStyle`로만 준다.
+  - 상단 여백은 `Math.max(insets.top, 20) + spacing.lg` 이상 (insets가 0으로 보고되는 환경 대비).
   - **상단에 고정 블러/오버레이를 두지 않는다.** 고정 사각형 블러의 끝선이 스크롤되는 큰 타이틀을 칼로 자른 것처럼 보이게 만든다 (실기기 확인).
-  - 하단 배너는 전폭 띠가 아닌 **플로팅 유리 필**. `borderTop`/`borderBottom` 같은 가로 칼경계선 금지.
+  - **하단 광고(AdMob 배너)는 플로팅이 아니라 메인 화면 맨 아래에 고정된 영역**이다. 리스트 바깥의 별도 행으로 두고 `insets.bottom/left/right`를 피한다. `borderTop` 같은 가로 칼경계선은 긋지 않는다 (배경색으로만 구분).
+- **터치 차단 금지:** 배경·장식용 절대 위치 레이어(`AmbientBackground`, `GlassSurface` 내부 블러/막/하이라이트/테두리)는 반드시 `pointerEvents="none"`. 화면 위에 터치를 받는 투명 레이어를 두지 않는다.
+- **루트 레이아웃은 `Slot`** (단일 화면). 네이티브 `Stack`은 `headerShown: false`여도 숨은 내비게이션 바가 iOS 상단 터치를 가로챌 수 있어 쓰지 않는다. 화면 이동이 필요해지면 `Stack` + `headerShown: false`로 전환하고 상단 터치를 실기기에서 재확인한다.
 - 넉넉한 여백, 큰 라운드(16~28), 명확한 위계의 타이포그래피, 한 화면 한 목적.
 - 라이트/다크 모드는 `theme.ts`의 토큰으로 대응한다. 색은 항상 `useAppTheme()`로 읽는다 (`useColorScheme()` 직접 사용 금지).
   - 사용자 테마 선택(설정 > 화면 테마: 시스템/라이트/다크)은 `src/store/useSettingsStore.ts`(`reset-day-settings`)에 저장되고,
@@ -176,7 +179,7 @@ export interface ConsumableItem {
 ### 4.1 AdMob 광고 (런타임 자동 전환 어댑터) — `src/components/AdComponents.tsx` + `src/utils/admob.ts`
 
 - 화면 코드는 오직 `AdComponents.tsx`의 export만 사용한다 (Props 고정):
-  - `AdBannerPlaceholder` — 메인 화면 하단 플로팅 유리 필 안의 배너 (320×50, 50pt 높이 점유).
+  - `AdBannerPlaceholder` — 메인 화면 맨 아래 고정 광고 영역의 배너 (320×50, 50pt 높이 점유).
   - `InterstitialAdModal` — `오늘 교체 완료` 액션이 **3회 누적**될 때마다 표시되는 전면 광고 (카운터는 store에 persist, 표시 후 0으로 리셋).
 - `src/utils/admob.ts`가 런타임 환경을 감지한다:
   - **Expo Go / 웹 / 패키지 미설치 / 네이티브 모듈 미링크** → `googleMobileAds === null` → Liquid Glass **Mock UI**.
@@ -247,7 +250,7 @@ export interface AffiliateConfig {
 reset-day-app/
 ├── src/
 │   ├── app/                          # Expo Router 라우트 (화면 전용)
-│   │   ├── _layout.tsx               # 루트 레이아웃: 하이드레이션 대기 → syncAllNotifications, 알림 핸들러 설정
+│   │   ├── _layout.tsx               # 루트 레이아웃(Slot): 하이드레이션 대기 → syncAllNotifications, 알림 핸들러 설정
 │   │   └── index.tsx                 # 메인: 카드 리스트, 프리셋, FAB, 대가성 문구 푸터, 하단 배너
 │   ├── types/
 │   │   └── consumable.ts             # ConsumableItem, ConsumableCategory
