@@ -198,7 +198,7 @@ export default function HomeScreen() {
   };
 
   const handlePurchase = async (item: ConsumableItem) => {
-    // 링크 결정·클립보드 복사·안내 Alert·열기 실패 안내는 모두 affiliate.ts가 처리한다
+    // 링크 결정(사용자 링크 → 상품 슬롯 → 쿠팡 앱 검색 → 홈)·열기 실패 안내는 모두 affiliate.ts가 처리한다
     await openPurchaseLink(item);
   };
 

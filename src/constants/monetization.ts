@@ -6,11 +6,13 @@
  * - 광고 UI: `src/components/AdComponents.tsx`
  */
 
+import type { ConsumableCategory } from '@/types/consumable';
+
 // ─────────────────────────────────────────────────────────────
 // 쿠팡 파트너스
 // ─────────────────────────────────────────────────────────────
 
-/** 쿠팡 파트너스 트래킹 코드. 아래 단축 링크들은 모두 이 계정으로 발급된 링크다 */
+/** 쿠팡 파트너스 트래킹 코드. 아래 단축 링크들은 모두 이 계정으로 발급한다 */
 export const COUPANG_PARTNER_ID = 'AF6940907';
 
 /**
@@ -34,45 +36,177 @@ export const AFFILIATE_FETCH_TIMEOUT_MS = 4000;
 export const AFFILIATE_LOCAL_ENABLED = true;
 
 /**
- * 수익이 집계되는 공식 파트너스 단축 링크의 접두사.
+ * 공식 파트너스 단축 링크 접두사. 슬롯 링크·홈 링크(원격·로컬 모두)는 이 접두사일 때만 인정한다.
  * 쿠팡 공식 유니버설 링크라 앱이 설치돼 있으면 쿠팡 앱이 바로 열리고, 트래킹 쿠키가 심어진다.
- * 이 접두사로 시작하지 않는 키워드 링크·홈 링크(원격·로컬 모두)는 무시한다.
  *
- * ⛔ 제휴가 켜져 있을 때 이 접두사 외의 쿠팡 주소는 열지 않는다:
- *    - `coupang://` 앱 딥링크 → 파트너스 수익 집계 안 됨
- *    - 웹 검색 URL(m.coupang.com/nm/search·applink 등) → 아이폰 사파리 리다이렉트 중 Akamai 'Access Denied'
+ * ⛔ 쿠팡 웹 검색 URL(`np/search`, `m.coupang.com/nm/search`, `applink.coupang.com`)과
+ *    검색 결과 URL로 만든 단축 링크는 쓰지 않는다 — 아이폰에서 리다이렉트 중 Akamai 'Access Denied'.
  */
 export const COUPANG_PARTNER_LINK_PREFIX = 'https://link.coupang.com/';
 
 /**
- * 기본 구매 링크: '쿠팡 홈' 공식 파트너스 단축 링크 (AF6940907 발급).
- * 아이폰에서 리다이렉트 오류 없이 쿠팡 앱이 바로 열리는 것을 실기기에서 확인했다.
- * 키워드 매칭이 없는 모든 품목은 품목명을 클립보드에 복사하고 안내 Alert를 띄운 뒤 이 링크를 연다.
+ * 쿠팡 앱 네이티브 검색 딥링크. `{query}` = URL 인코딩된 품목명.
+ * 전용 단일 상품 링크가 없는 품목은 이 주소로 쿠팡 앱 검색 결과 화면에 바로 꽂는다.
+ * ⚠️ 이 경로는 파트너스 트래킹이 붙지 않아 수익이 집계되지 않는다 → 주요 품목은 슬롯 링크를 채운다.
+ */
+export const COUPANG_APP_SEARCH_DEEPLINK = 'coupang://search?q={query}';
+
+/**
+ * 쿠팡 앱이 설치되지 않아 딥링크가 실패할 때 여는 '쿠팡 홈' 공식 단축 링크 (AF6940907 발급).
+ * 아이폰에서 리다이렉트 오류 없이 열리는 것을 실기기에서 확인했다.
  * 원격 JSON의 `defaultHomeLink`가 있으면 그 값이 우선한다.
  */
 export const DEFAULT_COUPANG_HOME_LINK = 'https://link.coupang.com/a/iuhxbjtYzs';
 
 /**
- * 제휴가 꺼져 있을 때(스토어 심사 중 등) 여는 트래킹 없는 쿠팡 홈.
+ * 제휴가 꺼져 있을 때(스토어 심사 중 등) 딥링크 실패 시 여는 트래킹 없는 쿠팡 홈.
  * 검색 쿼리가 없는 홈 주소라 리다이렉트 인코딩 문제와 무관하다.
  */
 export const COUPANG_PLAIN_HOME_URL = 'https://www.coupang.com/';
 
+// ── 인기 소모품 전용 단일 상품 슬롯 ──────────────────────────────
+
+export const PRODUCT_SLOT_IDS = [
+  'toothbrush',
+  'shower_filter',
+  'sink_filter',
+  'razor_blade',
+  'dish_sponge',
+  'brita_filter',
+  'water_filter',
+  'rubber_gloves',
+  'home_aircon_filter',
+  'cleaning_sheet',
+  'dehumidifier',
+  'lens_solution',
+  'car_wiper',
+  'car_aircon_filter',
+  'car_engine_oil',
+] as const;
+
+export type ProductSlotId = (typeof PRODUCT_SLOT_IDS)[number];
+
+export interface ProductSlot {
+  /** 사람이 읽는 이름 (문서·로그용) */
+  label: string;
+  /**
+   * 쿠팡 파트너스 [상품 링크]에서 만든 **단일 상품 상세페이지** 단축 링크 (https://link.coupang.com/...).
+   * 비어 있으면('') 매칭돼도 쿠팡 앱 검색 딥링크로 동작한다.
+   * ⛔ 검색 결과 URL(np/search?q=...)로 만든 단축 링크는 넣지 않는다.
+   */
+  url: string;
+  /**
+   * 항상 매칭하는 **복합 키워드** (용도가 드러나는 단어). '필터'·'오일'·'클리너' 같은 1단어 일반 명사 금지.
+   * 매칭은 품목명·키워드 모두 공백 제거 + 소문자로 정규화한 뒤 '포함' 여부로 판단한다.
+   */
+  keywords: readonly string[];
+  /** 품목 카테고리가 여기 포함될 때만 추가로 매칭하는 키워드 (예: 자동차 카테고리의 '에어컨 필터') */
+  categoryKeywords?: { categories: readonly ConsumableCategory[]; keywords: readonly string[] };
+  /** 이 카테고리의 품목에는 매칭하지 않는다 (예: 가정용 에어컨 필터 ↔ 자동차) */
+  excludeCategories?: readonly ConsumableCategory[];
+  /** 품목명에 이 단어가 있으면 매칭하지 않는다 (예: 엔진오일 ↔ 바이크) */
+  excludeKeywords?: readonly string[];
+  /** 브랜드 슬롯처럼 더 구체적인 슬롯이 이기도록 하는 우선순위 (높을수록 우선, 기본 0) */
+  priority?: number;
+}
+
+/** 이륜차 키워드 — 자동차 엔진오일 슬롯에서 제외 */
+const BIKE_KEYWORDS = ['슈퍼커브', '오토바이', '바이크', '스쿠터', '이륜차', '모터사이클', 'pcx'] as const;
+
 /**
- * 키워드 → '단일 상품 상세페이지' 공식 단축 링크. 현재는 비어 있다 (모든 품목은 쿠팡 홈 링크로 연결).
+ * 인기 소모품 15개 슬롯. `url`에 단일 상품 단축 링크만 채우면 바로 작동한다.
+ * 원격 JSON의 `productLinks: { [slotId]: url }`가 있으면 슬롯별로 그 값이 우선한다.
  *
- * ⚠️ 여기에는 **특정 단일 상품 상세페이지 URL**(예: `https://www.coupang.com/vp/products/...`)로
- *    만든 단축 링크만 넣는다. **검색 결과 URL(`np/search?q=...`)로 만든 단축 링크는 넣지 않는다.**
- *    아이폰에서 `applink.coupang.com` 리다이렉트 중 인코딩이 깨져 Akamai 'Access Denied'가 난다
- *    (2026-11 실기기 확인 → 검색 결과 단축 링크 8종 제거).
- *
- * 매칭 규칙(`affiliate.ts`): 품목명·키워드 모두 공백 제거 + 소문자로 정규화한 뒤
- * 품목명에 키워드가 '포함'되면 매칭, 여러 개가 겹치면 더 긴 키워드가 우선한다.
- * 매칭되면 안내 없이 바로 연다. 원격 `keywordLinks`와 합쳐지며, 같은 키워드는 원격 값이 우선한다.
- *
- * 예) 칫솔: 'https://link.coupang.com/a/xxxxxxxx',  // ← 단일 상품 상세페이지로 만든 링크
+ * 매칭 규칙(`src/utils/affiliate.ts` → `matchProductSlot`):
+ *  1. 제외 카테고리·제외 키워드에 걸리면 그 슬롯은 건너뛴다.
+ *  2. 남은 슬롯 중 품목명에 포함된 키워드가 있는 슬롯을 후보로 모은다.
+ *  3. priority가 높은 슬롯 → 더 긴(구체적인) 키워드 순으로 하나를 고른다.
+ *  예) '브리타 정수기 필터' → brita_filter (priority) / '자동차 에어컨 필터'(생활/가전) → car_aircon_filter (더 긴 키워드)
+ *      '에어컨 필터' + 자동차 → car_aircon_filter, 그 외 카테고리 → home_aircon_filter
+ *      '슈퍼커브 필터' → 매칭 없음(일반 명사 '필터'는 키워드가 아님) → 쿠팡 앱 검색
+ *      '슈퍼커브 엔진오일' → 매칭 없음(바이크 제외) → 쿠팡 앱 검색
  */
-export const DEFAULT_KEYWORD_LINKS: Record<string, string> = {};
+export const PRODUCT_SLOTS: Record<ProductSlotId, ProductSlot> = {
+  toothbrush: {
+    label: '칫솔',
+    url: '',
+    keywords: ['칫솔', '전동칫솔모', '치간칫솔'],
+  },
+  shower_filter: {
+    label: '샤워기 필터',
+    url: '',
+    keywords: ['샤워기 필터', '샤워필터'],
+  },
+  sink_filter: {
+    label: '세면대 필터',
+    url: '',
+    keywords: ['세면대 필터', '수전필터'],
+  },
+  razor_blade: {
+    label: '면도날',
+    url: '',
+    keywords: ['면도날', '면도기날'],
+  },
+  dish_sponge: {
+    label: '주방 수세미',
+    url: '',
+    keywords: ['주방 수세미', '수세미', '일회용수세미'],
+  },
+  brita_filter: {
+    label: '브리타 필터',
+    url: '',
+    keywords: ['브리타 필터', '브리타'],
+    priority: 1,
+  },
+  water_filter: {
+    label: '정수기 필터',
+    url: '',
+    keywords: ['정수기 필터', '언더싱크필터'],
+  },
+  rubber_gloves: {
+    label: '고무장갑',
+    url: '',
+    keywords: ['고무장갑', '주방장갑'],
+  },
+  home_aircon_filter: {
+    label: '가정용 에어컨 필터',
+    url: '',
+    keywords: ['가정용 에어컨 필터', '에어컨 필터', '공기청정기 필터'],
+    excludeCategories: ['자동차'],
+  },
+  cleaning_sheet: {
+    label: '청소포·테이프클리너',
+    url: '',
+    keywords: ['물걸레 청소포', '부직포 청소포', '청소포', '테이프크리너', '테이프클리너', '돌돌이 리필'],
+  },
+  dehumidifier: {
+    label: '제습제',
+    url: '',
+    keywords: ['제습제', '물먹는하마'],
+  },
+  lens_solution: {
+    label: '렌즈 세척액',
+    url: '',
+    keywords: ['렌즈 세척액', '리뉴', '렌즈보존액'],
+  },
+  car_wiper: {
+    label: '자동차 와이퍼',
+    url: '',
+    keywords: ['자동차 와이퍼', '와이퍼'],
+  },
+  car_aircon_filter: {
+    label: '자동차 에어컨 필터',
+    url: '',
+    keywords: ['자동차 에어컨 필터', '차량용 에어컨 필터', '캐빈필터'],
+    categoryKeywords: { categories: ['자동차'], keywords: ['에어컨 필터'] },
+  },
+  car_engine_oil: {
+    label: '자동차 엔진오일',
+    url: '',
+    keywords: ['자동차 엔진오일', '엔진오일'],
+    excludeKeywords: BIKE_KEYWORDS,
+  },
+};
 
 // ─────────────────────────────────────────────────────────────
 // Google AdMob
