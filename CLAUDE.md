@@ -133,17 +133,21 @@ export interface ConsumableItem {
 1. **1순위:** 사용자가 직접 입력한 `item.purchaseUrl`
 2. **2순위:** `AffiliateConfig.isEnabled === true`일 때, 품목명에 포함된 키워드(`'칫솔'`, `'샤워기'` 등)와 매칭되는 파트너스 베스트셀러 단축 링크
 3. **3순위:** 매칭 키워드가 없을 경우 `encodeURIComponent(item.name)`을 사용한 동적 검색 결과 링크
+   - `isEnabled && partnerTag`이면 검색 URL 뒤에 `&lptag=<partnerTag>`를 붙인다.
 
 ```ts
 export interface AffiliateConfig {
   isEnabled: boolean;
+  partnerTag: string;                   // 쿠팡 파트너스 트래킹 코드 'AF6940907'
   keywordLinks: Record<string, string>; // { '칫솔': 'https://link.coupang.com/...', ... }
   searchUrlTemplate: string;            // 예: 'https://www.coupang.com/np/search?q={query}'
 }
 ```
 
 - **원격 제어:** 스토어 심사 중에는 제휴 링크를 끄고, 통과 후 켤 수 있도록 원격 JSON(GitHub Gist raw URL 등)을 `fetch`하여 `isEnabled`와 키워드 맵을 가져온다.
-  - 타임아웃 적용, 실패 시 **로컬 폴백 설정**(`isEnabled: false` 기본) 사용. 마지막 성공 값은 AsyncStorage에 캐시 가능.
+  - 원격 JSON 템플릿: `docs/affiliate-config.sample.json` (프리셋 8종 키워드 슬롯 포함, 빈 값은 무시).
+  - 타임아웃 적용, 실패 시 **로컬 폴백 설정** 사용. 원격(또는 마지막 성공 캐시) 값이 있으면 항상 로컬 값보다 우선한다.
+  - ⚠️ 로컬 폴백은 **현재 실기기 테스트용으로 `isEnabled: true`**. 심사 제출 전 원격 JSON으로 `false`를 내려주거나 로컬 값을 `false`로 되돌린다.
   - 원격 설정 실패가 앱 사용을 막아서는 안 된다.
 - 링크 열기는 `expo-linking`의 `Linking.openURL` 사용 (쿠팡 앱 설치 시 앱, 미설치 시 브라우저).
 - **동적 버튼 UX:**
@@ -269,6 +273,8 @@ npx expo-doctor             # 설정/의존성 진단
 ## 8. 출시 전 체크리스트 (요약)
 
 - [ ] `AdComponents.tsx` 내부를 `react-native-google-mobile-ads`로 교체 + `app.json` 플러그인/App ID 설정 → dev/production build로 전환
-- [ ] 원격 제휴 설정 JSON `isEnabled: false` 상태로 심사 제출 → 승인 후 `true`
+- [ ] `AFFILIATE_REMOTE_CONFIG_URL`에 Gist raw URL 설정 → 원격 JSON `isEnabled: false` 상태로 심사 제출 → 승인 후 `true` (원격 미설정 시 로컬 `DEFAULT_AFFILIATE_CONFIG.isEnabled`를 `false`로)
+- [ ] `lptag` 검색 링크 실적이 쿠팡 파트너스 리포트에 집계되는지 확인
+- [ ] `BackupModal`의 푸시 알림 테스트 버튼 유지 여부 결정
 - [ ] 대가성 문구가 메인 푸터·상세 모달에 노출되는지 확인
 - [ ] 새 기기 복원 시나리오에서 `syncAllNotifications`로 알림이 재예약되는지 확인

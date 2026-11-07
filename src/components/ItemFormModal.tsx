@@ -50,7 +50,7 @@ const QUICK_DATES = [
 ] as const;
 
 /**
- * 품목 추가/수정 모달. 부모에서 열 때마다 `key`를 바꿔 마운트하면 입력값이 초기화된다.
+ * 품목 추가/수정 모달. 부모가 열 때 마운트 / 닫을 때 언마운트하므로 열 때마다 입력값이 초기화된다.
  */
 export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: ItemFormModalProps) {
   const { colors } = useAppTheme();

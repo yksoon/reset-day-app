@@ -17,6 +17,7 @@ import {
   fontSize,
   fontWeight,
   layout,
+  motion,
   radius,
   spacing,
   useAppTheme,
@@ -31,8 +32,7 @@ import {
   type ConsumablePreset,
 } from '@/types/consumable';
 import { openPurchaseLink } from '@/utils/affiliate';
-import { countByUrgency, normalizeName, sortByUrgency } from '@/utils/consumable';
-import { calcNextReplaceDate, formatDisplayDate } from '@/utils/date';
+import { countByUrgency, normalizeName, sortByUrgency } from '@/utils/consumable';import { calcNextReplaceDate, formatDisplayDate } from '@/utils/date';
 
 type CategoryFilter = '전체' | ConsumableCategory;
 const FILTERS: CategoryFilter[] = ['전체', ...CONSUMABLE_CATEGORIES];
@@ -52,7 +52,6 @@ export default function HomeScreen() {
   const [filter, setFilter] = useState<CategoryFilter>('전체');
   const [formVisible, setFormVisible] = useState(false);
   const [formTarget, setFormTarget] = useState<ConsumableItem | null>(null);
-  const [formSession, setFormSession] = useState(0);
   const [backupVisible, setBackupVisible] = useState(false);
   const [interstitialVisible, setInterstitialVisible] = useState(false);
 
@@ -67,13 +66,11 @@ export default function HomeScreen() {
   // ── 핸들러 ──────────────────────────────────────────────
   const openCreateForm = () => {
     setFormTarget(null);
-    setFormSession((value) => value + 1);
     setFormVisible(true);
   };
 
   const openEditForm = (item: ConsumableItem) => {
     setFormTarget(item);
-    setFormSession((value) => value + 1);
     setFormVisible(true);
   };
 
@@ -112,7 +109,10 @@ export default function HomeScreen() {
           text: '교체 완료',
           onPress: async () => {
             const { showInterstitial } = await markReplacedToday(item.id);
-            if (showInterstitial) setInterstitialVisible(true);
+            // Alert가 완전히 닫힌 뒤 모달을 띄운다 (iOS 연속 표시 무시 방지)
+            if (showInterstitial) {
+              setTimeout(() => setInterstitialVisible(true), motion.modalTransitionMs);
+            }
           },
         },
       ],
@@ -135,23 +135,24 @@ export default function HomeScreen() {
 
   const listHeader = (
     <View style={styles.headerArea}>
-      <View style={styles.titleRow}>
-        <View style={styles.titleBox}>
-          <Text style={[styles.appTitle, { color: colors.text }]}>리셋데이</Text>
-          <Text style={[styles.appSubtitle, { color: colors.textSecondary }]}>
-            잊기 쉬운 소모품, 교체할 때 알려드려요
-          </Text>
-        </View>
+      <View style={styles.titleBox}>
+        <Text style={[styles.appTitle, { color: colors.text }]}>리셋데이</Text>
+        <Text style={[styles.appSubtitle, { color: colors.textSecondary }]}>
+          잊기 쉬운 소모품, 교체할 때 알려드려요
+        </Text>
+        {/* 오른쪽 위 구석은 기기에 따라 터치가 앱에 전달되지 않아 왼쪽에 배치한다 */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="백업 및 복원"
-          hitSlop={layout.hitSlop}
+          accessibilityLabel="백업 및 복원, 알림 테스트"
           onPress={() => setBackupVisible(true)}
           style={({ pressed }) => [
-            styles.iconButton,
+            styles.backupButton,
             { backgroundColor: colors.card, opacity: pressed ? 0.6 : 1 },
           ]}>
-          <DatabaseBackup size={20} color={colors.textSecondary} />
+          <DatabaseBackup size={16} color={colors.textSecondary} />
+          <Text style={[styles.backupButtonText, { color: colors.textSecondary }]}>
+            백업 · 복원 · 알림 테스트
+          </Text>
         </Pressable>
       </View>
 
@@ -293,19 +294,24 @@ export default function HomeScreen() {
         <AdBannerPlaceholder />
       </View>
 
-      <ItemFormModal
-        key={formSession}
-        visible={formVisible}
-        item={formTarget}
-        onClose={closeForm}
-        onSubmit={handleSubmitForm}
-        onDelete={handleDelete}
-      />
-      <BackupModal visible={backupVisible} onClose={() => setBackupVisible(false)} />
-      <InterstitialAdModal
-        visible={interstitialVisible}
-        onClose={() => setInterstitialVisible(false)}
-      />
+      {/*
+        모달은 열 때 마운트 / 닫을 때 언마운트한다.
+        iOS(pageSheet)에서 이미 마운트된 Modal의 visible 전환이 반영되지 않는 문제를 피하고,
+        한 번에 하나의 네이티브 모달만 존재하도록 보장한다.
+      */}
+      {formVisible ? (
+        <ItemFormModal
+          visible
+          item={formTarget}
+          onClose={closeForm}
+          onSubmit={handleSubmitForm}
+          onDelete={handleDelete}
+        />
+      ) : null}
+      {backupVisible ? <BackupModal visible onClose={() => setBackupVisible(false)} /> : null}
+      {interstitialVisible ? (
+        <InterstitialAdModal visible onClose={() => setInterstitialVisible(false)} />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -329,14 +335,9 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
   titleBox: {
-    flex: 1,
     gap: spacing.xs,
+    alignItems: 'flex-start',
   },
   appTitle: {
     fontSize: fontSize.display,
@@ -345,12 +346,18 @@ const styles = StyleSheet.create({
   appSubtitle: {
     fontSize: fontSize.sm,
   },
-  iconButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  backupButton: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: spacing.xs,
+    minHeight: layout.touchTarget,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.pill,
+  },
+  backupButtonText: {
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.semibold,
   },
   summaryCard: {
     borderRadius: radius.xl,

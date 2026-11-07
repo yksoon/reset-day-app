@@ -91,7 +91,6 @@ function InterstitialContent({ onClose }: { onClose: () => void }) {
             accessibilityLabel="광고 닫기"
             disabled={!canClose}
             onPress={onClose}
-            hitSlop={layout.hitSlop}
             style={({ pressed }) => [
               styles.closeButton,
               { backgroundColor: colors.input, opacity: pressed ? 0.6 : 1 },
@@ -149,8 +148,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   closeButton: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    minHeight: layout.touchTarget,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
   },
   closeText: {

@@ -114,6 +114,43 @@ export function rescheduleItemNotification(
   });
 }
 
+export const TEST_NOTIFICATION_DELAY_SECONDS = 5;
+
+export type TestNotificationResult = 'scheduled' | 'denied' | 'unsupported' | 'error';
+
+/**
+ * 실기기 알림 동작 확인용: 권한 확인 후 N초 뒤 테스트 알림 1건 예약.
+ * 포그라운드 배너 표시는 configureNotificationHandler()의 shouldShowBanner 설정에 따른다.
+ */
+export async function scheduleTestNotification(
+  delaySeconds: number = TEST_NOTIFICATION_DELAY_SECONDS,
+): Promise<TestNotificationResult> {
+  if (!isSupported) return 'unsupported';
+  await ensureAndroidChannel();
+  const granted = await requestNotificationPermission();
+  if (!granted) return 'denied';
+  try {
+    await enqueue(() =>
+      Notifications.scheduleNotificationAsync({
+        content: {
+          title: '⏰ [리셋데이] 알림 테스트 성공!',
+          body: '소모품 교체일을 잊지 않게 챙겨드릴게요.',
+          data: { test: true },
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+          seconds: delaySeconds,
+          channelId: ANDROID_CHANNEL_ID,
+        },
+      }),
+    );
+    return 'scheduled';
+  } catch (error) {
+    console.warn('[notifications] 테스트 알림 예약 실패', error);
+    return 'error';
+  }
+}
+
 /**
  * 기기 변경(OS 백업 복원) / JSON 복원 대비 전체 재동기화.
  * 1) 기존 스케줄 전체 취소 → 2) 미래 교체일만 재예약 → 3) itemId별 새 notificationId 반환.

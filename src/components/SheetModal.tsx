@@ -13,7 +13,6 @@ import {
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { fontSize, fontWeight, layout, spacing, useAppTheme } from '@/constants/theme';
-
 interface SheetModalProps {
   visible: boolean;
   title: string;
@@ -41,12 +40,14 @@ export function SheetModal({ visible, title, onClose, children, footer }: SheetM
         <KeyboardAvoidingView
           style={styles.flex}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          {/*
+            닫기 버튼은 왼쪽 위에 둔다 (iOS 시트 표준).
+            오른쪽 위 구석은 기기에 따라 시스템/오버레이가 터치를 가로채 앱에 전달되지 않는 경우가 있다.
+          */}
           <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="닫기"
-              hitSlop={layout.hitSlop}
               onPress={onClose}
               style={({ pressed }) => [
                 styles.closeButton,
@@ -54,6 +55,9 @@ export function SheetModal({ visible, title, onClose, children, footer }: SheetM
               ]}>
               <X size={20} color={colors.textSecondary} />
             </Pressable>
+            <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+              {title}
+            </Text>
           </View>
           <ScrollView
             style={styles.flex}
@@ -81,19 +85,20 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: spacing.md,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.xl,
     paddingBottom: spacing.md,
   },
   title: {
+    flex: 1,
     fontSize: fontSize.xl,
     fontWeight: fontWeight.bold,
   },
   closeButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: layout.touchTarget,
+    height: layout.touchTarget,
+    borderRadius: layout.touchTarget / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -1,0 +1,16 @@
+{
+  "_readme": "리셋데이 제휴 링크 원격 설정. GitHub Gist에 그대로 올리고 raw URL을 src/utils/affiliate.ts의 AFFILIATE_REMOTE_CONFIG_URL에 넣으세요. 스토어 심사 중에는 isEnabled를 false로 바꾸세요. keywordLinks의 빈 값(\"\")은 무시되고 3순위 검색 링크(lptag 포함)로 연결됩니다. 쿠팡 파트너스 > 링크 생성에서 만든 단축 링크(https://link.coupang.com/a/...)를 채워 넣으세요.",
+  "isEnabled": true,
+  "partnerTag": "AF6940907",
+  "searchUrlTemplate": "https://www.coupang.com/np/search?q={query}",
+  "keywordLinks": {
+    "칫솔": "",
+    "샤워기 필터": "",
+    "수세미": "",
+    "정수기 필터": "",
+    "에어컨 필터": "",
+    "렌즈": "",
+    "와이퍼": "",
+    "엔진오일": ""
+  }
+}

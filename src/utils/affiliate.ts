@@ -12,6 +12,8 @@ import { normalizeName } from './consumable';
 
 export interface AffiliateConfig {
   isEnabled: boolean;
+  /** 쿠팡 파트너스 트래킹 코드 (예: 'AF6940907'). 검색 링크에 `lptag`로 붙는다 */
+  partnerTag: string;
   /** { '칫솔': 'https://link.coupang.com/a/xxxx', ... } */
   keywordLinks: Record<string, string>;
   /** `{query}` 자리에 URL 인코딩된 품목명이 들어간다 */
@@ -33,19 +35,27 @@ export const AFFILIATE_DISCLOSURE =
  * 비워두면 원격 fetch 없이 로컬 폴백만 사용한다.
  * 예: 'https://gist.githubusercontent.com/<user>/<gistId>/raw/reset-day-affiliate.json'
  *
- * 원격 JSON 형식:
- * { "isEnabled": true, "keywordLinks": { "칫솔": "https://link.coupang.com/a/..." },
- *   "searchUrlTemplate": "https://www.coupang.com/np/search?q={query}" }
+ * 원격 JSON 형식: `docs/affiliate-config.sample.json` 참고 (그대로 Gist에 올리면 된다)
+ * 원격 값이 내려오면 로컬 기본값보다 항상 우선한다 (예: 심사 중 `isEnabled: false`).
  */
 export const AFFILIATE_REMOTE_CONFIG_URL = '';
 
 const CACHE_KEY = 'reset-day-affiliate-config';
 const FETCH_TIMEOUT_MS = 4000;
 const QUERY_PLACEHOLDER = '{query}';
+/** 쿠팡 파트너스 트래킹 파라미터 */
+const PARTNER_TAG_PARAM = 'lptag';
 
-/** 로컬 폴백: 심사 안전을 위해 기본값은 제휴 OFF */
+export const COUPANG_PARTNER_TAG = 'AF6940907';
+
+/**
+ * 로컬 폴백 설정.
+ * ⚠️ 현재 실기기 테스트를 위해 isEnabled: true. 스토어 심사 제출 전에는
+ *    원격 JSON에서 false를 내려주거나(권장), 이 값을 false로 바꿔야 한다.
+ */
 export const DEFAULT_AFFILIATE_CONFIG: AffiliateConfig = {
-  isEnabled: false,
+  isEnabled: true,
+  partnerTag: COUPANG_PARTNER_TAG,
   keywordLinks: {},
   searchUrlTemplate: `https://www.coupang.com/np/search?q=${QUERY_PLACEHOLDER}`,
 };
@@ -76,7 +86,13 @@ export function parseAffiliateConfig(raw: unknown): AffiliateConfig | null {
       ? template.trim()
       : DEFAULT_AFFILIATE_CONFIG.searchUrlTemplate;
 
-  return { isEnabled: record.isEnabled, keywordLinks, searchUrlTemplate };
+  // partnerTag는 선택 필드: 없거나 형식이 이상하면 로컬 기본값 사용
+  const partnerTag =
+    typeof record.partnerTag === 'string' && /^[A-Za-z0-9_-]+$/.test(record.partnerTag.trim())
+      ? record.partnerTag.trim()
+      : DEFAULT_AFFILIATE_CONFIG.partnerTag;
+
+  return { isEnabled: record.isEnabled, partnerTag, keywordLinks, searchUrlTemplate };
 }
 
 async function readCachedConfig(): Promise<AffiliateConfig | null> {
@@ -147,8 +163,21 @@ function findKeywordLink(name: string, keywordLinks: Record<string, string>): st
   return null;
 }
 
+function appendQueryParam(url: string, key: string, value: string): string {
+  const separator = url.includes('?') ? '&' : '?';
+  return `${url}${separator}${key}=${encodeURIComponent(value)}`;
+}
+
+/**
+ * 3순위: 품목명 동적 검색 링크.
+ * 제휴가 켜져 있고 partnerTag가 있으면 `&lptag=<partnerTag>`를 붙인다.
+ */
 export function buildSearchUrl(name: string, config: AffiliateConfig = currentConfig): string {
-  return config.searchUrlTemplate.replace(QUERY_PLACEHOLDER, encodeURIComponent(name.trim()));
+  const url = config.searchUrlTemplate.replace(QUERY_PLACEHOLDER, encodeURIComponent(name.trim()));
+  if (config.isEnabled && config.partnerTag && !url.includes(`${PARTNER_TAG_PARAM}=`)) {
+    return appendQueryParam(url, PARTNER_TAG_PARAM, config.partnerTag);
+  }
+  return url;
 }
 
 export function resolvePurchaseLink(

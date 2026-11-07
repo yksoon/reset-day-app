@@ -104,7 +104,16 @@ export const layout = {
   fabSize: 56,
   iconCircle: 44,
   maxContentWidth: 640,
-  hitSlop: 10,
+  /** 최소 터치 영역 (iOS HIG 44pt). hitSlop 대신 버튼 자체 크기로 확보한다 */
+  touchTarget: 44,
+} as const;
+
+export const motion = {
+  /**
+   * iOS는 Alert/모달이 닫히는 애니메이션 중에 새 모달·Alert를 띄우면 무시될 수 있어,
+   * 연속으로 띄울 때 이만큼 기다린다.
+   */
+  modalTransitionMs: 400,
 } as const;
 
 /** 카테고리별 포인트 컬러 (라이트/다크 공용) */
