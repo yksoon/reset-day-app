@@ -6,8 +6,8 @@ import { Alert } from 'react-native';
 import {
   AFFILIATE_FETCH_TIMEOUT_MS,
   AFFILIATE_GIST_RAW_URL,
-  AFFILIATE_HEALTHCHECK_CACHE_MS,
-  AFFILIATE_HEALTHCHECK_TIMEOUT_MS,
+  AFFILIATE_LINK_RESOLVE_CACHE_MS,
+  AFFILIATE_LINK_RESOLVE_TIMEOUT_MS,
   AFFILIATE_LOCAL_ENABLED,
   BLOCKED_PURCHASE_URL_PATTERNS,
   COUPANG_APP_SEARCH_DEEPLINK,
@@ -257,69 +257,102 @@ async function tryOpen(url: string): Promise<boolean> {
 export const PRIVATE_RELAY_TIP =
   "💡 쿠팡 연결 시 '권한 없음' 화면이 뜨면 iPhone 설정 > iCloud > 비공개 릴레이를 잠시 꺼주세요.";
 
-// ── 단축 링크 사전 헬스체크 ──────────────────────────────────────
+// ── 단축 링크 → coupang:// 딥링크 (Safari를 띄우지 않는 경로) ─────────────
 
 /**
- * - `ok`: 정상 응답 → 단축 링크를 연다
- * - `blocked`: 403 / 'Access Denied' / 네트워크 오류 → 단축 링크 대신 쿠팡 앱 딥링크로 우회
- * - `unknown`: 1.2초 안에 응답이 없음(느린 네트워크) → 판단 불가, 수익을 지키기 위해 단축 링크를 연다
+ * 왜 Safari를 띄우지 않나 (실기기 확인):
+ *  - 쿠팡 앱이 완전히 종료된 상태에서 `Linking.openURL('https://link.coupang.com/...')`를 호출하면
+ *    iOS가 유니버설 링크 대신 Safari를 먼저 연다 → iCloud 비공개 릴레이 프록시 IP(140.248.x.x) → Akamai 403.
+ *  - 앱 내부 fetch는 비공개 릴레이를 타지 않아 파트너스 서버에 정상 도달한다(200/302).
+ * → 앱 안에서 리다이렉트를 따라가 응답(최종 URL·본문)에서 `coupang://` 딥링크를 뽑아 직접 연다.
  */
-export type LinkHealth = 'ok' | 'blocked' | 'unknown';
+export interface PartnerLinkResolution {
+  /** 응답에서 추출한 쿠팡 앱 딥링크 (없으면 null) */
+  deepLink: string | null;
+  /** 앱 내부 요청까지 쿠팡 방화벽에 막혔는지 (VPN 등) — 403 또는 'Access Denied' 본문일 때만 true */
+  blocked: boolean;
+}
 
-/** 같은 네트워크에서 탭마다 기다리지 않도록 결과를 잠시 재사용한다 (unknown은 저장하지 않음) */
-let healthCache: { health: Exclude<LinkHealth, 'unknown'>; checkedAt: Date } | null = null;
+const resolveCache = new Map<string, { result: PartnerLinkResolution; resolvedAt: Date }>();
+
+/** HTML 엔티티·JS 이스케이프·URL 인코딩을 풀어 coupang:// 후보를 찾기 쉽게 만든다 */
+function unescapeForScan(text: string): string {
+  return text
+    .replace(/\\\//g, '/')
+    .replace(/\\u0026/gi, '&')
+    .replace(/\\u003d/gi, '=')
+    .replace(/\\u003f/gi, '?')
+    .replace(/&amp;/g, '&')
+    .replace(/&#x2F;/gi, '/')
+    .replace(/&#47;/g, '/')
+    .replace(/coupang%3A%2F%2F[^"'\s<>&]*/gi, (encoded) => {
+      try {
+        return decodeURIComponent(encoded);
+      } catch {
+        return encoded;
+      }
+    });
+}
+
+/**
+ * 응답(최종 URL + 본문)에서 쿠팡 앱 딥링크를 추출한다. 순수 함수 — 테스트 가능.
+ * 여러 개면 파트너 트래킹(`lptag`)이 붙은 것을 우선한다. 공백·따옴표·꺾쇠 이후는 잘라낸다.
+ */
+export function extractCoupangDeepLink(finalUrl: string, body: string): string | null {
+  const candidates: string[] = [];
+  const pattern = /coupang:\/\/[^\s"'<>\\]+/gi;
+  for (const source of [finalUrl, unescapeForScan(body)]) {
+    for (const match of source.matchAll(pattern)) {
+      const url = match[0].replace(/[),;]+$/, '');
+      if (url.length > 'coupang://'.length && url.length <= 2048) candidates.push(url);
+    }
+  }
+  if (candidates.length === 0) return null;
+  return candidates.find((url) => /lptag=/i.test(url)) ?? candidates[0];
+}
 
 function isAccessDeniedText(text: string): boolean {
   return /access denied|사용권한이 없습니다/i.test(text);
 }
 
 /**
- * 파트너스 단축 링크(link.coupang.com)가 현재 네트워크에서 쿠팡 방화벽에 막히는지 미리 확인한다.
- * ⚠️ iCloud 비공개 릴레이는 Safari 트래픽만 프록시를 태우므로 이 앱 내부 fetch로는 감지되지 않는다
- *    (VPN처럼 앱 트래픽까지 막히는 경우만 감지) → PRIVATE_RELAY_TIP 안내로 보완.
+ * 앱 내부 fetch로 단축 링크의 리다이렉트를 따라가 `coupang://` 딥링크를 추출한다. 절대 throw하지 않는다.
+ * - 타임아웃·네트워크 오류 → 추출 실패(deepLink null, blocked false)
+ *   (리다이렉트가 coupang:// 같은 비 HTTP 스킴으로 가면 iOS fetch는 네트워크 오류가 나므로 '차단'으로 보지 않는다)
+ * - 403 또는 'Access Denied' 본문 → blocked true (VPN처럼 앱 트래픽까지 막힌 경우)
  */
-export async function checkPartnerLinkHealth(url: string): Promise<LinkHealth> {
-  if (healthCache && isWithinMs(healthCache.checkedAt, AFFILIATE_HEALTHCHECK_CACHE_MS)) {
-    return healthCache.health;
-  }
+export async function resolvePartnerDeepLink(shortUrl: string): Promise<PartnerLinkResolution> {
+  const cached = resolveCache.get(shortUrl);
+  if (cached && isWithinMs(cached.resolvedAt, AFFILIATE_LINK_RESOLVE_CACHE_MS)) return cached.result;
 
   const controller = new AbortController();
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, AFFILIATE_HEALTHCHECK_TIMEOUT_MS);
-
-  let health: LinkHealth;
+  const timer = setTimeout(() => controller.abort(), AFFILIATE_LINK_RESOLVE_TIMEOUT_MS);
+  let result: PartnerLinkResolution = { deepLink: null, blocked: false };
+  let cacheable = false;
   try {
-    const response = await fetch(url, {
+    const response = await fetch(shortUrl, {
       method: 'GET',
       redirect: 'follow',
       signal: controller.signal,
       headers: { 'Cache-Control': 'no-cache' },
     });
-    if (response.status === 403) {
-      health = 'blocked';
-    } else if (response.ok) {
-      health = 'ok';
-    } else {
-      // 403이 아닌 오류 응답: 본문에 방화벽 차단 문구가 있을 때만 차단으로 본다
-      let text = '';
-      try {
-        text = await response.text();
-      } catch {
-        // 본문을 못 읽으면 판단 불가
-      }
-      health = isAccessDeniedText(text) ? 'blocked' : 'unknown';
+    let body = '';
+    try {
+      body = await response.text();
+    } catch {
+      // 본문을 못 읽어도 최종 URL로 추출을 시도한다
     }
+    const blocked = response.status === 403 || (!response.ok && isAccessDeniedText(body));
+    result = { deepLink: blocked ? null : extractCoupangDeepLink(response.url ?? '', body), blocked };
+    cacheable = true;
   } catch {
-    health = timedOut ? 'unknown' : 'blocked';
+    // 타임아웃·네트워크 오류: 추출 실패로 처리 (캐시하지 않고 다음 탭에서 다시 시도)
   } finally {
     clearTimeout(timer);
   }
 
-  if (health !== 'unknown') healthCache = { health, checkedAt: new Date() };
-  return health;
+  if (cacheable) resolveCache.set(shortUrl, { result, resolvedAt: new Date() });
+  return result;
 }
 
 /** 쿠팡이 차단된 네트워크에서 쿠팡 앱도 없을 때의 마지막 안내 */
@@ -335,18 +368,23 @@ function alertBlocked(url: string) {
 }
 
 /**
- * 파트너스 단축 링크 열기 (사전 헬스체크 포함).
- * 차단이 감지되면 Safari 에러 페이지 대신 쿠팡 앱 검색 딥링크로 우회한다.
- * @returns 실제로 무언가를 열었거나 안내를 띄웠으면 true
+ * 파트너스 단축 링크 열기 — Safari를 띄우지 않는다.
+ *  1) 앱 내부 fetch로 추출한 `coupang://` 딥링크
+ *  2) 추출 실패 시 `coupang://search?q=<품목명>` (쿠팡 앱 콜드 스타트)
+ *  3) 둘 다 실패(쿠팡 앱 미설치)할 때만 웹 브라우저로 단축 링크 — 앱 트래픽까지 막혔으면 안내 Alert
+ * @returns 무언가를 열었거나 안내를 띄웠으면 true
  */
-async function openPartnerLinkSafely(url: string, query: string): Promise<boolean> {
-  const health = await checkPartnerLinkHealth(url);
-  if (health !== 'blocked') return tryOpen(url);
-
-  console.warn('[affiliate] 쿠팡 방화벽 차단 감지 → 앱 딥링크로 우회', url);
+async function openPartnerLinkWithoutSafari(shortUrl: string, query: string): Promise<boolean> {
+  const { deepLink, blocked } = await resolvePartnerDeepLink(shortUrl);
+  if (deepLink && (await tryOpen(deepLink))) return true;
   if (query && (await tryOpen(buildAppSearchDeepLink(query)))) return true;
-  alertBlocked(url);
-  return true;
+
+  // 여기부터는 쿠팡 앱이 없는 기기 — 웹으로만 열 수 있다
+  if (blocked) {
+    alertBlocked(shortUrl);
+    return true;
+  }
+  return tryOpen(shortUrl);
 }
 
 async function copySilently(text: string) {
@@ -359,10 +397,11 @@ async function copySilently(text: string) {
 
 /**
  * 구매 버튼 처리 (화면은 이 함수만 호출한다). 정상 경로에서는 안내 팝업 없이 바로 이동한다.
- * - 사용자 링크 / 매칭된 공식 단축 링크: 사전 헬스체크 → 정상이면 연다, 차단이면 쿠팡 앱 검색으로 우회.
- * - 그 외: 품목명을 조용히 클립보드에 복사 → 쿠팡 앱 검색 딥링크
- *   → 실패(앱 미설치) 시에만 쿠팡 홈 (홈 단축 링크도 헬스체크).
- *   (canOpenURL은 Info.plist 스킴 등록이 필요해 쓰지 않는다)
+ * - 공식 단축 링크(매칭 슬롯 · link.coupang.com 사용자 링크): Safari 없이 `coupang://`로 연다
+ *   (`openPartnerLinkWithoutSafari`).
+ * - 그 밖의 사용자 링크: 그대로 연다.
+ * - 미매칭 품목: 품목명을 조용히 클립보드에 복사 → `coupang://search` → 앱이 없으면 쿠팡 홈.
+ * (canOpenURL은 Info.plist 스킴 등록이 필요하고 Expo Go에서 불가하므로 쓰지 않는다)
  * 모든 경로가 실패했을 때만 안내 Alert를 띄운다.
  */
 export async function openPurchaseLink(
@@ -374,9 +413,10 @@ export async function openPurchaseLink(
   if (link.source === 'search') {
     await copySilently(link.query);
     if (await tryOpen(link.deepLink)) return;
-    // 쿠팡 앱이 없음 → 홈으로. 앱이 없으니 차단돼도 딥링크 우회는 불가 → 차단이면 안내만 띄운다
+    // 쿠팡 앱이 없음 → 웹으로 홈. 앱 트래픽까지 막힌 네트워크면 열어도 403이므로 안내만 띄운다
     if (isPartnerShortLink(link.fallbackUrl)) {
-      if ((await checkPartnerLinkHealth(link.fallbackUrl)) === 'blocked') {
+      const { blocked } = await resolvePartnerDeepLink(link.fallbackUrl);
+      if (blocked) {
         alertBlocked(link.fallbackUrl);
         return;
       }
@@ -385,7 +425,7 @@ export async function openPurchaseLink(
     console.warn('[affiliate] 쿠팡 열기 실패', link.deepLink, link.fallbackUrl);
   } else {
     const opened = isPartnerShortLink(link.url)
-      ? await openPartnerLinkSafely(link.url, query)
+      ? await openPartnerLinkWithoutSafari(link.url, query)
       : await tryOpen(link.url);
     if (opened) return;
     console.warn('[affiliate] 링크 열기 실패', link.url);

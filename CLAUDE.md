@@ -247,7 +247,7 @@ export interface ConsumableItem {
 구매 버튼 클릭 시 (`resolvePurchaseLink` / `openPurchaseLink`, **안내 팝업 없음**):
 
 1. **1순위:** 사용자가 직접 입력한 `item.purchaseUrl`(예전 에러 주소 제외) → 바로 연다.
-2. **2순위 (제휴 ON):** 핵심 15종 복합 키워드에 매칭되는 공식 단축 링크 → 바로 연다.
+2. **2순위 (제휴 ON):** 핵심 15종 복합 키워드에 매칭되는 공식 단축 링크 → **Safari 없이** 앱 내부 fetch로 `coupang://` 딥링크를 추출해 연다 (아래 "Safari를 띄우지 않는 단축 링크 열기").
 3. **3순위 (그 외 모든 품목):**
    1. `Clipboard.setStringAsync(item.name)`으로 품목명을 **조용히** 복사한다 (Alert 없음, 실패해도 무시).
    2. 쿠팡 앱 검색 딥링크 `coupang://search?q=${encodeURIComponent(item.name)}`를 `Linking.openURL`로 연다.
@@ -256,17 +256,23 @@ export interface ConsumableItem {
 - `canOpenURL`은 쓰지 않는다 (iOS는 `LSApplicationQueriesSchemes` 등록이 필요하고 Expo Go에서는 불가).
 - 모든 경로가 실패했을 때만 '링크를 열 수 없어요' Alert를 띄운다 (`openPurchaseLink`가 처리, 화면은 호출만).
 
-#### VPN · iCloud 비공개 릴레이 차단 대응 (`checkPartnerLinkHealth`)
+#### Safari를 띄우지 않는 단축 링크 열기 (`openPartnerLinkWithoutSafari` / `resolvePartnerDeepLink`)
 
-- 실기기에서 확인한 현상: 비공개 릴레이나 VPN이 켜져 있으면 Safari가 프록시 IP(Cloudflare 140.248.x.x 등)로 나가서, `link.coupang.com` 접속 시 쿠팡 Akamai **403 Access Denied**가 난다.
-- **사전 헬스체크:** `link.coupang.com` 단축 링크(사용자 링크 포함)를 열기 직전에 `fetch(url, { method: 'GET', redirect: 'follow' })`를 보낸다. 타임아웃은 `AFFILIATE_HEALTHCHECK_TIMEOUT_MS` = 1200ms다.
-  - `403`, 또는 오류 응답 본문에 `Access Denied`·`사용권한이 없습니다`, 또는 네트워크 오류 → **`blocked`** → 단축 링크를 열지 않고 `coupang://search?q=<품목명>`으로 우회한다.
-  - 정상 응답 → `ok` → 단축 링크를 연다.
-  - 타임아웃 → `unknown`(판단 불가) → **단축 링크를 연다.** 느린 네트워크에서 수익 링크를 놓치지 않기 위해서다.
-  - `ok`·`blocked` 결과는 `AFFILIATE_HEALTHCHECK_CACHE_MS`(2분) 동안 재사용한다. 탭할 때마다 지연이 생기지 않게 하기 위해서다. 시간 판정은 `utils/date.ts`의 `isWithinMs`로 한다.
-  - 차단됐는데 쿠팡 앱도 없으면 딥링크로 우회할 수 없다 → 'VPN/비공개 릴레이를 잠시 꺼주세요' Alert를 띄운다 (`[닫기]` / `[그래도 열기]`). 앱이 없어 홈 단축 링크로 갈 때도 같은 헬스체크를 한다.
-- ⚠️ **한계:** iCloud 비공개 릴레이는 **Safari 트래픽만** 프록시를 태운다. 앱 내부 `fetch`는 직접 나가므로 헬스체크로 감지되지 않는다 (VPN처럼 앱 트래픽까지 막힐 때만 감지된다).
-  → 보완책: 설정 모달 '앱 정보'에 `PRIVATE_RELAY_TIP` 안내 문구를 둔다 ("💡 쿠팡 연결 시 '권한 없음' 화면이 뜨면 iPhone 설정 > iCloud > 비공개 릴레이를 잠시 꺼주세요.").
+- **원인 (실기기 확인):** 쿠팡 앱이 완전히 종료된 상태에서 `Linking.openURL('https://link.coupang.com/...')`를 호출하면, iOS가 유니버설 링크 대신 **Safari를 먼저** 연다. 이때 iCloud 비공개 릴레이·VPN이 켜져 있으면 Safari가 프록시 IP(Cloudflare 140.248.x.x 등)로 나가서 쿠팡 Akamai **403 Access Denied**가 난다.
+  반면 **앱 내부 `fetch`는 비공개 릴레이를 타지 않아** 파트너스 서버에 정상 도달한다(200/302).
+- ⛔ 따라서 **`link.coupang.com` 단축 링크를 `Linking.openURL`로 바로 열지 않는다.** 매칭 슬롯 링크와 사용자가 넣은 `link.coupang.com` 링크 모두 아래 순서를 따른다.
+  1. 앱 내부 `fetch(shortUrl, { method: 'GET', redirect: 'follow' })`로 리다이렉트를 따라간다 (타임아웃 `AFFILIATE_LINK_RESOLVE_TIMEOUT_MS` = 2000ms).
+  2. `extractCoupangDeepLink(response.url, body)`로 최종 URL·본문에서 `coupang://` 딥링크를 추출해 연다.
+     - 추출 전에 HTML 엔티티(`&amp;`)·JS 이스케이프(`\/`, `&`)·URL 인코딩(`coupang%3A%2F%2F`)을 푼다.
+     - 후보가 여러 개면 `lptag=`가 붙은 것을 우선한다.
+  3. 추출 실패(딥링크 없음·타임아웃·네트워크 오류) → `coupang://search?q=<품목명>`으로 쿠팡 앱을 직접 깨운다 (콜드 스타트 OK).
+  4. `coupang://`가 모두 실패할 때(**쿠팡 앱 미설치**)만 웹 브라우저로 단축 링크를 연다.
+     - 단, 앱 요청까지 `403`·`Access Denied`였다면(VPN 등) 열어도 403이므로 'VPN/비공개 릴레이를 잠시 꺼주세요' Alert(`[닫기]` / `[그래도 열기]`)를 띄운다.
+- **네트워크 오류는 '차단'으로 보지 않는다.** 리다이렉트가 `coupang://` 같은 비 HTTP 스킴으로 가면 iOS `fetch`가 네트워크 오류를 낸다. 이것을 차단으로 오판하면 앱 미설치 사용자가 웹 폴백 대신 잘못된 안내를 보게 된다.
+- 추출 결과는 단축 링크별로 `AFFILIATE_LINK_RESOLVE_CACHE_MS`(10분) 동안 재사용한다 (재탭 즉시 열기, 판정은 `isWithinMs`). 타임아웃·오류 결과는 캐시하지 않는다.
+- 미매칭 품목은 처음부터 `coupang://search`를 열므로 `fetch`하지 않는다. 앱이 없어 홈 단축 링크로 갈 때만 같은 차단 확인을 한다.
+- ⚠️ 쿠팡 앱도 없고 비공개 릴레이가 켜진 기기에서는 마지막 웹 폴백에서 403이 날 수 있다 → 설정 모달 '앱 정보'에 `PRIVATE_RELAY_TIP` 안내를 유지한다 ("💡 쿠팡 연결 시 '권한 없음' 화면이 뜨면 iPhone 설정 > iCloud > 비공개 릴레이를 잠시 꺼주세요.").
+- ⚠️ 추출한 `coupang://` 딥링크나 `coupang://search` 경로로 들어간 구매가 파트너스 실적(AF6940907)으로 집계되는지는 쿠팡 리포트로 확인해야 한다. 트래킹 쿠키는 앱 `fetch`의 쿠키 저장소에 남고 쿠팡 앱으로 넘어가지 않을 수 있다.
 
 #### 핵심 15종 슬롯 & 매칭 규칙 — `PRODUCT_LINK_SLOTS` (`src/constants/monetization.ts`) + `matchKeywordLink`
 
@@ -455,7 +461,9 @@ npx expo-doctor             # 설정/의존성 진단
 - [ ] 아이폰 실기기에서 핵심 15종 단축 링크가 **모두** `applink` 차단 에러 없이 열리는지 확인 (특히 `iuh…` 8종 — 이전에 검색 결과 기반으로 확인된 링크)
 - [ ] 15종 단축 링크·쿠팡 홈 단축 링크(`iuhxbjtYzs`) 경유 구매가 쿠팡 파트너스 리포트(AF6940907)에 집계되는지 확인
 - [ ] 쿠팡 앱 설치 기기: 미등록 품목이 `coupang://search`로 앱 검색 결과에 바로 열리는지 / 미설치 기기: 쿠팡 홈 단축 링크로 열리는지 확인
-- [ ] VPN 켠 상태: 단축 링크 품목이 403 감지 후 `coupang://search`로 우회되는지 / iCloud 비공개 릴레이 켠 상태: 쿠팡 앱 설치 시 유니버설 링크로 앱이 열리는지, 설정 모달 안내 문구가 보이는지 확인
+- [ ] 쿠팡 앱 **종료(terminated) + iCloud 비공개 릴레이 ON** 상태에서 15종 품목 탭 시 Safari가 뜨지 않고 쿠팡 앱이 바로 열리는지 확인 (추출 딥링크 또는 `coupang://search`)
+- [ ] 추출된 `coupang://` 딥링크 / `coupang://search` 경유 구매가 파트너스 리포트(AF6940907)에 집계되는지 확인 — 미집계면 수익 품목 전략 재검토
+- [ ] VPN 켠 상태(앱 트래픽 403): `coupang://search`로 우회되는지 / 쿠팡 앱 미설치 시 차단 안내가 뜨는지, 설정 모달 안내 문구가 보이는지 확인
 - [ ] 첫 iOS 빌드에서 `assets/expo.icon` 아이콘이 의도대로 렌더링되는지 확인 (Expo Go에서는 앱 아이콘이 보이지 않음)
 - [ ] 대가성 문구가 메인 푸터·상세 모달에 노출되는지 확인
 - [ ] 새 기기 복원 시나리오에서 `rescheduleAllNotifications`로 알림이 재예약되는지 확인

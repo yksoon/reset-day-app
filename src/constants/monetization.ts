@@ -63,15 +63,14 @@ export const DEFAULT_COUPANG_HOME_LINK = 'https://link.coupang.com/a/iuhxbjtYzs'
 export const COUPANG_PLAIN_HOME_URL = 'https://www.coupang.com/';
 
 /**
- * 단축 링크를 열기 직전 사전 헬스체크 타임아웃.
- * VPN 등으로 앱 트래픽까지 쿠팡 방화벽(Akamai 403)에 막히는 환경을 감지해 앱 딥링크로 우회한다.
- * ⚠️ iCloud 비공개 릴레이는 Safari 트래픽만 프록시를 태우므로 앱 내부 fetch로는 감지되지 않는다
- *    → 설정 모달의 안내 문구(PRIVATE_RELAY_TIP)로 보완한다.
+ * 단축 링크를 Safari로 열지 않고 앱 내부 fetch로 리다이렉트를 따라가 `coupang://` 딥링크를 추출할 때의 타임아웃.
+ * 앱 내부 요청은 iCloud 비공개 릴레이를 타지 않아 파트너스 서버에 정상 도달한다(실기기 확인).
+ * 본문까지 읽어야 하므로 여유 있게 잡는다. 넘으면 `coupang://search?q=<품목명>`으로 연다.
  */
-export const AFFILIATE_HEALTHCHECK_TIMEOUT_MS = 1200;
+export const AFFILIATE_LINK_RESOLVE_TIMEOUT_MS = 2000;
 
-/** 헬스체크 결과 재사용 시간 — 탭할 때마다 최대 1.2초씩 기다리지 않도록 */
-export const AFFILIATE_HEALTHCHECK_CACHE_MS = 2 * 60 * 1000;
+/** 단축 링크 → 추출한 딥링크 결과 재사용 시간 (같은 품목 재탭 시 즉시 열기) */
+export const AFFILIATE_LINK_RESOLVE_CACHE_MS = 10 * 60 * 1000;
 
 /**
  * 사용자가 직접 넣은 구매 링크(purchaseUrl)라도 이 패턴이면 무시하고 슬롯/앱 검색으로 넘긴다.
