@@ -567,6 +567,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   presetCard: {
+    // 가로 ScrollView 행이 Pressable을 가장 큰 카드 높이로 늘리므로, 카드가 그 높이를 채워 모두 같아진다
+    flex: 1,
     width: 108,
     padding: spacing.md,
     gap: spacing.sm,
@@ -576,12 +578,15 @@ const styles = StyleSheet.create({
     fontWeight: fontWeight.bold,
   },
   presetMetaRow: {
+    // '등록됨'(체크 아이콘 + 글자)과 'N일'의 줄 높이를 같게 고정한다
+    height: fontSize.xs + spacing.xs,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xxs,
   },
   presetMeta: {
     fontSize: fontSize.xs,
+    lineHeight: fontSize.xs + spacing.xs,
     fontWeight: fontWeight.medium,
   },
   filterRow: {
