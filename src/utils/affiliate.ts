@@ -10,6 +10,7 @@ import {
   AFFILIATE_LINK_RESOLVE_TIMEOUT_MS,
   AFFILIATE_LOCAL_ENABLED,
   BLOCKED_PURCHASE_URL_PATTERNS,
+  CATEGORY_MATCH_PREFIX,
   COUPANG_APP_SEARCH_DEEPLINK,
   COUPANG_PARTNER_LINK_PREFIX,
   COUPANG_PLAIN_HOME_URL,
@@ -17,7 +18,7 @@ import {
   DEFAULT_KEYWORD_LINKS,
   PRODUCT_LINK_SLOTS,
 } from '@/constants/monetization';
-import type { ConsumableItem } from '@/types/consumable';
+import type { ConsumableCategory, ConsumableItem } from '@/types/consumable';
 
 import { normalizeName } from './consumable';
 import { isWithinMs } from './date';
@@ -26,7 +27,7 @@ import { isWithinMs } from './date';
  * 쿠팡 파트너스 하이브리드 연결 (안내 팝업 없음)
  *
  * 1순위  item.purchaseUrl — 단, 예전 에러 주소(m.coupang.com·applink·np/search)는 무시
- * 2순위  (제휴 ON) 110종(핵심 15 + 생활 48 + 세부 47) 복합 키워드에 매칭되는 공식 단축 링크 → 바로 열기
+ * 2순위  (제휴 ON) 111종(핵심 15 + 생활 48 + 세부 47 + 추가 1) 복합 키워드에 매칭되는 공식 단축 링크 → 바로 열기
  * 3순위  그 외 모든 품목 → 품목명을 조용히 클립보드에 복사 → 쿠팡 앱 검색 딥링크 `coupang://search?q=`
  *        → 앱이 없어 실패하면 쿠팡 홈 단축 링크 (제휴 OFF면 트래킹 없는 쿠팡 홈)
  *
@@ -81,18 +82,21 @@ function sanitizeKeywordLinks(raw: unknown): Record<string, string> {
  * 키워드별 매칭 규칙(제외 키워드·우선순위)은 앱 코드의 슬롯 정의에서만 온다.
  * 원격으로 추가된 키워드는 규칙 없이(우선순위 0) 매칭된다.
  */
-const KEYWORD_RULES: ReadonlyMap<string, { exclude: readonly string[]; priority: number }> =
-  new Map(
-    PRODUCT_LINK_SLOTS.flatMap((slot) =>
-      slot.keywords.map((keyword) => [
-        normalizeName(keyword),
-        {
-          exclude: (slot.excludeKeywords ?? []).map(normalizeName),
-          priority: slot.priority ?? 0,
-        },
-      ]),
-    ),
-  );
+const KEYWORD_RULES: ReadonlyMap<
+  string,
+  { exclude: readonly string[]; priority: number; searchQuery: string }
+> = new Map(
+  PRODUCT_LINK_SLOTS.flatMap((slot) =>
+    slot.keywords.map((keyword) => [
+      normalizeName(keyword),
+      {
+        exclude: (slot.excludeKeywords ?? []).map(normalizeName),
+        priority: slot.priority ?? 0,
+        searchQuery: slot.searchQuery ?? slot.label,
+      },
+    ]),
+  ),
+);
 
 /** 로컬 폴백 설정 (`constants/monetization.ts` 값으로 구성) */
 export const DEFAULT_AFFILIATE_CONFIG: AffiliateConfig = {
@@ -192,21 +196,41 @@ function ensureScheme(url: string): string {
  * 품목명 → 공식 단축 링크 (없으면 null).
  * 공백 제거·소문자 품목명에 복합 키워드가 '포함'된 후보 중, 제외 키워드에 걸린 것을 빼고
  * priority 높은 순 → 더 긴 키워드 순으로 하나를 고른다.
+ * `category`가 `CATEGORY_MATCH_PREFIX`에 있으면 품목명 앞에 접두어를 붙여 매칭한다
+ * (예: 카테고리 '자동차' + '에어컨 필터' → 차량용 에어컨 필터 슬롯).
  */
 export function matchKeywordLink(
   name: string,
   keywordLinks: Record<string, string> = currentConfig.keywordLinks,
+  category?: ConsumableCategory,
 ): string | null {
-  const normalized = normalizeName(name);
-  if (!normalized) return null;
+  return matchProductKeyword(name, keywordLinks, category)?.url ?? null;
+}
 
-  let best: { url: string; priority: number; length: number } | null = null;
+/**
+ * `matchKeywordLink`와 같은 규칙으로 매칭하고, 쿠팡 앱 검색에 쓸 대표 검색어도 함께 돌려준다.
+ * 검색어는 슬롯의 `searchQuery ?? label`(예: '광순 칫솔' → '칫솔'), 원격 전용 키워드는 키워드 자체.
+ */
+export function matchProductKeyword(
+  name: string,
+  keywordLinks: Record<string, string> = currentConfig.keywordLinks,
+  category?: ConsumableCategory,
+): { url: string; searchQuery: string } | null {
+  if (!normalizeName(name)) return null;
+  const normalized = normalizeName((category ? (CATEGORY_MATCH_PREFIX[category] ?? '') : '') + name);
+
+  let best: { url: string; searchQuery: string; priority: number; length: number } | null = null;
   for (const [keyword, url] of Object.entries(keywordLinks)) {
     const key = normalizeName(keyword);
     if (!key || !normalized.includes(key)) continue;
     const rule = KEYWORD_RULES.get(key);
     if (rule?.exclude.some((word) => normalized.includes(word))) continue;
-    const candidate = { url, priority: rule?.priority ?? 0, length: key.length };
+    const candidate = {
+      url,
+      searchQuery: rule?.searchQuery ?? keyword.trim(),
+      priority: rule?.priority ?? 0,
+      length: key.length,
+    };
     if (
       !best ||
       candidate.priority > best.priority ||
@@ -215,7 +239,16 @@ export function matchKeywordLink(
       best = candidate;
     }
   }
-  return best?.url ?? null;
+  return best ? { url: best.url, searchQuery: best.searchQuery } : null;
+}
+
+/** 쿠팡 앱 검색어: 슬롯에 매칭되면 대표 검색어, 아니면 품목명 그대로 */
+export function getSearchQuery(
+  name: string,
+  keywordLinks: Record<string, string> = currentConfig.keywordLinks,
+  category?: ConsumableCategory,
+): string {
+  return matchProductKeyword(name, keywordLinks, category)?.searchQuery ?? name.trim();
 }
 
 /** 쿠팡 앱 검색 딥링크 (coupang://search?q=<품목명>) */
@@ -223,19 +256,22 @@ export function buildAppSearchDeepLink(name: string): string {
   return COUPANG_APP_SEARCH_DEEPLINK.replace(QUERY_PLACEHOLDER, encodeURIComponent(name.trim()));
 }
 
+type PurchaseTarget = Pick<ConsumableItem, 'name' | 'purchaseUrl'> &
+  Partial<Pick<ConsumableItem, 'category'>>;
+
 export function resolvePurchaseLink(
-  item: Pick<ConsumableItem, 'name' | 'purchaseUrl'>,
+  item: PurchaseTarget,
   config: AffiliateConfig = currentConfig,
 ): ResolvedPurchaseLink {
   const userUrl = item.purchaseUrl?.trim();
   if (userUrl && !isBlockedPurchaseUrl(userUrl)) return { source: 'user', url: ensureScheme(userUrl) };
 
   if (config.isEnabled) {
-    const productUrl = matchKeywordLink(item.name, config.keywordLinks);
+    const productUrl = matchKeywordLink(item.name, config.keywordLinks, item.category);
     if (productUrl) return { source: 'product', url: productUrl };
   }
 
-  const query = item.name.trim();
+  const query = getSearchQuery(item.name, config.keywordLinks, item.category);
   return {
     source: 'search',
     query,
@@ -275,40 +311,49 @@ export interface PartnerLinkResolution {
 
 const resolveCache = new Map<string, { result: PartnerLinkResolution; resolvedAt: Date }>();
 
-/** HTML 엔티티·JS 이스케이프·URL 인코딩을 풀어 coupang:// 후보를 찾기 쉽게 만든다 */
+/**
+ * HTML 엔티티·JS 이스케이프를 풀어 coupang:// 후보를 찾기 쉽게 만든다.
+ * 쿠팡 랜딩 페이지는 딥링크를 `'coupang\x3A\x2F\x2Fmlp\x3F…'`처럼 `\xHH`로 이스케이프해 둔다 (2026-11 확인).
+ * URL 인코딩은 여기서 풀지 않는다 — 바깥 딥링크 안의 인코딩된 파라미터(`rUrl=coupang%3A…`)가 깨진다.
+ */
 function unescapeForScan(text: string): string {
   return text
+    .replace(/\\x([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/\\\//g, '/')
-    .replace(/\\u0026/gi, '&')
-    .replace(/\\u003d/gi, '=')
-    .replace(/\\u003f/gi, '?')
     .replace(/&amp;/g, '&')
     .replace(/&#x2F;/gi, '/')
-    .replace(/&#47;/g, '/')
-    .replace(/coupang%3A%2F%2F[^"'\s<>&]*/gi, (encoded) => {
-      try {
-        return decodeURIComponent(encoded);
-      } catch {
-        return encoded;
-      }
-    });
+    .replace(/&#47;/g, '/');
+}
+
+/** 본문에 URL 인코딩된 채로만 있는 딥링크(`coupang%3A%2F%2F…`)를 풀어 낸다 */
+function decodeEncodedDeepLinks(text: string): string {
+  return text.replace(/coupang%3A%2F%2F[^"'\s<>&]*/gi, (encoded) => {
+    try {
+      return decodeURIComponent(encoded);
+    } catch {
+      return encoded;
+    }
+  });
 }
 
 /**
  * 응답(최종 URL + 본문)에서 쿠팡 앱 딥링크를 추출한다. 순수 함수 — 테스트 가능.
- * 여러 개면 파트너 트래킹(`lptag`)이 붙은 것을 우선한다. 공백·따옴표·꺾쇠 이후는 잘라낸다.
+ * 여러 개면 파트너 트래킹(`lptag`, 인코딩된 `lptag%3D` 포함)이 붙은 것을 우선하고, 같으면 먼저 나온 것.
+ * 공백·따옴표·꺾쇠 이후는 잘라낸다.
  */
 export function extractCoupangDeepLink(finalUrl: string, body: string): string | null {
   const candidates: string[] = [];
   const pattern = /coupang:\/\/[^\s"'<>\\]+/gi;
-  for (const source of [finalUrl, unescapeForScan(body)]) {
+  const unescaped = unescapeForScan(body);
+  for (const source of [finalUrl, unescaped, decodeEncodedDeepLinks(unescaped)]) {
     for (const match of source.matchAll(pattern)) {
       const url = match[0].replace(/[),;]+$/, '');
       if (url.length > 'coupang://'.length && url.length <= 2048) candidates.push(url);
     }
   }
   if (candidates.length === 0) return null;
-  return candidates.find((url) => /lptag=/i.test(url)) ?? candidates[0];
+  return candidates.find((url) => /lptag(=|%3D)/i.test(url)) ?? candidates[0];
 }
 
 function isAccessDeniedText(text: string): boolean {
@@ -404,11 +449,9 @@ async function copySilently(text: string) {
  * (canOpenURL은 Info.plist 스킴 등록이 필요하고 Expo Go에서 불가하므로 쓰지 않는다)
  * 모든 경로가 실패했을 때만 안내 Alert를 띄운다.
  */
-export async function openPurchaseLink(
-  item: Pick<ConsumableItem, 'name' | 'purchaseUrl'>,
-): Promise<void> {
+export async function openPurchaseLink(item: PurchaseTarget): Promise<void> {
   const link = resolvePurchaseLink(item);
-  const query = item.name.trim();
+  const query = getSearchQuery(item.name, undefined, item.category);
 
   if (link.source === 'search') {
     await copySilently(link.query);

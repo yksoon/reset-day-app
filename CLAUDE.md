@@ -238,7 +238,7 @@ export interface ConsumableItem {
 
 ### 4.2 쿠팡 파트너스 하이브리드 연결 — `src/utils/affiliate.ts`
 
-**최종 구조: 핵심 15종 + 생활 소모품 48종 + 세부 품목 47종(총 110종)은 공식 단축 링크로 직행, 그 외 모든 사용자 정의 품목은 안내 팝업 없이 쿠팡 앱 검색창으로 직행.**
+**최종 구조: 핵심 15종 + 생활 소모품 48종 + 세부 품목 47종 + 추가 품목(총 111종)은 공식 단축 링크로 직행, 그 외 모든 사용자 정의 품목은 안내 팝업 없이 쿠팡 앱 검색창으로 직행.**
 - ⛔ 쿠팡 웹 검색 URL 금지 (`www.coupang.com/np/search`, `m.coupang.com/nm/search`, `applink.coupang.com` 등) — 아이폰 사파리 리다이렉트 중 `%` 인코딩이 깨져 Akamai `Access Denied`(요청하신 페이지의 사용권한이 없습니다)가 난다 (실기기 확인).
   사용자가 직접 넣은 `purchaseUrl`도 이 패턴(`BLOCKED_PURCHASE_URL_PATTERNS`)이면 무시하고 다음 단계로 넘긴다.
 - ⚠️ 검색 결과 URL(`np/search?q=...`)로 만든 단축 링크는 `link.coupang.com`이어도 내부적으로 `applink`로 리다이렉트되어 같은 차단 에러가 날 수 있다. 새 링크는 **단일 상품 상세페이지**로 만들고, 아이폰 실기기에서 열리는지 확인한 뒤 등록한다.
@@ -247,7 +247,7 @@ export interface ConsumableItem {
 구매 버튼 클릭 시 (`resolvePurchaseLink` / `openPurchaseLink`, **안내 팝업 없음**):
 
 1. **1순위:** 사용자가 직접 입력한 `item.purchaseUrl`(예전 에러 주소 제외) → 바로 연다.
-2. **2순위 (제휴 ON):** 110종 복합 키워드에 매칭되는 공식 단축 링크 → **Safari 없이** 앱 내부 fetch로 `coupang://` 딥링크를 추출해 연다 (아래 "Safari를 띄우지 않는 단축 링크 열기").
+2. **2순위 (제휴 ON):** 111종 복합 키워드에 매칭되는 공식 단축 링크 → **Safari 없이** 앱 내부 fetch로 `coupang://` 딥링크를 추출해 연다 (아래 "Safari를 띄우지 않는 단축 링크 열기").
 3. **3순위 (그 외 모든 품목):**
    1. `Clipboard.setStringAsync(item.name)`으로 품목명을 **조용히** 복사한다 (Alert 없음, 실패해도 무시).
    2. 쿠팡 앱 검색 딥링크 `coupang://search?q=${encodeURIComponent(item.name)}`를 `Linking.openURL`로 연다.
@@ -263,9 +263,11 @@ export interface ConsumableItem {
 - ⛔ 따라서 **`link.coupang.com` 단축 링크를 `Linking.openURL`로 바로 열지 않는다.** 매칭 슬롯 링크와 사용자가 넣은 `link.coupang.com` 링크 모두 아래 순서를 따른다.
   1. 앱 내부 `fetch(shortUrl, { method: 'GET', redirect: 'follow' })`로 리다이렉트를 따라간다 (타임아웃 `AFFILIATE_LINK_RESOLVE_TIMEOUT_MS` = 2000ms).
   2. `extractCoupangDeepLink(response.url, body)`로 최종 URL·본문에서 `coupang://` 딥링크를 추출해 연다.
-     - 추출 전에 HTML 엔티티(`&amp;`)·JS 이스케이프(`\/`, `&`)·URL 인코딩(`coupang%3A%2F%2F`)을 푼다.
-     - 후보가 여러 개면 `lptag=`가 붙은 것을 우선한다.
-  3. 추출 실패(딥링크 없음·타임아웃·네트워크 오류) → `coupang://search?q=<품목명>`으로 쿠팡 앱을 직접 깨운다 (콜드 스타트 OK).
+     - 추출 전에 HTML 엔티티(`&amp;`)·JS 이스케이프(`\/`, `\uHHHH`, **`\xHH`**)를 푼다. 쿠팡 랜딩 페이지는 딥링크를 `'coupang\x3A\x2F\x2Fmlp\x3F…'`로 넣어 둔다 (2026-11-09 확인).
+       URL 인코딩(`coupang%3A%2F%2F`)은 별도 후보로만 풀어 낸다 (바깥 딥링크의 `rUrl=` 파라미터를 깨지 않도록).
+     - 후보가 여러 개면 `lptag=`(인코딩된 `lptag%3D` 포함)가 붙은 것을 우선한다.
+  3. 추출 실패(딥링크 없음·타임아웃·네트워크 오류) → `coupang://search?q=<슬롯 대표 검색어>`로 쿠팡 앱을 직접 깨운다 (콜드 스타트 OK).
+     - 검색어는 `getSearchQuery()`: 매칭된 슬롯의 `searchQuery ?? label`(예: `'광순 칫솔'` → `'칫솔'`), 원격 전용 키워드는 키워드 자체, 미매칭이면 품목명 그대로.
   4. `coupang://`가 모두 실패할 때(**쿠팡 앱 미설치**)만 웹 브라우저로 단축 링크를 연다.
      - 단, 앱 요청까지 `403`·`Access Denied`였다면(VPN 등) 열어도 403이므로 'VPN/비공개 릴레이를 잠시 꺼주세요' Alert(`[닫기]` / `[그래도 열기]`)를 띄운다.
 - **네트워크 오류는 '차단'으로 보지 않는다.** 리다이렉트가 `coupang://` 같은 비 HTTP 스킴으로 가면 iOS `fetch`가 네트워크 오류를 낸다. 이것을 차단으로 오판하면 앱 미설치 사용자가 웹 폴백 대신 잘못된 안내를 보게 된다.
@@ -274,7 +276,7 @@ export interface ConsumableItem {
 - ⚠️ 쿠팡 앱도 없고 비공개 릴레이가 켜진 기기에서는 마지막 웹 폴백에서 403이 날 수 있다 → 설정 모달 '앱 정보'에 `PRIVATE_RELAY_TIP` 안내를 유지한다 ("💡 쿠팡 연결 시 '권한 없음' 화면이 뜨면 iPhone 설정 > iCloud > 비공개 릴레이를 잠시 꺼주세요.").
 - ⚠️ 추출한 `coupang://` 딥링크나 `coupang://search` 경로로 들어간 구매가 파트너스 실적(AF6940907)으로 집계되는지는 쿠팡 리포트로 확인해야 한다. 트래킹 쿠키는 앱 `fetch`의 쿠키 저장소에 남고 쿠팡 앱으로 넘어가지 않을 수 있다.
 
-#### 슬롯 110종(핵심 15 + 생활 48 + 세부 47) & 매칭 규칙 — `PRODUCT_LINK_SLOTS` (`src/constants/monetization.ts`) + `matchKeywordLink`
+#### 슬롯 111종(핵심 15 + 생활 48 + 세부 47 + 추가 1) & 매칭 규칙 — `PRODUCT_LINK_SLOTS` (`src/constants/monetization.ts`) + `matchKeywordLink`
 
 | 슬롯 | 단축 링크 | 복합 키워드 |
 | --- | --- | --- |
@@ -308,6 +310,8 @@ export interface ConsumableItem {
 
 - `DEFAULT_KEYWORD_LINKS`(키워드 → 링크)는 위 슬롯에서 파생된다. 원격 Gist `keywordLinks`의 기본값이다.
 - 매칭 순서: 품목명을 **공백 제거 + 소문자**로 정규화한다 → 품목명에 키워드가 **포함**된 후보를 모은다 → 그 슬롯의 제외 키워드에 걸린 후보는 뺀다 → **priority 높은 순, 같으면 더 긴 키워드 순**으로 하나를 고른다.
+  - **카테고리 보정 (`CATEGORY_MATCH_PREFIX`):** 품목 카테고리가 `자동차`면 품목명 앞에 `차량용`을 붙여 매칭한다. 예) 카테고리 자동차 + `'에어컨 필터'` → 차량용 에어컨 필터, `'방향제'` → 차량용 방향제, `'배터리'` → 자동차 배터리. 다른 카테고리는 이름만 본다.
+  - 추가 품목: 미닉스 필터(`ixcJD4nCjQ`, 미닉스·미닉스필터 — 음식물처리기 필터).
   - 제외 키워드: 엔진오일 슬롯은 `슈퍼커브`·`오토바이`·`바이크`·`스쿠터`·`이륜차`·`모터사이클`·`pcx`가 있으면 제외한다.
   - 예) `'브리타 정수기 필터'` → 브리타 / `'거실 에어컨 필터'` → 에어컨 필터 / `'자동차 에어컨 필터'` → 차량용 에어컨 필터 / `'남편 전동칫솔모'` → 전동칫솔모.
   - 예) `'슈퍼커브 필터'`·`'슈퍼커브 엔진오일'`·`'강아지 샴푸'`·`'휴지통'`·`'마스크팩'`·`'토너'` → 매칭 없음 → 쿠팡 앱 검색.
@@ -325,7 +329,7 @@ export interface AffiliateConfig {
 - **상수 위치 (`src/constants/monetization.ts`):** `COUPANG_PARTNER_ID`(`'AF6940907'`), `AFFILIATE_GIST_RAW_URL`, `AFFILIATE_LOCAL_ENABLED`, `COUPANG_PARTNER_LINK_PREFIX`, `COUPANG_APP_SEARCH_DEEPLINK`, `DEFAULT_COUPANG_HOME_LINK`, `COUPANG_PLAIN_HOME_URL`, `BLOCKED_PURCHASE_URL_PATTERNS`, `PRODUCT_LINK_SLOTS`, `DEFAULT_KEYWORD_LINKS`.
   - 키워드 링크·홈 링크(원격 포함)는 `https://link.coupang.com/` 접두사일 때만 인정한다.
 - **원격 제어:** 원격 JSON(`AFFILIATE_GIST_RAW_URL`)에서 `isEnabled`·`keywordLinks`·`defaultHomeLink`를 가져온다.
-  - 원격 JSON 템플릿: `docs/affiliate-config.sample.json` (110종 키워드 링크 259개 + `defaultHomeLink`). **`DEFAULT_KEYWORD_LINKS`에서 생성하므로** 슬롯을 바꾸면 샘플도 다시 생성해 동기화한다.
+  - 원격 JSON 템플릿: `docs/affiliate-config.sample.json` (111종 키워드 링크 262개 + `defaultHomeLink`). **`DEFAULT_KEYWORD_LINKS`에서 생성하므로** 슬롯을 바꾸면 샘플도 다시 생성해 동기화한다.
   - `isEnabled`·`defaultHomeLink`는 원격 값이 우선한다. `keywordLinks`는 로컬 맵에 원격 맵을 덮어써 병합한다.
   - 예전 필드(`productLinks`, `searchUrlTemplate`, `partnerTag`)는 무시한다. 캐시에는 원격 원본 JSON을 저장한다.
   - 타임아웃 적용, 실패 시 **로컬 폴백 설정** 사용. 원격 설정 실패가 앱 사용을 막아서는 안 된다.
@@ -435,7 +439,7 @@ graph TD
     P00 --> Q
     P01 --> Q{item.purchaseUrl 있음?}
     Q -->|1순위 Yes| R[사용자 URL]
-    Q -->|No / 예전 에러 주소| S{isEnabled &&<br/>110종 복합 키워드 매칭?}
+    Q -->|No / 예전 에러 주소| S{isEnabled &&<br/>111종 복합 키워드 매칭?}
     S -->|2순위 Yes| T[공식 단축 링크<br/>바로 열기]
     S -->|3순위 No| U[품목명 조용히 클립보드 복사<br/>→ coupang://search 앱 검색<br/>앱 없으면 쿠팡 홈 단축 링크]
     R --> V[expo-linking openURL]

@@ -6,6 +6,8 @@
  * - 광고 UI: `src/components/AdComponents.tsx`
  */
 
+import type { ConsumableCategory } from '@/types/consumable';
+
 // ─────────────────────────────────────────────────────────────
 // 쿠팡 파트너스
 // ─────────────────────────────────────────────────────────────
@@ -84,7 +86,7 @@ export const BLOCKED_PURCHASE_URL_PATTERNS: readonly RegExp[] = [
   /^(https?:\/\/)?(www\.)?coupang\.com\/np\/search/i,
 ];
 
-// ── 공식 단축 링크 슬롯 110종 (핵심 15 + 생활 48 + 세부 47) ──────────────────────
+// ── 공식 단축 링크 슬롯 111종 (핵심 15 + 생활 48 + 세부 47 + 추가 1)──────────────────────
 
 /** 이륜차·특정 기기 키워드 — 자동차 엔진오일 슬롯에서 제외 */
 const BIKE_KEYWORDS = ['슈퍼커브', '오토바이', '바이크', '스쿠터', '이륜차', '모터사이클', 'pcx'] as const;
@@ -107,6 +109,11 @@ export interface ProductLinkSlot {
   excludeKeywords?: readonly string[];
   /** 브랜드처럼 더 구체적인 슬롯이 이기도록 하는 우선순위 (높을수록 우선, 기본 0) */
   priority?: number;
+  /**
+   * 이 슬롯에 매칭된 품목을 `coupang://search`로 열 때 쓸 검색어 (기본 `label`).
+   * 라벨에 `·`·괄호가 있어 검색어로 부적합할 때만 지정한다.
+   */
+  searchQuery?: string;
 }
 
 /**
@@ -200,6 +207,7 @@ export const PRODUCT_LINK_SLOTS: readonly ProductLinkSlot[] = [
   {
     id: 'tape_cleaner',
     label: '돌돌이 리필 (테이프크리너)',
+    searchQuery: '돌돌이 리필',
     url: 'https://link.coupang.com/a/iuk5ANqGoS',
     keywords: ['테이프크리너', '테이프크리너리필', '돌돌이', '돌돌이리필', '찍찍이리필'],
   },
@@ -340,18 +348,21 @@ export const PRODUCT_LINK_SLOTS: readonly ProductLinkSlot[] = [
   {
     id: 'air_freshener',
     label: '방향제·탈취제',
+    searchQuery: '방향제',
     url: 'https://link.coupang.com/a/iw81HpzN6q',
     keywords: ['방향제', '탈취제'],
   },
   {
     id: 'mosquito',
     label: '모기향·모기약',
+    searchQuery: '모기향',
     url: 'https://link.coupang.com/a/iw81KucKVE',
     keywords: ['모기향', '전자모기향', '홈매트', '모기약', '모기퇴치'],
   },
   {
     id: 'printer_ink',
     label: '프린터 잉크·토너',
+    searchQuery: '프린터 잉크',
     url: 'https://link.coupang.com/a/iw81XciIAS',
     // '토너' 단독은 화장품 토너와 겹치므로 넣지 않는다
     keywords: ['프린터잉크', '잉크카트리지', '무한잉크'],
@@ -467,10 +478,27 @@ export const PRODUCT_LINK_SLOTS: readonly ProductLinkSlot[] = [
   { id: 'toner_cartridge', label: '프린터 토너', url: 'https://link.coupang.com/a/iw9yMKEsxw', keywords: ['프린터토너', '레이저토너'] },
   { id: 'tofu_litter', label: '두부 모래', url: 'https://link.coupang.com/a/iw9yOZT0O4', keywords: ['두부모래'] },
   { id: 'bentonite_litter', label: '벤토나이트 모래', url: 'https://link.coupang.com/a/iw9yRohfUa', keywords: ['벤토나이트모래'] },
+
+  // ── 추가 품목 ──
+  {
+    id: 'minix_filter',
+    label: '미닉스 필터',
+    url: 'https://link.coupang.com/a/ixcJD4nCjQ',
+    keywords: ['미닉스', '미닉스필터', '미닉스음식물처리기필터'],
+  },
 ];
 
 /**
- * 키워드 → 공식 단축 링크 (위 110개 슬롯에서 파생, 원격 Gist `keywordLinks`의 기본값).
+ * 카테고리별 매칭 보정: 품목 카테고리가 키면, 품목명 앞에 값을 붙여 매칭한다.
+ * 예) 카테고리 '자동차' + '에어컨 필터' → '차량용에어컨필터'로 보고 차량용 에어컨 필터 슬롯에 매칭.
+ *     '방향제' → 차량용 방향제, '배터리' → 자동차 배터리. 기존 키워드는 그대로 포함되므로 다른 매칭은 바뀌지 않는다.
+ */
+export const CATEGORY_MATCH_PREFIX: Readonly<Partial<Record<ConsumableCategory, string>>> = {
+  자동차: '차량용',
+};
+
+/**
+ * 키워드 → 공식 단축 링크 (위 111개 슬롯에서 파생, 원격 Gist `keywordLinks`의 기본값).
  * 원격 `keywordLinks`가 있으면 이 맵에 덮어써 병합된다 (같은 키워드는 원격 값 우선).
  */
 export const DEFAULT_KEYWORD_LINKS: Readonly<Record<string, string>> = Object.fromEntries(
