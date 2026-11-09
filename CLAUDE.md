@@ -40,7 +40,7 @@
    - 다음 교체일은 `addDays(parseISO(lastReplacedDate), cycleDays)`.
 3. **스타일링은 `StyleSheet` + `theme.ts` 토큰만** 사용한다. NativeWind/Tailwind, styled-components 등 추가 스타일 라이브러리 도입 금지. 색상·간격·라운드·폰트 크기는 하드코딩하지 말고 토큰을 참조한다.
 4. **서버/DB/인증 SDK 도입 금지** (Firebase, Supabase, Amplify 등). 분석 SDK도 사전 합의 없이 추가하지 않는다.
-5. **Expo Go 호환성 유지:** 개발 단계에서는 Expo Go에 포함되지 않은 네이티브 모듈(예: `react-native-google-mobile-ads`)을 import하지 않는다. 광고는 Mock 컴포넌트로만 구현한다 (§4 참고).
+5. **Expo Go 호환성 유지:** Expo Go에 포함되지 않은 네이티브 모듈(예: `react-native-google-mobile-ads`)을 정적 import하지 않는다. AdMob은 `src/utils/admob.ts`의 런타임 어댑터로만 지연 로드하며, Expo Go에서는 Mock UI로 동작한다 (§4.1 참고).
 6. 작업 완료 전 `npx tsc --noEmit` 와 `npx expo lint` 를 통과시킨다.
 7. 비즈니스 로직(날짜 계산, 알림, 제휴 링크)은 컴포넌트에 직접 쓰지 말고 `src/utils/` 또는 store 액션으로 분리한다.
 
@@ -225,26 +225,31 @@ export interface ConsumableItem {
   - 판별 순서: `Platform`(ios/android) → `isRunningInExpoGo()` → `TurboModuleRegistry.get('RNGoogleMobileAdsModule')` → `require`.
   - Metro는 try/catch 안의 `require`를 옵셔널 의존성으로 처리하므로(`allowOptionalDependencies`) 패키지가 없어도 번들 에러가 나지 않는다.
   - ⚠️ `react-native-google-mobile-ads`를 **절대 정적 `import` 하지 않는다** (Expo Go 크래시). 새 API가 필요하면 `admob.ts`의 최소 타입 선언에 추가해 쓴다.
-- 광고 ID: `ADMOB_CONFIG` (`monetization.ts`). 기본값은 Google 공식 테스트 ID이며, `__DEV__`에서는 `useTestIdsInDev: true`로 항상 테스트 광고.
+- 광고 ID: `ADMOB_CONFIG` (`monetization.ts`). **✅ 실제 ID 반영 완료 (2026-11-09)** — `react-native-google-mobile-ads` 설치 + `app.json` 플러그인 설정까지 끝났다.
+
+  | 항목 | iOS | Android |
+  | --- | --- | --- |
+  | 앱 ID (`~`) | `ca-app-pub-9266769830924125~3005723586` | `ca-app-pub-9266769830924125~7462000038` |
+  | 배너 단위 ID (`/`) | `ca-app-pub-9266769830924125/1299986179` | `ca-app-pub-9266769830924125/3814468879` |
+  | 전면 광고 단위 ID | ⏳ 미발급 (`null`) | ⏳ 미발급 (`null`) |
+
+  - `getAdUnitId()`: **`__DEV__`에서는 무조건 Google 테스트 ID**(`TestIds`, 모듈이 없으면 같은 값의 `ADMOB_TEST_UNIT_IDS`) — 무효 트래픽으로 인한 계정 정지 방지. 프로덕션(`!__DEV__`)에서만 실제 단위 ID.
+  - 단위 ID가 `null`인 형식은 프로덕션에서 요청하지 않는다. 지금은 전면 광고 단위가 없어서, 프로덕션에서는 `오늘 교체 완료` 3회째에 전면 광고 없이 바로 닫힌다. 발급받으면 `interstitialUnitId`만 채우면 된다.
+  - App ID는 `ADMOB_CONFIG.appId`와 `app.json` 플러그인(`iosAppId`/`androidAppId`) **두 곳이 같은 값**이어야 한다.
+- `app.json` 플러그인 설정 (`npx expo config --type introspect`로 Info.plist 반영 확인):
+  - `userTrackingUsageDescription` → iOS `NSUserTrackingUsageDescription`: "맞춤형 광고 제공 및 서비스 개선을 위해 광고 식별자 권한이 필요합니다."
+  - `skAdNetworkItems` → iOS `SKAdNetworkItems` 50개 (Google `cstr6suwn9` + Google 권장 서드파티 구매자 목록, https://developers.google.com/admob/ios/3p-skadnetworks 2026-11-09 기준). 플러그인은 이 옵션이 없으면 아무것도 넣지 않으므로 **목록을 지우지 않는다**. Google이 목록을 갱신하면 같이 갱신한다.
 - 실광고 로드 실패 시: 배너는 Mock 자리표시자로 자리 유지, 전면 광고는 실패/타임아웃(8초) 시 조용히 닫힘 → 사용자 흐름을 막지 않는다.
+- ATT: 문구만 등록했고 권한 요청 흐름은 아직 없다 (`requestNonPersonalizedAdsOnly: true` 유지). 맞춤형 광고를 쓰려면 `expo-tracking-transparency` + UMP 동의 흐름을 추가하고, 개인정보처리방침(§3.5.1)과 스토어 개인정보 라벨을 함께 고친다.
 
-#### AdMob 실광고 전환 가이드 (EAS Build)
+#### AdMob 실광고 동작 확인 (EAS Build)
 
-1. AdMob 콘솔에서 iOS/Android 앱과 배너·전면 광고 단위를 만든다.
-2. `src/constants/monetization.ts`의 `ADMOB_CONFIG` `TODO(출시)` 값을 실제 ID로 교체한다 (App ID는 `~`, 단위 ID는 `/`).
-3. 패키지 설치: `npx expo install react-native-google-mobile-ads` (npm/yarn 금지).
-4. `app.json` `plugins`에 추가 (App ID는 네이티브 설정이라 2번과 **같은 값**을 여기에도 넣어야 한다):
-   ```json
-   ["react-native-google-mobile-ads", {
-     "iosAppId": "ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY",
-     "androidAppId": "ca-app-pub-XXXXXXXXXXXXXXXX~ZZZZZZZZZZ",
-     "userTrackingUsageDescription": "맞춤형 광고 제공을 위해 사용됩니다."
-   }]
-   ```
-   - 맞춤형 광고/ATT를 쓰려면 `expo-tracking-transparency` + UMP 동의 흐름을 추가하고 `requestNonPersonalizedAdsOnly`를 조정한다 (그 전까지는 `true` 유지).
-5. 개발 빌드로 확인: `npx eas-cli@latest build --profile development` → 테스트 광고가 뜨는지 확인 (코드 수정 없이 자동 전환).
-6. 프로덕션 빌드: `npx eas-cli@latest build --profile production`. 이후에도 Expo Go에서는 계속 Mock UI로 동작한다.
-7. `app-ads.txt`를 개발자 웹사이트에 게시한다 (AdMob 콘솔 안내 참고).
+1. ✅ AdMob 콘솔 앱·배너 단위 발급 / ✅ `ADMOB_CONFIG` 반영 / ✅ `npx expo install react-native-google-mobile-ads` / ✅ `app.json` 플러그인(App ID·ATT 문구·SKAdNetwork)
+2. ⏳ 전면 광고 단위 발급 → `interstitialUnitId` 교체
+3. 개발 빌드: `npx eas-cli@latest build --profile development` → **테스트 광고**가 뜨는지 확인 (Expo Go에서는 계속 Mock UI).
+4. 프로덕션 빌드: `npx eas-cli@latest build --profile production` → 실제 광고. 승인 직후에는 광고가 바로 채워지지 않을 수 있다(수 시간~수일).
+5. `app-ads.txt`를 개발자 웹사이트에 게시한다 (AdMob 콘솔 안내 참고).
+6. ⚠️ 프로덕션 빌드를 내 기기에서 테스트할 때는 실제 광고를 반복 노출·클릭하지 않는다. 필요하면 AdMob 콘솔에 테스트 기기를 등록한다.
 
 ### 4.2 쿠팡 파트너스 하이브리드 연결 — `src/utils/affiliate.ts`
 
@@ -497,7 +502,7 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 - `eas.json`의 preview 프로필은 `distribution: internal` + `channel: preview`이고, Android는 `buildType: apk`(바로 설치)다. production 프로필은 `autoIncrement` + `appVersionSource: remote`다.
 - iOS 내부 배포(ad hoc)에는 유료 Apple Developer 계정이 필요하다. 설치할 아이폰은 `device:create`로 먼저 등록하고 빌드해야 한다 (등록 후 추가한 기기는 재빌드 필요).
 - 첫 빌드 때 `ios.bundleIdentifier` / `android.package`가 없으면 EAS가 물어보고 `app.json`에 기록한다. **스토어 출시 후에는 바꿀 수 없으니** 신중히 정한다.
-- preview/production 빌드에는 `react-native-google-mobile-ads`가 없으므로 광고는 Mock UI로 나온다 (실광고 전환은 §4.1).
+- development/preview/production 빌드에는 `react-native-google-mobile-ads`가 포함되어 실제 AdMob이 동작한다 (`__DEV__` 빌드는 테스트 광고, 릴리스 빌드는 실제 광고 — §4.1). Expo Go에서만 Mock UI.
 
 ### graphify 메모
 - 설치: `python -m pip install graphifyy==0.9.103`. 공식 저장소는 `Graphify-Labs/graphify`, PyPI 이름은 `graphifyy`(y 2개)이고, 비슷한 이름의 다른 패키지는 무관하다.
@@ -515,7 +520,8 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 
 ## 8. 출시 전 체크리스트 (요약)
 
-- [ ] §4.1 'AdMob 실광고 전환 가이드' 수행: `ADMOB_CONFIG` 실제 ID 교체 + `npx expo install react-native-google-mobile-ads` + `app.json` 플러그인/App ID → dev/production build
+- [x] AdMob 실제 앱 ID·배너 단위 ID 반영 + 패키지 설치 + `app.json` 플러그인(ATT 문구·SKAdNetwork 50개)
+- [ ] 전면 광고 단위 발급 → `ADMOB_CONFIG.interstitialUnitId` 교체 / dev·production 빌드에서 광고 노출 확인 / `app-ads.txt` 게시
 - [ ] `monetization.ts`의 `AFFILIATE_GIST_RAW_URL`에 Gist raw URL 설정 → 원격 JSON `isEnabled: false` 상태로 심사 제출 → 승인 후 `true` (원격 미설정 시 `AFFILIATE_LOCAL_ENABLED`를 `false`로)
 - [ ] 아이폰 실기기에서 핵심 15종 단축 링크가 **모두** `applink` 차단 에러 없이 열리는지 확인 (특히 `iuh…` 8종과 생활 48종 `iw8…` — 검색 결과 기반 링크)
 - [ ] 15종 단축 링크·쿠팡 홈 단축 링크(`iuhxbjtYzs`) 경유 구매가 쿠팡 파트너스 리포트(AF6940907)에 집계되는지 확인

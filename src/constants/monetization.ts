@@ -510,41 +510,41 @@ export const DEFAULT_KEYWORD_LINKS: Readonly<Record<string, string>> = Object.fr
 // ─────────────────────────────────────────────────────────────
 
 /**
- * AdMob 설정. 기본값은 모두 **Google 공식 테스트 ID** 이다 (실제 수익 발생 X, 계정 정지 위험 X).
+ * Google 공식 테스트 광고 단위 ID (TestIds와 같은 값).
+ * 네이티브 모듈을 못 읽는 상황에서도 개발 중에는 절대 실제 단위 ID로 요청하지 않도록 둔 안전망.
+ */
+export const ADMOB_TEST_UNIT_IDS = {
+  banner: { ios: 'ca-app-pub-3940256099942544/2934735716', android: 'ca-app-pub-3940256099942544/6300978111' },
+  interstitial: { ios: 'ca-app-pub-3940256099942544/4411468910', android: 'ca-app-pub-3940256099942544/1033173712' },
+} as const;
+
+/**
+ * AdMob 설정 (AdMob 콘솔 발급값, 2026-11-09 반영).
  *
- * 실제 ID로 교체하는 방법 (AdMob 콘솔 > 앱 / 광고 단위):
- *  1. `appId.ios` / `appId.android`  → 'ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY' (물결표 ~)
- *     ⚠️ App ID는 네이티브 빌드 설정이라 이 값만으로는 반영되지 않는다.
- *        `app.json`의 `react-native-google-mobile-ads` 플러그인(iosAppId/androidAppId)에도 같은 값을 넣는다.
- *  2. `bannerUnitId` / `interstitialUnitId` → 'ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ' (슬래시 /)
- *  3. 개발 중(`__DEV__`)에는 `useTestIdsInDev: true`면 위 값과 관계없이 테스트 광고가 나온다.
- *     실제 단위 ID로 개발 중 광고를 반복 노출/클릭하면 AdMob 정책 위반이 될 수 있으니 유지 권장.
+ * - App ID(`~`)는 네이티브 빌드 설정이라 이 값만으로는 반영되지 않는다.
+ *   `app.json`의 `react-native-google-mobile-ads` 플러그인(iosAppId/androidAppId)에 **같은 값**이 들어 있어야 한다.
+ * - 단위 ID(`/`)는 프로덕션(`!__DEV__`)에서만 쓴다. 개발 중(`__DEV__`)에는 무조건 Google 테스트 ID
+ *   (무효 트래픽으로 인한 계정 정지 방지 — `getAdUnitId`).
+ * - 단위 ID가 `null`이면 프로덕션에서 그 형식의 광고를 요청하지 않는다 (전면 광고는 바로 닫힘).
  *
  * 전환 절차 전체는 CLAUDE.md §4.1 'AdMob 실광고 전환 가이드' 참고.
  */
 export const ADMOB_CONFIG = {
-  /** 개발 빌드(__DEV__)에서는 항상 Google 테스트 광고 단위를 사용 */
-  useTestIdsInDev: true,
-  /** 맞춤형 광고 미사용 (동의(UMP) 흐름을 붙이기 전까지 안전한 기본값) */
+  /** 맞춤형 광고 미사용 (ATT·동의(UMP) 흐름을 붙이기 전까지 안전한 기본값) */
   requestNonPersonalizedAdsOnly: true,
   appId: {
-    // TODO(출시): 실제 iOS App ID로 교체
-    ios: 'ca-app-pub-3940256099942544~1458002511',
-    // TODO(출시): 실제 Android App ID로 교체
-    android: 'ca-app-pub-3940256099942544~3347511713',
+    ios: 'ca-app-pub-9266769830924125~3005723586',
+    android: 'ca-app-pub-9266769830924125~7462000038',
   },
   bannerUnitId: {
-    // TODO(출시): 실제 iOS 배너 단위 ID로 교체
-    ios: 'ca-app-pub-3940256099942544/2934735716',
-    // TODO(출시): 실제 Android 배너 단위 ID로 교체
-    android: 'ca-app-pub-3940256099942544/6300978111',
+    ios: 'ca-app-pub-9266769830924125/1299986179',
+    android: 'ca-app-pub-9266769830924125/3814468879',
   },
   interstitialUnitId: {
-    // TODO(출시): 실제 iOS 전면 광고 단위 ID로 교체
-    ios: 'ca-app-pub-3940256099942544/4411468910',
-    // TODO(출시): 실제 Android 전면 광고 단위 ID로 교체
-    android: 'ca-app-pub-3940256099942544/1033173712',
-  },
+    // TODO(출시): AdMob 콘솔에서 전면 광고 단위를 만들면 실제 ID로 교체 (그 전까지 프로덕션 전면 광고 없음)
+    ios: null,
+    android: null,
+  } as { ios: string | null; android: string | null },
   /** 전면 광고 로드 대기 최대 시간. 넘으면 광고 없이 조용히 닫는다 */
   interstitialLoadTimeoutMs: 8000,
 } as const;

@@ -63,7 +63,8 @@
 
 ### 광고 (AdMob 런타임 자동 전환)
 - 메인 리스트 맨 끝 배너 + `오늘 교체 완료` 3회마다 전면 광고.
-- **Expo Go / 웹 / 패키지 미설치** 환경에서는 Liquid Glass **Mock UI**, **EAS Build + `react-native-google-mobile-ads` 설치** 시 실제 광고로 코드 수정 없이 전환됩니다.
+- `react-native-google-mobile-ads`와 실제 AdMob 앱·배너 ID가 반영되어 있습니다. **Expo Go / 웹**에서는 Liquid Glass **Mock UI**, **EAS 빌드**에서는 실제 AdMob으로 자동 전환됩니다.
+- 개발 모드(`__DEV__`)에서는 무조건 Google 테스트 광고, 릴리스 빌드에서만 실제 광고 단위를 씁니다. 전면 광고 단위는 아직 발급 전이라 릴리스 빌드에서는 표시하지 않습니다.
 
 ### UI
 - Apple 순정 앱(iOS Mail) 톤의 **Liquid Glass** — 화이트-실버 배경, 반투명 유리 카드, iOS 26+ 네이티브 `GlassView` FAB(미지원 시 폴백).
@@ -177,7 +178,7 @@ docs/affiliate-config.sample.json  # 제휴 원격 설정 템플릿
 
 - **제휴 원격 설정** — `AFFILIATE_GIST_RAW_URL`의 JSON에서 `isEnabled`·`keywordLinks`·`defaultHomeLink`를 읽어 로컬 기본값과 병합합니다. 템플릿은 `docs/affiliate-config.sample.json`이며, 키워드 슬롯을 바꾸면 이 샘플도 다시 생성해 맞춥니다.
 - **키워드 매칭 규칙** — 품목명을 공백 제거·소문자로 정규화한 뒤 포함된 키워드 중 priority → 긴 키워드 순으로 고릅니다. 카테고리가 `자동차`이면 `차량용`을 붙여 매칭합니다. `필터`·`오일`처럼 한 단어 일반 명사는 단독 키워드로 넣지 않습니다.
-- **AdMob 실광고 전환** — `ADMOB_CONFIG` 실제 ID 교체 → `npx expo install react-native-google-mobile-ads` → `app.json` 플러그인에 App ID 추가 → 개발/프로덕션 빌드. 자세한 순서는 [`CLAUDE.md` §4.1](./CLAUDE.md)을 참고하세요.
+- **AdMob** — 앱 ID는 `ADMOB_CONFIG.appId`와 `app.json` 플러그인(`iosAppId`/`androidAppId`) 두 곳에 같은 값으로 들어 있습니다. iOS ATT 문구와 SKAdNetwork 50개도 플러그인에서 설정합니다. 자세한 내용은 [`CLAUDE.md` §4.1](./CLAUDE.md)을 참고하세요.
 
 > ⚠️ 현재 로컬 폴백은 실기기 테스트용으로 `AFFILIATE_LOCAL_ENABLED = true`입니다. 스토어 심사 제출 전에는 원격 JSON에서 `isEnabled: false`를 내려 주거나 로컬 값을 `false`로 되돌려야 합니다.
 
@@ -187,7 +188,8 @@ docs/affiliate-config.sample.json  # 제휴 원격 설정 템플릿
 
 핵심 기능(소모품 관리, 알림, 설정·백업, 쿠팡 111종 키워드 연결, Mock 광고, 폴더블 대응)은 구현되어 있고, 출시 전 실기기 검증 단계입니다.
 
-- [ ] AdMob 실광고 전환 (실제 ID + 패키지 + 플러그인 → 빌드)
+- [x] AdMob 실제 앱·배너 ID 반영 (패키지 + 플러그인)
+- [ ] AdMob 전면 광고 단위 발급 · 빌드에서 광고 노출 확인 · `app-ads.txt` 게시
 - [ ] 원격 JSON `isEnabled: false`로 심사 제출 → 승인 후 `true`
 - [ ] 아이폰 실기기에서 단축 링크가 `applink` 차단 에러 없이 열리는지 확인 (특히 검색 결과 기반 `iuh…`·`iw8…` 링크)
 - [ ] 단축 링크·추출 딥링크·`coupang://search` 경유 구매가 파트너스 리포트에 집계되는지 확인

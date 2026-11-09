@@ -43,12 +43,13 @@ export function AdBannerPlaceholder({ style }: AdBannerPlaceholderProps) {
 /** 실제 AdMob 320×50 배너. 로드 실패 시 Mock 자리표시자로 자리를 유지한다 */
 function NativeBanner({ style }: AdBannerPlaceholderProps) {
   const [failed, setFailed] = useState(false);
-  if (!googleMobileAds || failed) return <MockBanner style={style} />;
+  const unitId = getAdUnitId('banner');
+  if (!googleMobileAds || !unitId || failed) return <MockBanner style={style} />;
   const { BannerAd, BannerAdSize } = googleMobileAds;
   return (
     <View accessibilityLabel="광고" style={[styles.banner, style]}>
       <BannerAd
-        unitId={getAdUnitId('banner')}
+        unitId={unitId}
         size={BannerAdSize.BANNER}
         requestOptions={AD_REQUEST_OPTIONS}
         onAdFailedToLoad={() => setFailed(true)}
@@ -99,12 +100,14 @@ function NativeInterstitial({ onClose }: { onClose: () => void }) {
   const handleDone = useEffectEvent(() => onClose());
 
   useEffect(() => {
-    if (!googleMobileAds) {
+    const unitId = getAdUnitId('interstitial');
+    // 모듈이 없거나 프로덕션 전면 광고 단위가 아직 없으면 광고 없이 바로 닫는다
+    if (!googleMobileAds || !unitId) {
       handleDone();
       return;
     }
     const { InterstitialAd, AdEventType } = googleMobileAds;
-    const ad = InterstitialAd.createForAdRequest(getAdUnitId('interstitial'), AD_REQUEST_OPTIONS);
+    const ad = InterstitialAd.createForAdRequest(unitId, AD_REQUEST_OPTIONS);
     let finished = false;
     let shown = false;
     const finish = () => {

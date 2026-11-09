@@ -2,7 +2,7 @@ import { isRunningInExpoGo } from 'expo';
 import type { ComponentType } from 'react';
 import { Platform, TurboModuleRegistry } from 'react-native';
 
-import { ADMOB_CONFIG } from '@/constants/monetization';
+import { ADMOB_CONFIG, ADMOB_TEST_UNIT_IDS } from '@/constants/monetization';
 
 /**
  * Google AdMob 런타임 어댑터.
@@ -72,13 +72,21 @@ export const isNativeAdsAvailable = googleMobileAds !== null;
 
 export type AdFormat = 'banner' | 'interstitial';
 
-/** 광고 단위 ID: 개발 중에는 Google 테스트 ID, 그 외에는 플랫폼별 설정값 */
-export function getAdUnitId(format: AdFormat): string {
-  if (__DEV__ && ADMOB_CONFIG.useTestIdsInDev && googleMobileAds) {
-    return format === 'banner' ? googleMobileAds.TestIds.BANNER : googleMobileAds.TestIds.INTERSTITIAL;
+/**
+ * 광고 단위 ID.
+ * - 개발 중(`__DEV__`): **무조건** Google 테스트 ID (`TestIds`, 모듈이 없으면 같은 값의 상수) — 무효 트래픽 방지.
+ * - 프로덕션: 플랫폼별 실제 단위 ID. 아직 발급받지 않은 형식이면 null → 광고를 요청하지 않는다.
+ */
+export function getAdUnitId(format: AdFormat): string | null {
+  const platform = Platform.OS === 'ios' ? 'ios' : 'android';
+  if (__DEV__) {
+    if (googleMobileAds) {
+      return format === 'banner' ? googleMobileAds.TestIds.BANNER : googleMobileAds.TestIds.INTERSTITIAL;
+    }
+    return ADMOB_TEST_UNIT_IDS[format][platform];
   }
   const ids = format === 'banner' ? ADMOB_CONFIG.bannerUnitId : ADMOB_CONFIG.interstitialUnitId;
-  return Platform.OS === 'ios' ? ids.ios : ids.android;
+  return ids[platform];
 }
 
 export const AD_REQUEST_OPTIONS: AdRequestOptions = {
