@@ -45,7 +45,6 @@
         {
           "iosAppId": "ca-app-pub-9266769830924125~3005723586",
           "androidAppId": "ca-app-pub-9266769830924125~7462000038",
-          "userTrackingUsageDescription": "맞춤형 광고 제공 및 서비스 개선을 위해 광고 식별자 권한이 필요합니다.",
           "skAdNetworkItems": [
             "cstr6suwn9.skadnetwork",
             "4fzdc2evr5.skadnetwork",

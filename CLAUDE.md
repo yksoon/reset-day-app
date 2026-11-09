@@ -249,14 +249,14 @@ export interface ConsumableItem {
   - **비맞춤형 유지:** `requestNonPersonalizedAdsOnly: true`. 바꾸면 ATT·UMP 흐름과 개인정보처리방침·스토어 개인정보 라벨을 함께 바꿔야 한다.
   - App ID는 `ADMOB_CONFIG.appId`와 `app.json` 플러그인(`iosAppId`/`androidAppId`) **두 곳이 같은 값**이어야 한다.
 - `app.json` 플러그인 설정 (`npx expo config --type introspect`로 Info.plist 반영 확인):
-  - `userTrackingUsageDescription` → iOS `NSUserTrackingUsageDescription`: "맞춤형 광고 제공 및 서비스 개선을 위해 광고 식별자 권한이 필요합니다."
+  - ⛔ `userTrackingUsageDescription`(iOS `NSUserTrackingUsageDescription`)은 **넣지 않는다** (2026-11-09 제거). ATT 팝업을 띄우지 않는데 문구만 있으면 Apple 심사 반려(Guideline 5.1.2) 사유가 된다. introspect 결과에 `NSUserTrackingUsageDescription`이 없어야 한다.
   - `skAdNetworkItems` → iOS `SKAdNetworkItems` 50개 (Google `cstr6suwn9` + Google 권장 서드파티 구매자 목록, https://developers.google.com/admob/ios/3p-skadnetworks 2026-11-09 기준). 플러그인은 이 옵션이 없으면 아무것도 넣지 않으므로 **목록을 지우지 않는다**. Google이 목록을 갱신하면 같이 갱신한다.
 - 실광고 로드 실패 시: 배너는 Mock 자리표시자로 자리를 유지한다 → 사용자 흐름을 막지 않는다.
-- ATT: 문구만 등록했고 권한 요청 흐름은 아직 없다 (`requestNonPersonalizedAdsOnly: true` 유지). 맞춤형 광고를 쓰려면 `expo-tracking-transparency` + UMP 동의 흐름을 추가하고, 개인정보처리방침(§3.5.1)과 스토어 개인정보 라벨을 함께 고친다.
+- ATT: 사용하지 않는다 (권한 요청·문구 모두 없음, `requestNonPersonalizedAdsOnly: true`). 맞춤형 광고를 쓰려면 `expo-tracking-transparency`로 ATT 요청 + `NSUserTrackingUsageDescription` + UMP 동의 흐름을 **함께** 추가하고, 개인정보처리방침(§3.5.1)과 스토어 개인정보 라벨도 고친다.
 
 #### AdMob 실광고 동작 확인 (EAS Build)
 
-1. ✅ AdMob 콘솔 앱·배너 단위 발급 / ✅ `ADMOB_CONFIG` 반영 / ✅ `npx expo install react-native-google-mobile-ads` / ✅ `app.json` 플러그인(App ID·ATT 문구·SKAdNetwork)
+1. ✅ AdMob 콘솔 앱·배너 단위 발급 / ✅ `ADMOB_CONFIG` 반영 / ✅ `npx expo install react-native-google-mobile-ads` / ✅ `app.json` 플러그인(App ID·SKAdNetwork, ATT 문구 없음)
 2. ✅ `app-ads.txt` 게시: https://yksoon.github.io/app-ads.txt (§3.5.2). 스토어의 '개발자 웹사이트'를 `https://yksoon.github.io/`로 등록해야 AdMob이 찾는다.
 3. 개발 빌드: `npx eas-cli@latest build --profile development` → **테스트 광고**가 뜨는지 확인 (Expo Go에서는 계속 Mock UI).
 4. 프로덕션 빌드: `npx eas-cli@latest build --profile production` → 실제 광고. 승인 직후에는 광고가 바로 채워지지 않을 수 있다(수 시간~수일).
@@ -362,7 +362,7 @@ export interface AffiliateConfig {
   - `isEnabled`·`defaultHomeLink`는 원격 값이 우선한다. `keywordLinks`는 로컬 맵에 원격 맵을 덮어써 병합한다.
   - 예전 필드(`productLinks`, `searchUrlTemplate`, `partnerTag`)는 무시한다. 캐시에는 원격 원본 JSON을 저장한다.
   - 타임아웃 적용, 실패 시 **로컬 폴백 설정** 사용. 원격 설정 실패가 앱 사용을 막아서는 안 된다.
-  - ⚠️ 로컬 폴백은 **현재 실기기 테스트용으로 `isEnabled: true`**. 심사 제출 전 원격 JSON으로 `false`를 내려주거나 로컬 값을 `false`로 되돌린다.
+  - ⚠️ 원격(`docs/affiliate-config.sample.json`)·로컬 폴백 모두 **출시 직전까지 실기기 테스트용으로 `isEnabled: true`를 유지**한다. 심사 제출 직전에만 원격을 `false`로 배포한다 (§8 체크리스트).
 - **동적 버튼 UX:**
   - 기본: 일반 톤 구매 버튼.
   - **D-3 이하(지난 경우 포함)**: 주황/빨간색 강조 + 문구 `[⚡ 최저가로 로켓배송 받기]`.
@@ -534,10 +534,16 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 
 ## 8. 출시 전 체크리스트 (요약)
 
-- [x] AdMob 실제 앱 ID·배너 단위 ID 반영 + 패키지 설치 + `app.json` 플러그인(ATT 문구·SKAdNetwork 50개)
+- [x] AdMob 실제 앱 ID·배너 단위 ID 반영 + 패키지 설치 + `app.json` 플러그인(SKAdNetwork 50개, ATT 문구 제거)
 - [x] `app-ads.txt` 게시 (https://yksoon.github.io/app-ads.txt)
 - [ ] 스토어 '개발자 웹사이트'에 `https://yksoon.github.io/` 등록 → AdMob app-ads.txt 인증 확인 / dev·production 빌드에서 배너 노출 확인
-- [ ] `docs/affiliate-config.sample.json` `isEnabled: false` → `deploy-site.sh` 배포 후 심사 제출 → 승인 후 `true`로 재배포 (원격 미설정 시 `AFFILIATE_LOCAL_ENABLED`를 `false`로)
+- [ ] **🚩 제휴 링크 OFF — 스토어 심사 제출 '직전'에만 (그 전까지는 실기기 테스트를 위해 `true` 유지):**
+  1. `docs/affiliate-config.sample.json`의 `"isEnabled": true` → `false`
+  2. `bash scripts/deploy-site.sh "chore: 심사용 제휴 OFF"` 실행
+  3. `curl -s "https://yksoon.github.io/affiliate-config.json?t=$(date +%s)" | grep isEnabled`로 `false` 반영 확인 (Pages 반영 1~2분)
+  4. 심사 제출 → **승인 후** 다시 `true`로 바꾸고 `deploy-site.sh` 재배포
+  - 원격 값이 로컬 값보다 우선하므로 앱 재빌드는 필요 없다. 원격 fetch가 실패하고 캐시도 없는 첫 실행까지 막으려면 `AFFILIATE_LOCAL_ENABLED`도 `false`로 바꿔 빌드한다(선택).
+  - ⚠️ 원격을 `false`로 바꾸면 이미 설치된 모든 기기(내 테스트 기기 포함)에도 즉시 적용된다.
 - [ ] 아이폰 실기기에서 핵심 15종 단축 링크가 **모두** `applink` 차단 에러 없이 열리는지 확인 (특히 `iuh…` 8종과 생활 48종 `iw8…` — 검색 결과 기반 링크)
 - [ ] 15종 단축 링크·쿠팡 홈 단축 링크(`iuhxbjtYzs`) 경유 구매가 쿠팡 파트너스 리포트(AF6940907)에 집계되는지 확인
 - [ ] 쿠팡 앱 설치 기기: 미등록 품목이 `coupang://search`로 앱 검색 결과에 바로 열리는지 / 미설치 기기: 쿠팡 홈 단축 링크로 열리는지 확인
