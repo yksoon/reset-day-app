@@ -4,6 +4,8 @@ import { Platform, TurboModuleRegistry } from 'react-native';
 
 import { ADMOB_CONFIG, ADMOB_TEST_UNIT_IDS } from '@/constants/monetization';
 
+import { requireGoogleMobileAds } from './requireGoogleMobileAds';
+
 /**
  * Google AdMob 런타임 어댑터.
  *
@@ -11,7 +13,7 @@ import { ADMOB_CONFIG, ADMOB_TEST_UNIT_IDS } from '@/constants/monetization';
  * 정적 import를 하면 Expo Go에서 즉시 크래시한다. 그래서
  *  1) Expo Go / 웹이면 아예 로드하지 않고 (→ Mock 광고 UI),
  *  2) 네이티브 모듈이 실제 바이너리에 링크되어 있을 때만,
- *  3) try/catch 안의 `require`로 지연 로드한다.
+ *  3) try/catch 안의 `require`로 지연 로드한다 (`requireGoogleMobileAds.native.ts`, 웹은 null 스텁).
  *     Metro는 try/catch 안의 require를 '옵셔널 의존성'으로 처리하므로
  *     패키지가 설치되지 않은 지금도 번들 에러가 나지 않는다.
  *
@@ -48,8 +50,8 @@ function loadGoogleMobileAds(): GoogleMobileAdsModule | null {
     if (isRunningInExpoGo()) return null;
     // 패키지는 있어도 네이티브 바이너리에 링크되지 않은 경우(재빌드 전 dev client 등)를 걸러낸다
     if (TurboModuleRegistry.get(NATIVE_MODULE_NAME) == null) return null;
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('react-native-google-mobile-ads') as GoogleMobileAdsModule;
+    // 플랫폼별 파일: 네이티브만 실제 require, 웹은 null (웹 번들에 패키지가 들어가지 않게)
+    return (requireGoogleMobileAds() as GoogleMobileAdsModule | null) ?? null;
   } catch {
     return null;
   }
