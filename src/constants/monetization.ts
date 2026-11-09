@@ -84,10 +84,13 @@ export const BLOCKED_PURCHASE_URL_PATTERNS: readonly RegExp[] = [
   /^(https?:\/\/)?(www\.)?coupang\.com\/np\/search/i,
 ];
 
-// ── 핵심 소모품 15종 공식 단축 링크 슬롯 ────────────────────────────
+// ── 공식 단축 링크 슬롯 63종 (핵심 15 + 생활 48) ───────────────────────────
 
 /** 이륜차·특정 기기 키워드 — 자동차 엔진오일 슬롯에서 제외 */
 const BIKE_KEYWORDS = ['슈퍼커브', '오토바이', '바이크', '스쿠터', '이륜차', '모터사이클', 'pcx'] as const;
+
+/** 반려동물용 키워드 — 사람용 샴푸 슬롯에서 제외 */
+const PET_KEYWORDS = ['강아지', '고양이', '애견', '반려견', '반려묘'] as const;
 
 export interface ProductLinkSlot {
   /** 슬롯 ID (로그·문서용) */
@@ -107,11 +110,11 @@ export interface ProductLinkSlot {
 }
 
 /**
- * 핵심 소모품 15종 (AF6940907 발급). 매칭 규칙은 `src/utils/affiliate.ts`의 `matchKeywordLink`:
+ * 핵심 소모품 15종 + 생활 소모품 48종 (모두 AF6940907 발급). 매칭 규칙은 `src/utils/affiliate.ts`의 `matchKeywordLink`:
  *  품목명 공백 제거·소문자 → 품목명에 키워드가 '포함'된 후보 중 제외 키워드에 걸린 것을 빼고
  *  → priority 높은 순 → 더 긴 키워드 순으로 하나를 고른다.
  *  예) '브리타 정수기 필터' → 브리타(priority) / '자동차 에어컨 필터' → 에어컨 필터
- *      '슈퍼커브 엔진오일' → 제외 → 앱 검색 / '슈퍼커브 필터'·'커피 필터'·'청소기 필터'·'건조기 필터' → 앱 검색
+ *      '슈퍼커브 엔진오일' → 제외 → 앱 검색 / '슈퍼커브 필터'·'강아지 샴푸'·'휴지통'·'마스크팩' → 앱 검색
  */
 export const PRODUCT_LINK_SLOTS: readonly ProductLinkSlot[] = [
   {
@@ -206,10 +209,171 @@ export const PRODUCT_LINK_SLOTS: readonly ProductLinkSlot[] = [
     url: 'https://link.coupang.com/a/iuk56i15YO',
     keywords: ['제습제', '물먹는하마', '옷장제습제'],
   },
+
+  // ── 생활 소모품 48종 (쿠팡 검색 결과 기반 간편 링크, AF6940907 발급) ──
+  // 앱은 단축 링크를 fetch해 coupang:// 딥링크로 열므로 Safari 리다이렉트 차단을 거치지 않는다.
+
+  // 가전 필터·소모품
+  { id: 'vacuum_filter', label: '청소기 필터', url: 'https://link.coupang.com/a/iw80aSgaAK', keywords: ['청소기필터', '무선청소기필터', '다이슨필터'] },
+  {
+    id: 'robot_vacuum',
+    label: '로봇청소기 소모품',
+    url: 'https://link.coupang.com/a/iw80c8N8Ca',
+    keywords: ['로봇청소기소모품', '로봇청소기필터', '로봇청소기걸레', '로봇청소기물걸레', '로봇청소기먼지봉투', '로봇청소기브러시', '사이드브러시'],
+  },
+  { id: 'humidifier_filter', label: '가습기 필터', url: 'https://link.coupang.com/a/iw80fFzQ04', keywords: ['가습기필터', '가습기심지'] },
+  { id: 'dryer_filter', label: '건조기 필터', url: 'https://link.coupang.com/a/iw80h0CSt2', keywords: ['건조기필터', '건조기먼지필터'] },
+  { id: 'washer_cleaner', label: '세탁조 클리너', url: 'https://link.coupang.com/a/iw80knaRxY', keywords: ['세탁조클리너', '세탁조세정제', '세탁조청소', '통세척'] },
+  { id: 'bidet_filter', label: '비데 필터', url: 'https://link.coupang.com/a/iw80m9AR5g', keywords: ['비데필터', '비데노즐'] },
+  { id: 'coffee_filter', label: '커피 필터', url: 'https://link.coupang.com/a/iw80pF4Zl6', keywords: ['커피필터', '드립필터', '커피여과지'] },
+  {
+    id: 'coffee_capsule',
+    label: '커피 캡슐',
+    url: 'https://link.coupang.com/a/iw80t60C9Q',
+    keywords: ['커피캡슐', '캡슐커피', '네스프레소캡슐', '네스프레소', '돌체구스토'],
+  },
+  { id: 'soda_cylinder', label: '탄산 실린더', url: 'https://link.coupang.com/a/iw813Yhywe', keywords: ['탄산실린더', '소다스트림'] },
+
+  // 구강·욕실·위생
+  { id: 'dental_floss', label: '치실', url: 'https://link.coupang.com/a/iw80wIrqdU', keywords: ['치실', '치실픽', '워터픽팁', '구강세정기팁'] },
+  { id: 'toothpaste', label: '치약', url: 'https://link.coupang.com/a/iw80zdMYjQ', keywords: ['치약'] },
+  { id: 'mouthwash', label: '가글', url: 'https://link.coupang.com/a/iw80BQ7ZlI', keywords: ['가글', '구강청결제', '리스테린'] },
+  {
+    id: 'shampoo',
+    label: '샴푸',
+    url: 'https://link.coupang.com/a/iw81b18hbw',
+    keywords: ['샴푸', '린스', '컨디셔너'],
+    excludeKeywords: PET_KEYWORDS,
+  },
+  { id: 'body_wash', label: '바디워시', url: 'https://link.coupang.com/a/iw81ev3PC8', keywords: ['바디워시', '바디샤워', '샤워젤'] },
+  { id: 'hand_soap', label: '핸드워시', url: 'https://link.coupang.com/a/iw81g2iHKK', keywords: ['핸드워시', '핸드솝', '손세정제', '비누'] },
+  { id: 'shower_puff', label: '샤워볼', url: 'https://link.coupang.com/a/iw81jxhGLY', keywords: ['샤워볼', '샤워타올', '샤워타월', '때수건'] },
+  { id: 'towel', label: '수건', url: 'https://link.coupang.com/a/iw811MXRp6', keywords: ['수건', '호텔수건', '세면타월'] },
+  { id: 'cotton_swab', label: '면봉', url: 'https://link.coupang.com/a/iw81l2lOou', keywords: ['면봉'] },
+  { id: 'cotton_pad', label: '화장솜', url: 'https://link.coupang.com/a/iw81ojCUzk', keywords: ['화장솜', '순면화장솜'] },
+  { id: 'shaving_foam', label: '쉐이빙폼', url: 'https://link.coupang.com/a/iw81qGnwOG', keywords: ['쉐이빙폼', '쉐이빙젤', '면도크림', '면도폼'] },
+  {
+    id: 'sanitary_pad',
+    label: '생리대',
+    url: 'https://link.coupang.com/a/iw81sQNTS8',
+    keywords: ['생리대', '팬티라이너', '오버나이트', '탐폰', '입는생리대'],
+  },
+  { id: 'diaper', label: '기저귀', url: 'https://link.coupang.com/a/iw81u3xADA', keywords: ['기저귀', '팬티기저귀', '밴드기저귀'] },
+  {
+    id: 'contact_lens',
+    label: '콘택트렌즈',
+    url: 'https://link.coupang.com/a/iw81xrR8qy',
+    // '콘택트렌즈'는 '콘택트렌즈 세척액'에서 렌즈세척액(같은 5자)과 겹치므로 넣지 않는다
+    keywords: ['원데이렌즈', '일회용렌즈', '한달렌즈', '데일리렌즈', '소프트렌즈', '컬러렌즈'],
+  },
+  {
+    id: 'mask',
+    label: '마스크',
+    url: 'https://link.coupang.com/a/iw81z2awYm',
+    // '마스크' 단독은 '마스크팩'과 겹치므로 등급·용도 키워드만 쓴다
+    keywords: ['kf94', 'kf80', 'kf-ad', '덴탈마스크', '비말마스크', '비말차단마스크', '일회용마스크'],
+  },
+  {
+    id: 'toilet_cleaner',
+    label: '변기 세정제',
+    url: 'https://link.coupang.com/a/iw809iXlE4',
+    keywords: ['변기세정제', '변기클리너', '변기세척제', '욕실세정제', '락스'],
+  },
+
+  // 주방·세탁·생활
+  {
+    id: 'toilet_paper',
+    label: '화장지',
+    url: 'https://link.coupang.com/a/iw80D7DqJE',
+    keywords: ['화장지', '두루마리휴지', '롤휴지', '휴지', '각티슈', '미용티슈'],
+    excludeKeywords: ['휴지통'],
+  },
+  { id: 'kitchen_towel', label: '키친타월', url: 'https://link.coupang.com/a/iw80GtYMCa', keywords: ['키친타월', '키친타올', '키친페이퍼'] },
+  { id: 'wet_wipes', label: '물티슈', url: 'https://link.coupang.com/a/iw80JgoXN6', keywords: ['물티슈', '아기물티슈', '캡형물티슈'] },
+  { id: 'dish_soap', label: '주방세제', url: 'https://link.coupang.com/a/iw80LuVdhA', keywords: ['주방세제', '설거지세제', '퐁퐁'] },
+  {
+    id: 'dishwasher_detergent',
+    label: '식기세척기 세제',
+    url: 'https://link.coupang.com/a/iw80NRKNtA',
+    keywords: ['식기세척기세제', '식세기세제', '식세기', '식기세척기린스', '식기세척기타블렛'],
+  },
+  {
+    id: 'laundry_detergent',
+    label: '세탁세제',
+    url: 'https://link.coupang.com/a/iw80QceCGq',
+    keywords: ['세탁세제', '액체세제', '캡슐세제', '세탁캡슐', '가루세제'],
+  },
+  { id: 'fabric_softener', label: '섬유유연제', url: 'https://link.coupang.com/a/iw80SumGT6', keywords: ['섬유유연제', '유연제', '다우니'] },
+  {
+    id: 'trash_bag',
+    label: '쓰레기봉투',
+    url: 'https://link.coupang.com/a/iw80UFDGH6',
+    keywords: ['쓰레기봉투', '종량제봉투', '음식물쓰레기봉투', '비닐봉투'],
+  },
+  { id: 'zipper_bag', label: '지퍼백·위생백', url: 'https://link.coupang.com/a/iw80XdiI8G', keywords: ['지퍼백', '위생백', '위생팩', '비닐랩', '주방랩'] },
+  {
+    id: 'rubber_gloves',
+    label: '고무장갑',
+    url: 'https://link.coupang.com/a/iw80ZxzU96',
+    keywords: ['고무장갑', '위생장갑', '니트릴장갑', '일회용장갑'],
+  },
+  { id: 'dish_cloth', label: '행주', url: 'https://link.coupang.com/a/iw802cieya', keywords: ['행주', '일회용행주', '빨아쓰는행주'] },
+  {
+    id: 'sink_strainer',
+    label: '배수구 거름망',
+    url: 'https://link.coupang.com/a/iw804l6X3l',
+    keywords: ['배수구거름망', '싱크대거름망', '음식물거름망', '거름망', '배수구망'],
+  },
+  {
+    id: 'drain_cleaner',
+    label: '배수구 클리너',
+    url: 'https://link.coupang.com/a/iw806xW97s',
+    keywords: ['배수구클리너', '배수구세정제', '하수구클리너', '트래펑'],
+  },
+  {
+    id: 'battery',
+    label: '건전지',
+    url: 'https://link.coupang.com/a/iw81Cnz7v3',
+    keywords: ['건전지', 'aa건전지', 'aaa건전지', '알카라인건전지', '듀라셀', '에너자이저'],
+  },
+  { id: 'light_bulb', label: 'LED 전구', url: 'https://link.coupang.com/a/iw81E4kj6G', keywords: ['전구', 'led전구', '형광등', '삼파장전구'] },
+  {
+    id: 'air_freshener',
+    label: '방향제·탈취제',
+    url: 'https://link.coupang.com/a/iw81HpzN6q',
+    keywords: ['방향제', '차량용방향제', '탈취제', '섬유탈취제', '페브리즈', '디퓨저', '디퓨저리필'],
+  },
+  {
+    id: 'mosquito',
+    label: '모기향·모기약',
+    url: 'https://link.coupang.com/a/iw81KucKVE',
+    keywords: ['모기향', '전자모기향', '홈매트', '모기약', '모기퇴치', '모기기피제'],
+  },
+  {
+    id: 'printer_ink',
+    label: '프린터 잉크·토너',
+    url: 'https://link.coupang.com/a/iw81XciIAS',
+    // '토너' 단독은 화장품 토너와 겹치므로 넣지 않는다
+    keywords: ['프린터잉크', '잉크카트리지', '프린터토너', '레이저토너', '무한잉크'],
+  },
+  { id: 'bottled_water', label: '생수', url: 'https://link.coupang.com/a/iw81ZzCw6m', keywords: ['생수', '삼다수', '아이시스'] },
+
+  // 자동차
+  { id: 'washer_fluid', label: '워셔액', url: 'https://link.coupang.com/a/iw81MSzZ0K', keywords: ['워셔액', '자동차워셔액', '에탄올워셔액'] },
+  { id: 'car_battery', label: '자동차 배터리', url: 'https://link.coupang.com/a/iw81Pbwaku', keywords: ['자동차배터리', '차량용배터리', '차배터리'] },
+
+  // 반려동물
+  {
+    id: 'cat_litter',
+    label: '고양이 모래',
+    url: 'https://link.coupang.com/a/iw81RYnSxM',
+    keywords: ['고양이모래', '두부모래', '벤토나이트모래', '캣모래', '고양이화장실모래'],
+  },
+  { id: 'pet_pad', label: '배변패드', url: 'https://link.coupang.com/a/iw81UxlfnU', keywords: ['배변패드', '강아지배변패드', '애견패드', '펫패드'] },
 ];
 
 /**
- * 키워드 → 공식 단축 링크 (위 15개 슬롯에서 파생, 원격 Gist `keywordLinks`의 기본값).
+ * 키워드 → 공식 단축 링크 (위 63개 슬롯에서 파생, 원격 Gist `keywordLinks`의 기본값).
  * 원격 `keywordLinks`가 있으면 이 맵에 덮어써 병합된다 (같은 키워드는 원격 값 우선).
  */
 export const DEFAULT_KEYWORD_LINKS: Readonly<Record<string, string>> = Object.fromEntries(
