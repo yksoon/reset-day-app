@@ -45,10 +45,18 @@
 5. **약관 및 정책** — 서비스 이용약관·개인정보처리방침 전문을 앱 안에서 바로 열람 (오프라인 가능)
 
 ### 개인정보처리방침 · 서비스 이용약관
-- 공개 URL (스토어 등록용):
-  - 개인정보처리방침: https://gist.github.com/yksoon/bc007131f905c0969239b78839951c2e
-  - 서비스 이용약관: https://gist.github.com/yksoon/851b97a93ee956b3f23dd9f611f286ce
 - 원본은 `docs/legal/`(config.json + 템플릿)이고, `node scripts/build-legal-docs.mjs`로 Markdown·HTML·인앱 데이터를 함께 만듭니다. 문의 이메일·시행일은 `docs/legal/config.json`만 바꾸면 됩니다.
+
+### 공개 사이트 — `yksoon.github.io`
+Public 저장소 [`yksoon/yksoon.github.io`](https://github.com/yksoon/yksoon.github.io) 한곳에서 공개 파일을 호스팅합니다. 원본은 이 저장소에 있고 `bash scripts/deploy-site.sh`로 배포합니다.
+
+| 용도 | URL |
+| --- | --- |
+| 개발자 웹사이트 · 지원/마케팅 URL | https://yksoon.github.io/ |
+| 개인정보처리방침 | https://yksoon.github.io/privacy.html |
+| 서비스 이용약관 | https://yksoon.github.io/terms.html |
+| AdMob app-ads.txt | https://yksoon.github.io/app-ads.txt |
+| 쿠팡 제휴 원격 설정 | https://yksoon.github.io/affiliate-config.json |
 
 ### 구매 연결 (쿠팡 파트너스)
 구매 버튼은 안내 팝업 없이 바로 열립니다. D-3 이하이면 `⚡ 최저가로 로켓배송 받기` 강조 버튼으로 바뀝니다.
@@ -62,9 +70,9 @@
 이 대가성 문구는 메인 리스트 푸터와 품목 수정 모달에 항상 표시됩니다.
 
 ### 광고 (AdMob 런타임 자동 전환)
-- 메인 리스트 맨 끝 배너 + `오늘 교체 완료` 3회마다 전면 광고.
+- 메인 리스트 맨 끝 **비맞춤형 배너 1개**만 사용합니다 (전면 광고 없음).
 - `react-native-google-mobile-ads`와 실제 AdMob 앱·배너 ID가 반영되어 있습니다. **Expo Go / 웹**에서는 Liquid Glass **Mock UI**, **EAS 빌드**에서는 실제 AdMob으로 자동 전환됩니다.
-- 개발 모드(`__DEV__`)에서는 무조건 Google 테스트 광고, 릴리스 빌드에서만 실제 광고 단위를 씁니다. 전면 광고 단위는 아직 발급 전이라 릴리스 빌드에서는 표시하지 않습니다.
+- 개발 모드(`__DEV__`)에서는 무조건 Google 테스트 광고, 릴리스 빌드에서만 실제 배너 단위를 씁니다.
 
 ### UI
 - Apple 순정 앱(iOS Mail) 톤의 **Liquid Glass** — 화이트-실버 배경, 반투명 유리 카드, iOS 26+ 네이티브 `GlassView` FAB(미지원 시 폴백).
@@ -150,7 +158,7 @@ src/
 │   └── index.tsx        # 메인 리스트 · 프리셋 · FAB · 대가성 문구 · 배너
 ├── components/          # ConsumableCard, ItemFormModal, SettingsModal, GlassSurface, ...
 ├── constants/
-│   ├── monetization.ts  # 쿠팡 파트너스·Gist URL·키워드 슬롯·AdMob ID (수익화 상수 전부)
+│   ├── monetization.ts  # 쿠팡 파트너스·원격 설정 URL·키워드 슬롯·AdMob ID (수익화 상수 전부)
 │   ├── theme.ts         # 디자인 토큰 + useAppTheme
 │   ├── presets.ts       # 추천 프리셋 8종
 │   └── icons.ts         # 아이콘 키 → lucide 컴포넌트
@@ -176,7 +184,7 @@ docs/affiliate-config.sample.json  # 제휴 원격 설정 템플릿
 
 모든 수익화 상수는 `src/constants/monetization.ts` 한 곳에 있습니다.
 
-- **제휴 원격 설정** — `AFFILIATE_GIST_RAW_URL`의 JSON에서 `isEnabled`·`keywordLinks`·`defaultHomeLink`를 읽어 로컬 기본값과 병합합니다. 템플릿은 `docs/affiliate-config.sample.json`이며, 키워드 슬롯을 바꾸면 이 샘플도 다시 생성해 맞춥니다.
+- **제휴 원격 설정** — `AFFILIATE_CONFIG_URL`(https://yksoon.github.io/affiliate-config.json)에서 `isEnabled`·`keywordLinks`·`defaultHomeLink`를 읽어 로컬 기본값과 병합합니다. 기기·CDN 캐시를 우회해 항상 최신 값을 읽습니다. 원본은 `docs/affiliate-config.sample.json`이며, 고친 뒤 `bash scripts/deploy-site.sh`로 배포합니다.
 - **키워드 매칭 규칙** — 품목명을 공백 제거·소문자로 정규화한 뒤 포함된 키워드 중 priority → 긴 키워드 순으로 고릅니다. 카테고리가 `자동차`이면 `차량용`을 붙여 매칭합니다. `필터`·`오일`처럼 한 단어 일반 명사는 단독 키워드로 넣지 않습니다.
 - **AdMob** — 앱 ID는 `ADMOB_CONFIG.appId`와 `app.json` 플러그인(`iosAppId`/`androidAppId`) 두 곳에 같은 값으로 들어 있습니다. iOS ATT 문구와 SKAdNetwork 50개도 플러그인에서 설정합니다. 자세한 내용은 [`CLAUDE.md` §4.1](./CLAUDE.md)을 참고하세요.
 
@@ -189,7 +197,8 @@ docs/affiliate-config.sample.json  # 제휴 원격 설정 템플릿
 핵심 기능(소모품 관리, 알림, 설정·백업, 쿠팡 111종 키워드 연결, Mock 광고, 폴더블 대응)은 구현되어 있고, 출시 전 실기기 검증 단계입니다.
 
 - [x] AdMob 실제 앱·배너 ID 반영 (패키지 + 플러그인)
-- [ ] AdMob 전면 광고 단위 발급 · 빌드에서 광고 노출 확인 · `app-ads.txt` 게시
+- [x] `app-ads.txt` 게시 (https://yksoon.github.io/app-ads.txt)
+- [ ] 스토어 개발자 웹사이트 등록 → AdMob app-ads.txt 인증 · 빌드에서 배너 노출 확인
 - [ ] 원격 JSON `isEnabled: false`로 심사 제출 → 승인 후 `true`
 - [ ] 아이폰 실기기에서 단축 링크가 `applink` 차단 에러 없이 열리는지 확인 (특히 검색 결과 기반 `iuh…`·`iw8…` 링크)
 - [ ] 단축 링크·추출 딥링크·`coupang://search` 경유 구매가 파트너스 리포트에 집계되는지 확인

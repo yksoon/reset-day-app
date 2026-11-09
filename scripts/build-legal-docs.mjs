@@ -3,9 +3,11 @@
  * 법적 문서 빌드 — 원본 한 곳에서 4가지 결과물을 만든다.
  *
  *   원본: docs/legal/config.json + docs/legal/*.template.md
- *   결과: docs/privacy-policy.md, docs/terms-of-service.md   (공개 Gist에 올리는 Markdown)
- *         docs/privacy.html, docs/terms.html                  (GitHub Pages 등 정적 호스팅용 단일 HTML)
+ *   결과: docs/privacy-policy.md, docs/terms-of-service.md   (저장소 내 열람용 Markdown)
+ *         docs/index.html, docs/privacy.html, docs/terms.html (GitHub Pages yksoon.github.io 배포용)
  *         src/constants/legal.generated.ts                    (앱 설정 > 인앱 모달)
+ *
+ * 배포: scripts/deploy-site.sh (HTML + app-ads.txt + affiliate-config.json → yksoon.github.io)
  *
  * 사용: node scripts/build-legal-docs.mjs
  * 지원 문법: # / ## / ### 제목, 문단, "- " 목록, "> " 안내 박스, **굵게**, [텍스트](URL)
@@ -134,15 +136,7 @@ function blocksToHtml(blocks) {
   return out.join('\n      ');
 }
 
-function toHtml(doc, other) {
-  return `<!doctype html>
-<html lang="ko">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${escapeHtml(doc.title)} · 리셋데이</title>
-    <meta name="description" content="${escapeHtml(config.appName)} ${escapeHtml(doc.title)}" />
-    <style>
+const PAGE_CSS = `
       :root {
         --bg: #f4f5f7;
         --surface: rgba(255, 255, 255, 0.86);
@@ -205,8 +199,43 @@ function toHtml(doc, other) {
         font-size: 15px;
       }
       footer { margin-top: 24px; text-align: center; color: var(--text-3); font-size: 14px; }
-    </style>
-  </head>
+      .hero { text-align: center; padding: 16px 0 8px; }
+      .app-icon {
+        width: 88px; height: 88px; margin: 0 auto 16px; border-radius: 22px;
+        display: grid; place-items: center; font-size: 44px;
+        background: linear-gradient(135deg, #3f86ff, #4fd1c5); color: #fff;
+      }
+      .hero h1 { font-size: 30px; }
+      .tagline { margin: 4px 0 0; color: var(--text-2); }
+      .features { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 12px; }
+      .features li {
+        margin: 0; padding: 14px 16px; border-radius: 14px;
+        background: var(--note); color: var(--text);
+      }
+      .features li span { display: block; color: var(--text-2); font-size: 14px; }
+      .links { display: grid; gap: 10px; margin-top: 24px; }
+      .links a {
+        display: block; padding: 14px 16px; border-radius: 14px; text-decoration: none;
+        border: 1px solid var(--border); color: var(--text); font-weight: 600;
+      }
+      .links a::after { content: '›'; float: right; color: var(--text-3); }
+`;
+
+const head = (title, description) => `<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${escapeHtml(title)}</title>
+    <meta name="description" content="${escapeHtml(description)}" />
+    <style>${PAGE_CSS}    </style>
+  </head>`;
+
+const siteFooter = (links) =>
+  `<footer>${links.join(' · ')} · 문의 <a href="mailto:${escapeHtml(config.contactEmail)}">${escapeHtml(config.contactEmail)}</a></footer>`;
+
+function toHtml(doc, other) {
+  return `${head(`${doc.title} · 리셋데이`, `${config.appName} ${doc.title}`)}
   <body>
     <main>
       <article>
@@ -215,7 +244,42 @@ function toHtml(doc, other) {
       <p class="meta">시행일 ${escapeHtml(config.effectiveDate)}</p>
       ${blocksToHtml(doc.blocks)}
       </article>
-      <footer><a href="${other.html.replace('docs/', '')}">${escapeHtml(other.title)} 보기</a> · 문의 <a href="mailto:${escapeHtml(config.contactEmail)}">${escapeHtml(config.contactEmail)}</a></footer>
+      ${siteFooter(['<a href="./">리셋데이 홈</a>', `<a href="${other.html.replace('docs/', '')}">${escapeHtml(other.title)}</a>`])}
+    </main>
+  </body>
+</html>
+`;
+}
+
+/** 스토어 '개발자 웹사이트 / 지원 URL'용 랜딩 페이지 */
+function toIndexHtml() {
+  const features = [
+    ['🗓️ 교체 주기 D-Day', '칫솔·필터·와이퍼 등 소모품의 다음 교체일을 자동으로 계산해요.'],
+    ['🔔 로컬 알림', '교체일 전후로 기기 안에서 직접 알림을 보내요. 서버를 거치지 않아요.'],
+    ['🔒 내 기기에만 저장', '회원가입이 없고, 입력한 데이터는 외부로 전송되지 않아요.'],
+    ['🛒 원터치 구매 연결', '교체할 때가 되면 바로 쿠팡에서 새 소모품을 찾아볼 수 있어요.'],
+  ];
+  return `${head('리셋데이 (ResetDay) — 소모품 교체 주기 알림', '잊기 쉬운 생활 소모품의 교체 주기를 관리하고 교체일에 알려 주는 앱')}
+  <body>
+    <main>
+      <article>
+      <section class="hero">
+        <div class="app-icon" aria-hidden="true">↻</div>
+        <p class="eyebrow">생활 소모품 교체 주기 &amp; 디데이 알림</p>
+        <h1>리셋데이 (ResetDay)</h1>
+        <p class="tagline">칫솔, 샤워기 필터, 정수기 필터, 에어컨 필터, 자동차 와이퍼…<br />잊기 쉬운 교체 시기를 대신 기억해 드려요.</p>
+      </section>
+      <ul class="features">
+        ${features.map(([title, desc]) => `<li>${title}<span>${desc}</span></li>`).join('\n        ')}
+      </ul>
+      <nav class="links" aria-label="약관 및 정책">
+        <a href="privacy.html">개인정보처리방침</a>
+        <a href="terms.html">서비스 이용약관</a>
+        <a href="mailto:${escapeHtml(config.contactEmail)}">고객 지원 · 문의하기</a>
+      </nav>
+      <p class="meta" style="margin-top:24px">제공되는 구매 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+      </article>
+      <footer>© 2026 ${escapeHtml(config.developer)}</footer>
     </main>
   </body>
 </html>
@@ -236,6 +300,7 @@ for (const doc of built) {
   writeFileSync(join(ROOT, doc.md), `${GENERATED_NOTE}\n\n${doc.markdown.trimEnd()}\n`);
   writeFileSync(join(ROOT, doc.html), toHtml(doc, other));
 }
+writeFileSync(join(ROOT, 'docs/index.html'), toIndexHtml());
 
 const documents = Object.fromEntries(
   built.map((doc) => [
@@ -256,6 +321,9 @@ import type { LegalDocument, LegalDocumentId } from '@/types/legal';
 
 /** 개인정보 보호책임자·문의 이메일 (docs/legal/config.json \`contactEmail\`) */
 export const LEGAL_CONTACT_EMAIL = ${JSON.stringify(config.contactEmail)};
+
+/** 개발자 웹사이트 (GitHub Pages) */
+export const LEGAL_SITE_URL = ${JSON.stringify(config.siteUrl ?? '')};
 
 export const LEGAL_EFFECTIVE_DATE = ${JSON.stringify(config.effectiveDate)};
 

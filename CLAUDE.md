@@ -119,7 +119,7 @@ export interface ConsumableItem {
 
 - `nextReplaceDate`는 **항상 `lastReplacedDate` + `cycleDays`로 파생 계산**하여 저장한다 (수동 입력 금지).
 - `notificationIds`는 기기 종속 값이므로 백업 JSON 복원 / 기기 변경 후에는 신뢰하지 않고 전체 재예약 결과로 덮어쓴다. 백업 내보내기에는 포함하지 않는다.
-- store `version: 2` + `migrate`: v1의 `notificationId`를 `notificationIds`로 옮긴다. 남아 있던 실제 예약은 전체 재예약(`cancelAll`)에서 함께 정리된다.
+- store `version: 3` + `migrate`: v1의 `notificationId`를 `notificationIds`로 옮긴다(남은 실제 예약은 전체 재예약 `cancelAll`에서 정리). v3에서 전면 광고 카운터 `replaceCount`를 버린다.
 
 ### 3.2 원터치 추천 프리셋 8종 — `src/constants/presets.ts`
 
@@ -174,11 +174,24 @@ export interface ConsumableItem {
 ### 3.5.1 개인정보처리방침 · 서비스 이용약관 — `docs/legal/` + `scripts/build-legal-docs.mjs`
 
 - **원본은 한 곳:** `docs/legal/config.json`(앱명·개발자·문의 이메일·시행일·공개 URL) + `docs/legal/*.template.md`(`{{CONTACT_EMAIL}}` 등 자리표시자).
-- `node scripts/build-legal-docs.mjs` → `docs/privacy-policy.md`·`docs/terms-of-service.md`(Gist용), `docs/privacy.html`·`docs/terms.html`(정적 호스팅용), `src/constants/legal.generated.ts`(인앱)를 생성한다. **생성 파일은 직접 수정하지 않는다.**
-- 스토어 등록용 공개 URL(공개 Gist — 저장소가 Private이라 GitHub Pages 미사용):
-  - 개인정보처리방침: https://gist.github.com/yksoon/bc007131f905c0969239b78839951c2e
-  - 서비스 이용약관: https://gist.github.com/yksoon/851b97a93ee956b3f23dd9f611f286ce
-- 문서를 고치면 재빌드 후 Gist도 갱신한다: `gh gist edit bc007131f905c0969239b78839951c2e -f privacy-policy.md docs/privacy-policy.md` / `gh gist edit 851b97a93ee956b3f23dd9f611f286ce -f terms-of-service.md docs/terms-of-service.md`
+- `node scripts/build-legal-docs.mjs` → `docs/privacy-policy.md`·`docs/terms-of-service.md`(저장소 열람용), `docs/index.html`·`docs/privacy.html`·`docs/terms.html`(Pages 배포용), `src/constants/legal.generated.ts`(인앱)를 생성한다. **생성 파일은 직접 수정하지 않는다.**
+- 문서 기준: 비맞춤형 배너 광고 1개(AdMob, ATT 요청 없음) · 기기 내부 저장(AsyncStorage) · 로컬 알림 · 쿠팡 파트너스 수수료 고지. 시행일 2026년 11월 9일.
+
+### 3.5.2 공개 사이트 — GitHub Pages `yksoon.github.io` (Public 저장소 `yksoon/yksoon.github.io`)
+
+앱 저장소는 Private이라, 외부에 공개해야 하는 파일은 Pages 저장소 루트 한곳에서 호스팅한다.
+
+| 파일 | URL | 원본 (앱 저장소) |
+| --- | --- | --- |
+| 랜딩(개발자 웹사이트·지원 URL) | https://yksoon.github.io/ | `docs/index.html` |
+| 개인정보처리방침 | https://yksoon.github.io/privacy.html | `docs/privacy.html` |
+| 서비스 이용약관 | https://yksoon.github.io/terms.html | `docs/terms.html` |
+| AdMob app-ads.txt | https://yksoon.github.io/app-ads.txt | `docs/app-ads.txt` |
+| 쿠팡 제휴 원격 설정 | https://yksoon.github.io/affiliate-config.json | `docs/affiliate-config.sample.json` |
+
+- **배포:** `bash scripts/deploy-site.sh "<메시지>"` — 문서 재빌드 → JSON 검증 → `../yksoon.github.io` 클론에 5개 파일 + `.nojekyll` 복사 → commit/push. 반영까지 1~2분, CDN 캐시 최대 10분.
+- **Pages 저장소 파일을 직접 고치지 않는다.** 항상 앱 저장소 원본을 고치고 배포 스크립트로 덮어쓴다.
+- 예전 공개 Gist(약관 2개, 제휴 설정 `458a82ba…`)는 더 이상 앱이 읽지 않는다. 이미 배포된 구버전 앱이 없다면 정리해도 된다.
 - 앱 동작이 바뀌면(맞춤형 광고·ATT 도입, 분석 SDK, 새 네트워크 요청·권한) 개인정보처리방침과 스토어 개인정보 라벨(App Privacy / 데이터 보안)을 함께 고친다.
 
 ### 3.6 마지막 교체일 입력 — `ItemFormModal` + `src/components/MiniCalendar.tsx`
@@ -212,13 +225,13 @@ export interface ConsumableItem {
 
 ## 4. Monetization Architecture
 
-> 수익화 상수(쿠팡 파트너 ID, Gist URL, 키워드 링크 슬롯, AdMob ID)는 모두 **`src/constants/monetization.ts`** 한 곳에서 관리한다.
+> 수익화 상수(쿠팡 파트너 ID, 원격 설정 URL, 키워드 링크 슬롯, AdMob ID)는 모두 **`src/constants/monetization.ts`** 한 곳에서 관리한다.
 
 ### 4.1 AdMob 광고 (런타임 자동 전환 어댑터) — `src/components/AdComponents.tsx` + `src/utils/admob.ts`
 
 - 화면 코드는 오직 `AdComponents.tsx`의 export만 사용한다 (Props 고정):
-  - `AdBannerPlaceholder` — 메인 리스트 푸터(스크롤 콘텐츠 맨 끝)의 배너 (320×50, 50pt 높이 점유).
-  - `InterstitialAdModal` — `오늘 교체 완료` 액션이 **3회 누적**될 때마다 표시되는 전면 광고 (카운터는 store에 persist, 표시 후 0으로 리셋).
+  - `AdBannerPlaceholder` — 메인 리스트 푸터(스크롤 콘텐츠 맨 끝)의 배너 (320×50, 50pt 높이 점유). **광고는 이 배너 하나뿐이다.**
+  - ⛔ 전면·보상형 광고는 넣지 않는다 (2026-11-09 결정, `InterstitialAdModal`·교체 완료 카운터 제거). 다시 넣으려면 개인정보처리방침도 함께 고친다.
 - `src/utils/admob.ts`가 런타임 환경을 감지한다:
   - **Expo Go / 웹 / 패키지 미설치 / 네이티브 모듈 미링크** → `googleMobileAds === null` → Liquid Glass **Mock UI**.
   - **EAS Build + 패키지 설치** → `try { require('react-native-google-mobile-ads') }`로 지연 로드 → **실제 광고**.
@@ -231,24 +244,23 @@ export interface ConsumableItem {
   | --- | --- | --- |
   | 앱 ID (`~`) | `ca-app-pub-9266769830924125~3005723586` | `ca-app-pub-9266769830924125~7462000038` |
   | 배너 단위 ID (`/`) | `ca-app-pub-9266769830924125/1299986179` | `ca-app-pub-9266769830924125/3814468879` |
-  | 전면 광고 단위 ID | ⏳ 미발급 (`null`) | ⏳ 미발급 (`null`) |
 
   - `getAdUnitId()`: **`__DEV__`에서는 무조건 Google 테스트 ID**(`TestIds`, 모듈이 없으면 같은 값의 `ADMOB_TEST_UNIT_IDS`) — 무효 트래픽으로 인한 계정 정지 방지. 프로덕션(`!__DEV__`)에서만 실제 단위 ID.
-  - 단위 ID가 `null`인 형식은 프로덕션에서 요청하지 않는다. 지금은 전면 광고 단위가 없어서, 프로덕션에서는 `오늘 교체 완료` 3회째에 전면 광고 없이 바로 닫힌다. 발급받으면 `interstitialUnitId`만 채우면 된다.
+  - **비맞춤형 유지:** `requestNonPersonalizedAdsOnly: true`. 바꾸면 ATT·UMP 흐름과 개인정보처리방침·스토어 개인정보 라벨을 함께 바꿔야 한다.
   - App ID는 `ADMOB_CONFIG.appId`와 `app.json` 플러그인(`iosAppId`/`androidAppId`) **두 곳이 같은 값**이어야 한다.
 - `app.json` 플러그인 설정 (`npx expo config --type introspect`로 Info.plist 반영 확인):
   - `userTrackingUsageDescription` → iOS `NSUserTrackingUsageDescription`: "맞춤형 광고 제공 및 서비스 개선을 위해 광고 식별자 권한이 필요합니다."
   - `skAdNetworkItems` → iOS `SKAdNetworkItems` 50개 (Google `cstr6suwn9` + Google 권장 서드파티 구매자 목록, https://developers.google.com/admob/ios/3p-skadnetworks 2026-11-09 기준). 플러그인은 이 옵션이 없으면 아무것도 넣지 않으므로 **목록을 지우지 않는다**. Google이 목록을 갱신하면 같이 갱신한다.
-- 실광고 로드 실패 시: 배너는 Mock 자리표시자로 자리 유지, 전면 광고는 실패/타임아웃(8초) 시 조용히 닫힘 → 사용자 흐름을 막지 않는다.
+- 실광고 로드 실패 시: 배너는 Mock 자리표시자로 자리를 유지한다 → 사용자 흐름을 막지 않는다.
 - ATT: 문구만 등록했고 권한 요청 흐름은 아직 없다 (`requestNonPersonalizedAdsOnly: true` 유지). 맞춤형 광고를 쓰려면 `expo-tracking-transparency` + UMP 동의 흐름을 추가하고, 개인정보처리방침(§3.5.1)과 스토어 개인정보 라벨을 함께 고친다.
 
 #### AdMob 실광고 동작 확인 (EAS Build)
 
 1. ✅ AdMob 콘솔 앱·배너 단위 발급 / ✅ `ADMOB_CONFIG` 반영 / ✅ `npx expo install react-native-google-mobile-ads` / ✅ `app.json` 플러그인(App ID·ATT 문구·SKAdNetwork)
-2. ⏳ 전면 광고 단위 발급 → `interstitialUnitId` 교체
+2. ✅ `app-ads.txt` 게시: https://yksoon.github.io/app-ads.txt (§3.5.2). 스토어의 '개발자 웹사이트'를 `https://yksoon.github.io/`로 등록해야 AdMob이 찾는다.
 3. 개발 빌드: `npx eas-cli@latest build --profile development` → **테스트 광고**가 뜨는지 확인 (Expo Go에서는 계속 Mock UI).
 4. 프로덕션 빌드: `npx eas-cli@latest build --profile production` → 실제 광고. 승인 직후에는 광고가 바로 채워지지 않을 수 있다(수 시간~수일).
-5. `app-ads.txt`를 개발자 웹사이트에 게시한다 (AdMob 콘솔 안내 참고).
+5. 스토어 게시 후 AdMob 콘솔 > 앱 > app-ads.txt에서 인증 상태 확인 (최대 24시간). 내용: `google.com, pub-9266769830924125, DIRECT, f08c47fec0942fa0` — 도메인 루트만 인정된다.
 6. ⚠️ 프로덕션 빌드를 내 기기에서 테스트할 때는 실제 광고를 반복 노출·클릭하지 않는다. 필요하면 AdMob 콘솔에 테스트 기기를 등록한다.
 
 ### 4.2 쿠팡 파트너스 하이브리드 연결 — `src/utils/affiliate.ts`
@@ -323,7 +335,7 @@ export interface ConsumableItem {
 - 생활 48종에서: 로봇청소기 물걸레·먼지봉투, 다이슨 필터, 가습기 심지, 비데 노즐, 네스프레소, 돌체구스토, 구강세정기 팁, 린스, 팬티라이너, 탐폰, 입는 생리대, 컬러렌즈, 한달 렌즈, 덴탈 마스크, 락스, 욕실 세정제, 각티슈, 식기세척기 린스, 캡슐 세제, 종량제 봉투, 음식물 쓰레기봉투, 위생백, 주방 랩, 일회용 위생장갑, 니트릴 장갑, AA·AAA 건전지, 형광등, 차량용 방향제, 섬유 탈취제, 디퓨저 리필, 모기 기피제, 프린터 토너, 두부 모래, 벤토나이트 모래
 - 브랜드 슬롯(질레트·도루코·리뉴)은 `'질레트 면도날'`처럼 품목명과 같이 쓰면 길이가 같아 상위 슬롯이 이기므로 `질레트면도날` 같은 결합 키워드를 함께 둔다. 새 세부 슬롯을 만들면 상위 슬롯에서 해당 키워드를 빼고 경계 사례를 다시 확인한다.
 
-- `DEFAULT_KEYWORD_LINKS`(키워드 → 링크)는 위 슬롯에서 파생된다. 원격 Gist `keywordLinks`의 기본값이다.
+- `DEFAULT_KEYWORD_LINKS`(키워드 → 링크)는 위 슬롯에서 파생된다. 원격 설정 `keywordLinks`의 기본값이다.
 - 매칭 순서: 품목명을 **공백 제거 + 소문자**로 정규화한다 → 품목명에 키워드가 **포함**된 후보를 모은다 → 그 슬롯의 제외 키워드에 걸린 후보는 뺀다 → **priority 높은 순, 같으면 더 긴 키워드 순**으로 하나를 고른다.
   - **카테고리 보정 (`CATEGORY_MATCH_PREFIX`):** 품목 카테고리가 `자동차`면 품목명 앞에 `차량용`을 붙여 매칭한다. 예) 카테고리 자동차 + `'에어컨 필터'` → 차량용 에어컨 필터, `'방향제'` → 차량용 방향제, `'배터리'` → 자동차 배터리. 다른 카테고리는 이름만 본다.
   - 추가 품목: 미닉스 필터(`ixcJD4nCjQ`, 미닉스·미닉스필터 — 음식물처리기 필터).
@@ -341,9 +353,11 @@ export interface AffiliateConfig {
 }
 ```
 
-- **상수 위치 (`src/constants/monetization.ts`):** `COUPANG_PARTNER_ID`(`'AF6940907'`), `AFFILIATE_GIST_RAW_URL`, `AFFILIATE_LOCAL_ENABLED`, `COUPANG_PARTNER_LINK_PREFIX`, `COUPANG_APP_SEARCH_DEEPLINK`, `DEFAULT_COUPANG_HOME_LINK`, `COUPANG_PLAIN_HOME_URL`, `BLOCKED_PURCHASE_URL_PATTERNS`, `PRODUCT_LINK_SLOTS`, `DEFAULT_KEYWORD_LINKS`.
+- **상수 위치 (`src/constants/monetization.ts`):** `COUPANG_PARTNER_ID`(`'AF6940907'`), `AFFILIATE_CONFIG_URL`, `AFFILIATE_LOCAL_ENABLED`, `COUPANG_PARTNER_LINK_PREFIX`, `COUPANG_APP_SEARCH_DEEPLINK`, `DEFAULT_COUPANG_HOME_LINK`, `COUPANG_PLAIN_HOME_URL`, `BLOCKED_PURCHASE_URL_PATTERNS`, `PRODUCT_LINK_SLOTS`, `DEFAULT_KEYWORD_LINKS`.
   - 키워드 링크·홈 링크(원격 포함)는 `https://link.coupang.com/` 접두사일 때만 인정한다.
-- **원격 제어:** 원격 JSON(`AFFILIATE_GIST_RAW_URL`)에서 `isEnabled`·`keywordLinks`·`defaultHomeLink`를 가져온다.
+- **원격 제어:** 원격 JSON(`AFFILIATE_CONFIG_URL` = https://yksoon.github.io/affiliate-config.json, §3.5.2)에서 `isEnabled`·`keywordLinks`·`defaultHomeLink`를 가져온다.
+  - **캐시 우회:** `fetch(url?t=<시각>, { cache: 'no-store', headers: Cache-Control/Pragma no-cache })` — 기기 HTTP 캐시와 Pages CDN(10분) 캐시를 모두 피한다. 앱 실행당 1회만 요청한다.
+  - 값을 바꾸려면 `docs/affiliate-config.sample.json`을 고치고 `bash scripts/deploy-site.sh`로 배포한다.
   - 원격 JSON 템플릿: `docs/affiliate-config.sample.json` (111종 키워드 링크 262개 + `defaultHomeLink`). **`DEFAULT_KEYWORD_LINKS`에서 생성하므로** 슬롯을 바꾸면 샘플도 다시 생성해 동기화한다.
   - `isEnabled`·`defaultHomeLink`는 원격 값이 우선한다. `keywordLinks`는 로컬 맵에 원격 맵을 덮어써 병합한다.
   - 예전 필드(`productLinks`, `searchUrlTemplate`, `partnerTag`)는 무시한다. 캐시에는 원격 원본 JSON을 저장한다.
@@ -371,7 +385,7 @@ reset-day-app/
 │   ├── types/
 │   │   └── consumable.ts             # ConsumableItem, ConsumableCategory
 │   ├── constants/
-│   │   ├── monetization.ts           # 쿠팡 파트너스 ID·Gist URL·키워드 링크 슬롯 + ADMOB_CONFIG
+│   │   ├── monetization.ts           # 쿠팡 파트너스 ID·원격 설정 URL·키워드 링크 슬롯 + ADMOB_CONFIG
 │   │   ├── theme.ts                  # 디자인 토큰 (colors, spacing, radius, fontSize, shadow) + useAppTheme(테마 설정 반영)
 │   │   ├── presets.ts                # 추천 프리셋 8종 + 빠른 주기 선택값
 │   │   └── icons.ts                  # 아이콘 키 → lucide 컴포넌트 맵
@@ -398,7 +412,7 @@ reset-day-app/
 │       ├── GlassToggle.tsx           # 섹션 헤더용 컴팩트 유리 토글 (임박순 | 카테고리별)
 │       ├── CategorySectionHeader.tsx # 카테고리별 보기 섹션 헤더 (접기/펴기)
 │       ├── MiniCalendar.tsx          # date-fns 인라인 월간 미니 달력
-│       ├── AdComponents.tsx          # AdBannerPlaceholder, InterstitialAdModal (Mock ↔ AdMob 자동 전환)
+│       ├── AdComponents.tsx          # AdBannerPlaceholder (Mock ↔ AdMob 자동 전환, 배너 전용)
 │       ├── AffiliateDisclosure.tsx   # 공정위 대가성 문구 (11px 회색)
 │       ├── GlassSurface.tsx          # Liquid Glass 공통 표면: card / clear / thick (iOS 블러 / Android 폴백)
 │       ├── LiquidGlassButton.tsx     # 원형 버튼: iOS 26+ 네이티브 GlassView / 그 외 GlassSurface 폴백
@@ -411,8 +425,10 @@ reset-day-app/
 │   └── images/                       # icon / android-icon-* / splash-icon / favicon (블루→민트 글래스 아이콘)
 ├── docs/affiliate-config.sample.json # 제휴 원격 설정 템플릿
 ├── docs/legal/                       # 법적 문서 원본 (config.json + *.template.md)
-├── docs/privacy-policy.md · terms-of-service.md · privacy.html · terms.html  # 생성물
-├── scripts/build-legal-docs.mjs      # 법적 문서 빌드 → docs/* + src/constants/legal.generated.ts
+├── docs/privacy-policy.md · terms-of-service.md · index.html · privacy.html · terms.html  # 생성물
+├── docs/app-ads.txt                  # AdMob app-ads.txt (Pages 루트로 배포)
+├── scripts/build-legal-docs.mjs      # 법적 문서·랜딩 빌드 → docs/* + src/constants/legal.generated.ts
+├── scripts/deploy-site.sh            # yksoon.github.io 배포 (HTML 3 + app-ads.txt + affiliate-config.json)
 ├── app.json                          # name: "리셋데이", slug: "reset-day-app"
 └── CLAUDE.md
 ```
@@ -435,7 +451,7 @@ graph TD
     F1 --> F2[품목 × 알림 시점 D-7/3/1/0 중 미래 시각만 후보<br/>빠른 순 최대 60개 · 설정 시각에 예약]
     F2 --> F3[새 notificationIds 일괄 store 반영]
     S1[SettingsModal 알림 설정 변경<br/>ON/OFF · 시점 · 시각] --> F
-    B --> G[affiliate: 원격 JSON fetch<br/>GitHub Gist]
+    B --> G[affiliate: 원격 JSON fetch<br/>yksoon.github.io/affiliate-config.json]
     G -->|성공| G1[AffiliateConfig 적용 + 캐시]
     G -->|실패/타임아웃| G2[로컬 폴백 isEnabled=false]
 
@@ -448,8 +464,6 @@ graph TD
     H --> L[ConsumableCard: '오늘 교체 완료']
     L --> M[lastReplacedDate=오늘 → 다음 주기 재계산<br/>전체 재예약]
     M --> C2
-    M --> N{교체 완료 누적 3회?}
-    N -->|Yes| O[InterstitialAdModal Mock 표시 → 카운터 리셋]
 
     H --> P[ConsumableCard: 구매 버튼]
     P --> P0{D-Day ≤ 3?}
@@ -521,8 +535,9 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 ## 8. 출시 전 체크리스트 (요약)
 
 - [x] AdMob 실제 앱 ID·배너 단위 ID 반영 + 패키지 설치 + `app.json` 플러그인(ATT 문구·SKAdNetwork 50개)
-- [ ] 전면 광고 단위 발급 → `ADMOB_CONFIG.interstitialUnitId` 교체 / dev·production 빌드에서 광고 노출 확인 / `app-ads.txt` 게시
-- [ ] `monetization.ts`의 `AFFILIATE_GIST_RAW_URL`에 Gist raw URL 설정 → 원격 JSON `isEnabled: false` 상태로 심사 제출 → 승인 후 `true` (원격 미설정 시 `AFFILIATE_LOCAL_ENABLED`를 `false`로)
+- [x] `app-ads.txt` 게시 (https://yksoon.github.io/app-ads.txt)
+- [ ] 스토어 '개발자 웹사이트'에 `https://yksoon.github.io/` 등록 → AdMob app-ads.txt 인증 확인 / dev·production 빌드에서 배너 노출 확인
+- [ ] `docs/affiliate-config.sample.json` `isEnabled: false` → `deploy-site.sh` 배포 후 심사 제출 → 승인 후 `true`로 재배포 (원격 미설정 시 `AFFILIATE_LOCAL_ENABLED`를 `false`로)
 - [ ] 아이폰 실기기에서 핵심 15종 단축 링크가 **모두** `applink` 차단 에러 없이 열리는지 확인 (특히 `iuh…` 8종과 생활 48종 `iw8…` — 검색 결과 기반 링크)
 - [ ] 15종 단축 링크·쿠팡 홈 단축 링크(`iuhxbjtYzs`) 경유 구매가 쿠팡 파트너스 리포트(AF6940907)에 집계되는지 확인
 - [ ] 쿠팡 앱 설치 기기: 미등록 품목이 `coupang://search`로 앱 검색 결과에 바로 열리는지 / 미설치 기기: 쿠팡 홈 단축 링크로 열리는지 확인
@@ -531,7 +546,7 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 - [ ] VPN 켠 상태(앱 트래픽 403): `coupang://search`로 우회되는지 / 쿠팡 앱 미설치 시 차단 안내가 뜨는지, 설정 모달 안내 문구가 보이는지 확인
 - [ ] 첫 iOS 빌드에서 `assets/expo.icon` 아이콘이 의도대로 렌더링되는지 확인 (Expo Go에서는 앱 아이콘이 보이지 않음)
 - [ ] 대가성 문구가 메인 푸터·상세 모달에 노출되는지 확인
-- [ ] App Store Connect·Play Console에 개인정보처리방침 URL 입력 (§3.5.1), 설정 > 약관 및 정책에서 두 문서가 열리는지 확인
+- [ ] App Store Connect·Play Console에 개인정보처리방침·지원·마케팅 URL 입력 (§3.5.2), 설정 > 약관 및 정책에서 두 문서가 열리는지 확인
 - [ ] App Privacy(iOS) / 데이터 보안(Android) 양식을 개인정보처리방침과 일치시키기 (AdMob: 기기 ID·진단·광고 데이터)
 - [ ] 새 기기 복원 시나리오에서 `rescheduleAllNotifications`로 알림이 재예약되는지 확인
 - [ ] 알림 시점 4개 + 품목 다수일 때 예약 수가 60개를 넘지 않는지 (`getAllScheduledNotificationsAsync`) 확인

@@ -5,6 +5,9 @@ import type { LegalDocument, LegalDocumentId } from '@/types/legal';
 /** 개인정보 보호책임자·문의 이메일 (docs/legal/config.json `contactEmail`) */
 export const LEGAL_CONTACT_EMAIL = "ksyong1990@gmail.com";
 
+/** 개발자 웹사이트 (GitHub Pages) */
+export const LEGAL_SITE_URL = "https://yksoon.github.io/";
+
 export const LEGAL_EFFECTIVE_DATE = "2026년 11월 9일";
 
 export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
@@ -12,7 +15,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
     "id": "privacy",
     "title": "개인정보처리방침",
     "effectiveDate": "2026년 11월 9일",
-    "publicUrl": "https://gist.github.com/yksoon/bc007131f905c0969239b78839951c2e",
+    "publicUrl": "https://yksoon.github.io/privacy.html",
     "blocks": [
       {
         "type": "paragraph",
@@ -26,7 +29,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "note",
         "inlines": [
           {
-            "text": "요약: 리셋데이는 회원가입이 없고, 이용자가 입력한 소모품 데이터를 개발자의 서버로 보내지 않습니다. 모든 데이터는 이용자의 기기 안에만 저장됩니다. 다만 광고 제공을 위해 Google AdMob이 광고 ID 등 일부 기기 정보를 자동으로 수집할 수 있습니다."
+            "text": "요약: 리셋데이는 회원가입이 없고, 이용자가 입력한 소모품 데이터를 개발자의 서버로 보내지 않습니다. 모든 데이터는 이용자의 기기 안에만 저장됩니다. 다만 화면 하단의 비맞춤형 배너 광고를 위해 Google AdMob이 일부 기기 정보를 자동으로 수집할 수 있습니다."
           }
         ]
       },
@@ -76,14 +79,6 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "inlines": [
           {
             "text": "소모품 목록: 품목명, 카테고리, 아이콘, 교체 주기, 마지막 교체일, 다음 교체일, 이용자가 직접 입력한 구매 링크"
-          }
-        ]
-      },
-      {
-        "type": "bullet",
-        "inlines": [
-          {
-            "text": "교체 이력과 관련된 값: 교체 완료 처리 횟수(전면 광고 표시 주기 계산용)"
           }
         ]
       },
@@ -158,14 +153,21 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "paragraph",
         "inlines": [
           {
-            "text": "앱은 무료로 제공되며, 앱 안에 배너 광고와 전면 광고를 보여주기 위해 Google LLC가 제공하는 "
+            "text": "앱은 무료로 제공되며, 메인 화면 목록 맨 아래에 "
+          },
+          {
+            "text": "배너 광고 1개",
+            "bold": true
+          },
+          {
+            "text": "를 보여주기 위해 Google LLC가 제공하는 "
           },
           {
             "text": "Google AdMob",
             "bold": true
           },
           {
-            "text": "을 사용합니다. 광고를 요청하고 표시하는 과정에서 아래 정보가 "
+            "text": "을 사용합니다. 전면 광고나 보상형 광고는 사용하지 않습니다. 광고를 요청하고 표시하는 과정에서 아래 정보가 "
           },
           {
             "text": "Google에 의해 자동으로 수집·이용",
@@ -236,14 +238,14 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "paragraph",
         "inlines": [
           {
-            "text": "앱은 기본적으로 "
+            "text": "앱은 "
           },
           {
-            "text": "맞춤형이 아닌(비개인화) 광고",
+            "text": "맞춤형이 아닌(비개인화) 광고만",
             "bold": true
           },
           {
-            "text": "를 요청합니다. 향후 맞춤형 광고를 도입하는 경우에는 사전에 동의를 받고 이 방침을 변경하여 알려드립니다."
+            "text": " 요청합니다. 이용자의 관심사나 다른 앱·웹사이트 이용 기록에 기반한 맞춤형 광고를 보여주지 않으며, iOS의 '앱 추적 투명성(ATT)' 권한도 요청하지 않으므로 iOS에서는 광고 식별자(IDFA)에 접근하지 않습니다. 다만 비맞춤형 광고도 광고 노출 횟수 제한, 부정 클릭 방지, 성과 집계를 위해 위 정보 중 일부가 이용될 수 있습니다. 향후 맞춤형 광고를 도입하는 경우에는 사전에 동의를 받고 이 방침을 변경하여 알려드립니다."
           }
         ]
       },
@@ -316,7 +318,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "bullet",
         "inlines": [
           {
-            "text": "iPhone·iPad: 설정 > 개인정보 보호 및 보안 > 추적 에서 \"앱이 추적을 요청하도록 허용\"을 끄면 앱이 광고 식별자(IDFA)에 접근할 수 없습니다."
+            "text": "iPhone·iPad: 리셋데이는 추적 권한을 요청하지 않습니다. 설정 > 개인정보 보호 및 보안 > 추적 에서 \"앱이 추적을 요청하도록 허용\"을 끄면 모든 앱의 광고 식별자(IDFA) 접근을 막을 수 있습니다."
           }
         ]
       },
@@ -581,7 +583,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
     "id": "terms",
     "title": "서비스 이용약관",
     "effectiveDate": "2026년 11월 9일",
-    "publicUrl": "https://gist.github.com/yksoon/851b97a93ee956b3f23dd9f611f286ce",
+    "publicUrl": "https://yksoon.github.io/terms.html",
     "blocks": [
       {
         "type": "heading",
@@ -752,7 +754,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "bullet",
         "inlines": [
           {
-            "text": "개발자는 서비스 운영을 위해 앱 안에 Google AdMob 등 제3자의 광고를 게재할 수 있습니다."
+            "text": "개발자는 서비스 운영을 위해 앱 화면 하단에 Google AdMob의 배너 광고(비맞춤형)를 게재합니다."
           }
         ]
       },

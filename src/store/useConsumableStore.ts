@@ -10,15 +10,14 @@ import { rescheduleAllNotifications } from '@/utils/notifications';
 import { selectNotificationPreferences, useSettingsStore } from './useSettingsStore';
 
 export const STORAGE_KEY = 'reset-day-storage';
-/** v2: 품목 알림 ID 단일(notificationId) → 다중(notificationIds) */
-export const STORAGE_VERSION = 2;
-/** '오늘 교체 완료' 누적 N회마다 전면 광고 */
-export const INTERSTITIAL_TRIGGER_COUNT = 3;
+/**
+ * v2: 품목 알림 ID 단일(notificationId) → 다중(notificationIds)
+ * v3: 전면 광고 제거 → '오늘 교체 완료' 누적 카운터(replaceCount) 삭제
+ */
+export const STORAGE_VERSION = 3;
 
 interface PersistedState {
   items: ConsumableItem[];
-  /** 전면 광고용 '오늘 교체 완료' 누적 카운터 */
-  replaceCount: number;
 }
 
 interface ConsumableState extends PersistedState {
@@ -27,8 +26,8 @@ interface ConsumableState extends PersistedState {
   addFromPreset: (preset: ConsumablePreset) => Promise<ConsumableItem>;
   updateItem: (id: string, draft: ConsumableDraft) => Promise<void>;
   removeItem: (id: string) => Promise<void>;
-  /** 교체 완료 처리. 전면 광고를 띄워야 하면 showInterstitial: true */
-  markReplacedToday: (id: string) => Promise<{ showInterstitial: boolean }>;
+  /** 교체 완료 처리: 마지막 교체일 = 오늘 → 다음 주기 재계산 */
+  markReplacedToday: (id: string) => Promise<void>;
   /** 백업 복원: 전체 덮어쓰기 후 알림 일괄 재예약 */
   importItems: (items: ConsumableItem[]) => Promise<void>;
   /**
@@ -80,7 +79,6 @@ export const useConsumableStore = create<ConsumableState>()(
 
       return {
         items: [],
-        replaceCount: 0,
         hasHydrated: false,
 
         addItem,
@@ -113,23 +111,17 @@ export const useConsumableStore = create<ConsumableState>()(
 
         markReplacedToday: async (id) => {
           const previous = get().items.find((item) => item.id === id);
-          if (!previous) return { showInterstitial: false };
+          if (!previous) return;
 
           const updated = buildItem(
             { ...itemToDraft(previous), lastReplacedDate: todayString() },
             id,
             previous.notificationIds,
           );
-          const nextCount = get().replaceCount + 1;
-          const showInterstitial = nextCount >= INTERSTITIAL_TRIGGER_COUNT;
-
           set((state) => ({
             items: state.items.map((item) => (item.id === id ? updated : item)),
-            replaceCount: showInterstitial ? 0 : nextCount,
           }));
-
           await resync();
-          return { showInterstitial };
         },
 
         importItems: async (items) => {
@@ -146,14 +138,13 @@ export const useConsumableStore = create<ConsumableState>()(
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state): PersistedState => ({
         items: state.items,
-        replaceCount: state.replaceCount,
       }),
       migrate: (persistedState) => {
         // v1 → v2: notificationId(단일) → notificationIds(다중). 필드별로 검증·보정한다.
+        // v2 → v3: replaceCount는 버린다 (items만 남김).
         const state = (persistedState ?? {}) as Partial<PersistedState>;
         return {
           items: Array.isArray(state.items) ? state.items.map(migrateItem) : [],
-          replaceCount: typeof state.replaceCount === 'number' ? state.replaceCount : 0,
         };
       },
       onRehydrateStorage: () => (_state, error) => {

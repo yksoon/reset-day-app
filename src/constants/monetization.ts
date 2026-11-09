@@ -16,16 +16,14 @@ import type { ConsumableCategory } from '@/types/consumable';
 export const COUPANG_PARTNER_ID = 'AF6940907';
 
 /**
- * 제휴 링크 원격 제어 JSON (GitHub Gist raw URL).
+ * 제휴 링크 원격 제어 JSON (GitHub Pages — 저장소 `yksoon/yksoon.github.io` 루트의 `affiliate-config.json`).
  * 비워두면 원격 fetch 없이 아래 로컬 폴백만 사용한다.
- * commit 해시 없는 고정 raw URL이라 Gist를 수정하면 항상 최신 버전을 읽는다.
  *
- * - 관리(웹 편집): https://gist.github.com/yksoon/458a82ba6964f1704dfca01ae9b436b2
- * - 원격 JSON 형식: `docs/affiliate-config.sample.json` (그대로 Gist에 올리면 된다)
+ * - 원본: `docs/affiliate-config.sample.json` → `scripts/deploy-site.sh`로 Pages 저장소에 복사·push
  * - 원격(또는 마지막 성공 캐시) 값은 항상 로컬 값보다 우선한다 → 심사 중 `isEnabled: false`.
+ * - GitHub Pages CDN은 약 10분 캐시하므로 fetch 때 캐시를 우회한다 (`affiliate.ts` `fetchRemoteConfig`).
  */
-export const AFFILIATE_GIST_RAW_URL =
-  'https://gist.githubusercontent.com/yksoon/458a82ba6964f1704dfca01ae9b436b2/raw/affiliate-config.sample.json';
+export const AFFILIATE_CONFIG_URL = 'https://yksoon.github.io/affiliate-config.json';
 
 /** 원격 설정 fetch 타임아웃 (실패해도 앱 사용을 막지 않는다) */
 export const AFFILIATE_FETCH_TIMEOUT_MS = 4000;
@@ -498,7 +496,7 @@ export const CATEGORY_MATCH_PREFIX: Readonly<Partial<Record<ConsumableCategory, 
 };
 
 /**
- * 키워드 → 공식 단축 링크 (위 111개 슬롯에서 파생, 원격 Gist `keywordLinks`의 기본값).
+ * 키워드 → 공식 단축 링크 (위 111개 슬롯에서 파생, 원격 설정 `keywordLinks`의 기본값).
  * 원격 `keywordLinks`가 있으면 이 맵에 덮어써 병합된다 (같은 키워드는 원격 값 우선).
  */
 export const DEFAULT_KEYWORD_LINKS: Readonly<Record<string, string>> = Object.fromEntries(
@@ -515,7 +513,6 @@ export const DEFAULT_KEYWORD_LINKS: Readonly<Record<string, string>> = Object.fr
  */
 export const ADMOB_TEST_UNIT_IDS = {
   banner: { ios: 'ca-app-pub-3940256099942544/2934735716', android: 'ca-app-pub-3940256099942544/6300978111' },
-  interstitial: { ios: 'ca-app-pub-3940256099942544/4411468910', android: 'ca-app-pub-3940256099942544/1033173712' },
 } as const;
 
 /**
@@ -525,12 +522,12 @@ export const ADMOB_TEST_UNIT_IDS = {
  *   `app.json`의 `react-native-google-mobile-ads` 플러그인(iosAppId/androidAppId)에 **같은 값**이 들어 있어야 한다.
  * - 단위 ID(`/`)는 프로덕션(`!__DEV__`)에서만 쓴다. 개발 중(`__DEV__`)에는 무조건 Google 테스트 ID
  *   (무효 트래픽으로 인한 계정 정지 방지 — `getAdUnitId`).
- * - 단위 ID가 `null`이면 프로덕션에서 그 형식의 광고를 요청하지 않는다 (전면 광고는 바로 닫힘).
+ * - 광고는 메인 리스트 하단 배너 하나만 쓴다 (전면 광고 없음). 비맞춤형 요청을 유지한다.
  *
  * 전환 절차 전체는 CLAUDE.md §4.1 'AdMob 실광고 전환 가이드' 참고.
  */
 export const ADMOB_CONFIG = {
-  /** 맞춤형 광고 미사용 (ATT·동의(UMP) 흐름을 붙이기 전까지 안전한 기본값) */
+  /** 비맞춤형 광고만 요청 (ATT 권한 요청·UMP 동의 흐름 없음 — 개인정보처리방침과 일치) */
   requestNonPersonalizedAdsOnly: true,
   appId: {
     ios: 'ca-app-pub-9266769830924125~3005723586',
@@ -540,11 +537,4 @@ export const ADMOB_CONFIG = {
     ios: 'ca-app-pub-9266769830924125/1299986179',
     android: 'ca-app-pub-9266769830924125/3814468879',
   },
-  interstitialUnitId: {
-    // TODO(출시): AdMob 콘솔에서 전면 광고 단위를 만들면 실제 ID로 교체 (그 전까지 프로덕션 전면 광고 없음)
-    ios: null,
-    android: null,
-  } as { ios: string | null; android: string | null },
-  /** 전면 광고 로드 대기 최대 시간. 넘으면 광고 없이 조용히 닫는다 */
-  interstitialLoadTimeoutMs: 8000,
 } as const;

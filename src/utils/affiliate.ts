@@ -5,7 +5,7 @@ import { Alert } from 'react-native';
 
 import {
   AFFILIATE_FETCH_TIMEOUT_MS,
-  AFFILIATE_GIST_RAW_URL,
+  AFFILIATE_CONFIG_URL,
   AFFILIATE_LINK_RESOLVE_CACHE_MS,
   AFFILIATE_LINK_RESOLVE_TIMEOUT_MS,
   AFFILIATE_LOCAL_ENABLED,
@@ -141,13 +141,16 @@ async function readCachedConfig(): Promise<AffiliateConfig | null> {
 }
 
 async function fetchRemoteConfig(): Promise<{ raw: unknown; config: AffiliateConfig } | null> {
-  if (!AFFILIATE_GIST_RAW_URL) return null;
+  if (!AFFILIATE_CONFIG_URL) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AFFILIATE_FETCH_TIMEOUT_MS);
   try {
-    const response = await fetch(AFFILIATE_GIST_RAW_URL, {
+    // 캐시 우회: 기기 HTTP 캐시(no-store + 헤더) + GitHub Pages CDN(요청마다 다른 쿼리)
+    const url = `${AFFILIATE_CONFIG_URL}?t=${Date.now()}`;
+    const response = await fetch(url, {
       signal: controller.signal,
-      headers: { 'Cache-Control': 'no-cache' },
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
     });
     if (!response.ok) return null;
     const raw: unknown = await response.json();

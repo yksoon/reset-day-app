@@ -32,21 +32,11 @@ export interface BannerAdProps {
   onAdFailedToLoad?: (error: unknown) => void;
 }
 
-export interface InterstitialAdInstance {
-  load: () => void;
-  show: () => Promise<void>;
-  addAdEventListener: (type: string, listener: (payload?: unknown) => void) => () => void;
-}
-
 interface GoogleMobileAdsModule {
   default: () => { initialize: () => Promise<unknown> };
   BannerAd: ComponentType<BannerAdProps>;
   BannerAdSize: { BANNER: string };
-  InterstitialAd: {
-    createForAdRequest: (unitId: string, options?: AdRequestOptions) => InterstitialAdInstance;
-  };
-  AdEventType: { LOADED: string; CLOSED: string; ERROR: string };
-  TestIds: { BANNER: string; INTERSTITIAL: string };
+  TestIds: { BANNER: string };
 }
 
 /** react-native-google-mobile-ads의 네이티브 모듈 이름 */
@@ -70,23 +60,19 @@ export const googleMobileAds: GoogleMobileAdsModule | null = loadGoogleMobileAds
 
 export const isNativeAdsAvailable = googleMobileAds !== null;
 
-export type AdFormat = 'banner' | 'interstitial';
+export type AdFormat = 'banner';
 
 /**
- * 광고 단위 ID.
+ * 광고 단위 ID (현재 하단 배너만 사용).
  * - 개발 중(`__DEV__`): **무조건** Google 테스트 ID (`TestIds`, 모듈이 없으면 같은 값의 상수) — 무효 트래픽 방지.
- * - 프로덕션: 플랫폼별 실제 단위 ID. 아직 발급받지 않은 형식이면 null → 광고를 요청하지 않는다.
+ * - 프로덕션: 플랫폼별 실제 단위 ID. 비어 있으면 null → 광고를 요청하지 않는다.
  */
 export function getAdUnitId(format: AdFormat): string | null {
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
   if (__DEV__) {
-    if (googleMobileAds) {
-      return format === 'banner' ? googleMobileAds.TestIds.BANNER : googleMobileAds.TestIds.INTERSTITIAL;
-    }
-    return ADMOB_TEST_UNIT_IDS[format][platform];
+    return googleMobileAds ? googleMobileAds.TestIds.BANNER : ADMOB_TEST_UNIT_IDS[format][platform];
   }
-  const ids = format === 'banner' ? ADMOB_CONFIG.bannerUnitId : ADMOB_CONFIG.interstitialUnitId;
-  return ids[platform];
+  return ADMOB_CONFIG.bannerUnitId[platform] || null;
 }
 
 export const AD_REQUEST_OPTIONS: AdRequestOptions = {

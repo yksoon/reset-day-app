@@ -2,7 +2,7 @@ import { Check, Plus, Settings } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { AdBannerPlaceholder, InterstitialAdModal } from '@/components/AdComponents';
+import { AdBannerPlaceholder } from '@/components/AdComponents';
 import { AffiliateDisclosure } from '@/components/AffiliateDisclosure';
 import { AmbientBackground } from '@/components/AmbientBackground';
 import { CategorySectionHeader } from '@/components/CategorySectionHeader';
@@ -21,7 +21,6 @@ import {
   fontWeight,
   glass,
   layout,
-  motion,
   radius,
   spacing,
   useAppTheme,
@@ -83,7 +82,6 @@ export default function HomeScreen() {
   const [formVisible, setFormVisible] = useState(false);
   const [formTarget, setFormTarget] = useState<ConsumableItem | null>(null);
   const [settingsVisible, setSettingsVisible] = useState(false);
-  const [interstitialVisible, setInterstitialVisible] = useState(false);
 
   const listViewMode = useSettingsStore((state) => state.listViewMode);
   const setListViewMode = useSettingsStore((state) => state.setListViewMode);
@@ -185,13 +183,7 @@ export default function HomeScreen() {
         { text: '취소', style: 'cancel' },
         {
           text: '교체 완료',
-          onPress: async () => {
-            const { showInterstitial } = await markReplacedToday(item.id);
-            // Alert가 완전히 닫힌 뒤 모달을 띄운다 (iOS 연속 표시 무시 방지)
-            if (showInterstitial) {
-              setTimeout(() => setInterstitialVisible(true), motion.modalTransitionMs);
-            }
-          },
+          onPress: () => void markReplacedToday(item.id),
         },
       ],
     );
@@ -456,9 +448,6 @@ export default function HomeScreen() {
       ) : null}
       {settingsVisible ? (
         <SettingsModal visible onClose={() => setSettingsVisible(false)} />
-      ) : null}
-      {interstitialVisible ? (
-        <InterstitialAdModal visible onClose={() => setInterstitialVisible(false)} />
       ) : null}
     </View>
   );
