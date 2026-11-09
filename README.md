@@ -188,7 +188,7 @@ docs/affiliate-config.sample.json  # 제휴 원격 설정 템플릿
 - **키워드 매칭 규칙** — 품목명을 공백 제거·소문자로 정규화한 뒤 포함된 키워드 중 priority → 긴 키워드 순으로 고릅니다. 카테고리가 `자동차`이면 `차량용`을 붙여 매칭합니다. `필터`·`오일`처럼 한 단어 일반 명사는 단독 키워드로 넣지 않습니다.
 - **AdMob** — 앱 ID는 `ADMOB_CONFIG.appId`와 `app.json` 플러그인(`iosAppId`/`androidAppId`) 두 곳에 같은 값으로 들어 있습니다. SKAdNetwork 50개도 플러그인에서 설정합니다. ATT는 쓰지 않으므로 추적 권한 문구를 넣지 않습니다(심사 반려 방지). 자세한 내용은 [`CLAUDE.md` §4.1](./CLAUDE.md)을 참고하세요.
 
-> ⚠️ 원격 설정·로컬 폴백 모두 실기기 테스트를 위해 `isEnabled: true`입니다. **스토어 심사 제출 직전에만** `docs/affiliate-config.sample.json`을 `false`로 바꾸고 `bash scripts/deploy-site.sh`를 실행하세요 (절차: `CLAUDE.md` §8).
+> 🚨 `isEnabled`는 **비상용 킬스위치**입니다. 평소와 스토어 심사 제출 시 모두 `true`로 둡니다(실물 상품 외부 구매 링크는 허용되는 기능이라 심사용으로 끄지 않습니다). 쿠팡 링크 장애나 파트너스 정책 변경 같은 긴급 상황에만 `docs/affiliate-config.sample.json`을 `false`로 바꾸고 `bash scripts/deploy-site.sh`를 실행하면, 앱 재빌드 없이 일반 쿠팡 검색으로 전환됩니다 (절차: `CLAUDE.md` §8).
 
 ---
 
@@ -199,7 +199,7 @@ docs/affiliate-config.sample.json  # 제휴 원격 설정 템플릿
 - [x] AdMob 실제 앱·배너 ID 반영 (패키지 + 플러그인)
 - [x] `app-ads.txt` 게시 (https://yksoon.github.io/app-ads.txt)
 - [ ] 스토어 개발자 웹사이트 등록 → AdMob app-ads.txt 인증 · 빌드에서 배너 노출 확인
-- [ ] 심사 제출 직전 원격 `isEnabled: false` 배포 → 승인 후 `true` 재배포
+- [ ] 제휴 원격 설정 `isEnabled: true` 상태 그대로 심사 제출 (킬스위치는 비상시에만)
 - [ ] 아이폰 실기기에서 단축 링크가 `applink` 차단 에러 없이 열리는지 확인 (특히 검색 결과 기반 `iuh…`·`iw8…` 링크)
 - [ ] 단축 링크·추출 딥링크·`coupang://search` 경유 구매가 파트너스 리포트에 집계되는지 확인
 - [ ] 쿠팡 앱 종료 + iCloud 비공개 릴레이 ON 상태에서 Safari 없이 쿠팡 앱이 열리는지 확인

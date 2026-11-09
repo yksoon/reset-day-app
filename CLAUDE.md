@@ -279,7 +279,7 @@ export interface ConsumableItem {
    1. `Clipboard.setStringAsync(item.name)`으로 품목명을 **조용히** 복사한다 (Alert 없음, 실패해도 무시).
    2. 쿠팡 앱 검색 딥링크 `coupang://search?q=${encodeURIComponent(item.name)}`를 `Linking.openURL`로 연다.
    3. 앱이 없어 실패(catch)할 때만 `defaultHomeLink`(기본 `DEFAULT_COUPANG_HOME_LINK` = `https://link.coupang.com/a/iuhxbjtYzs`)를 연다.
-- **제휴 OFF(`isEnabled: false`, 심사 중):** 2순위를 건너뛰고 같은 딥링크를 시도한다. 실패하면 트래킹 없는 `COUPANG_PLAIN_HOME_URL`(`https://www.coupang.com/`)을 연다.
+- **제휴 OFF(`isEnabled: false`, 비상용 킬스위치 작동 시):** 2순위를 건너뛰고 같은 딥링크를 시도한다. 실패하면 트래킹 없는 `COUPANG_PLAIN_HOME_URL`(`https://www.coupang.com/`)을 연다.
 - `canOpenURL`은 쓰지 않는다 (iOS는 `LSApplicationQueriesSchemes` 등록이 필요하고 Expo Go에서는 불가).
 - 모든 경로가 실패했을 때만 '링크를 열 수 없어요' Alert를 띄운다 (`openPurchaseLink`가 처리, 화면은 호출만).
 
@@ -362,7 +362,10 @@ export interface AffiliateConfig {
   - `isEnabled`·`defaultHomeLink`는 원격 값이 우선한다. `keywordLinks`는 로컬 맵에 원격 맵을 덮어써 병합한다.
   - 예전 필드(`productLinks`, `searchUrlTemplate`, `partnerTag`)는 무시한다. 캐시에는 원격 원본 JSON을 저장한다.
   - 타임아웃 적용, 실패 시 **로컬 폴백 설정** 사용. 원격 설정 실패가 앱 사용을 막아서는 안 된다.
-  - ⚠️ 원격(`docs/affiliate-config.sample.json`)·로컬 폴백 모두 **출시 직전까지 실기기 테스트용으로 `isEnabled: true`를 유지**한다. 심사 제출 직전에만 원격을 `false`로 배포한다 (§8 체크리스트).
+  - **`isEnabled`는 비상용 킬스위치(Kill Switch)다 — 평소·스토어 심사 제출 시 모두 `true`.**
+    - 실물 상품 외부 구매 링크(쿠팡 파트너스)는 유틸리티 앱에서 허용되는 기능이므로, 심사 때만 껐다가 승인 후 켜지 않는다. 심사 중과 출시 후 동작이 다르면 오히려 오해(Guideline 2.3.1 '숨겨진 기능')를 살 수 있다.
+    - `false`로 바꾸는 경우는 **쿠팡 링크 장애**(단축 링크 차단·리다이렉트 오류 다발)나 **쿠팡 파트너스 정책 변경** 등 긴급 상황뿐이다. 이때 매칭 링크를 건너뛰고 일반 쿠팡 앱 검색 → 트래킹 없는 쿠팡 홈으로 전환된다.
+    - 원격 값이 로컬보다 우선하므로 앱 재빌드 없이 즉시 전환된다. 로컬 폴백 `AFFILIATE_LOCAL_ENABLED`도 `true`로 둔다.
 - **동적 버튼 UX:**
   - 기본: 일반 톤 구매 버튼.
   - **D-3 이하(지난 경우 포함)**: 주황/빨간색 강조 + 문구 `[⚡ 최저가로 로켓배송 받기]`.
@@ -453,7 +456,7 @@ graph TD
     S1[SettingsModal 알림 설정 변경<br/>ON/OFF · 시점 · 시각] --> F
     B --> G[affiliate: 원격 JSON fetch<br/>yksoon.github.io/affiliate-config.json]
     G -->|성공| G1[AffiliateConfig 적용 + 캐시]
-    G -->|실패/타임아웃| G2[로컬 폴백 isEnabled=false]
+    G -->|실패/타임아웃| G2[마지막 성공 캐시 → 없으면 로컬 폴백<br/>AFFILIATE_LOCAL_ENABLED=true]
 
     D -->|Yes| H[src/app/index.tsx 메인 리스트]
     H --> I[프리셋 원터치 추가 / ItemFormModal]
@@ -537,13 +540,15 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 - [x] AdMob 실제 앱 ID·배너 단위 ID 반영 + 패키지 설치 + `app.json` 플러그인(SKAdNetwork 50개, ATT 문구 제거)
 - [x] `app-ads.txt` 게시 (https://yksoon.github.io/app-ads.txt)
 - [ ] 스토어 '개발자 웹사이트'에 `https://yksoon.github.io/` 등록 → AdMob app-ads.txt 인증 확인 / dev·production 빌드에서 배너 노출 확인
-- [ ] **🚩 제휴 링크 OFF — 스토어 심사 제출 '직전'에만 (그 전까지는 실기기 테스트를 위해 `true` 유지):**
-  1. `docs/affiliate-config.sample.json`의 `"isEnabled": true` → `false`
-  2. `bash scripts/deploy-site.sh "chore: 심사용 제휴 OFF"` 실행
-  3. `curl -s "https://yksoon.github.io/affiliate-config.json?t=$(date +%s)" | grep isEnabled`로 `false` 반영 확인 (Pages 반영 1~2분)
-  4. 심사 제출 → **승인 후** 다시 `true`로 바꾸고 `deploy-site.sh` 재배포
-  - 원격 값이 로컬 값보다 우선하므로 앱 재빌드는 필요 없다. 원격 fetch가 실패하고 캐시도 없는 첫 실행까지 막으려면 `AFFILIATE_LOCAL_ENABLED`도 `false`로 바꿔 빌드한다(선택).
-  - ⚠️ 원격을 `false`로 바꾸면 이미 설치된 모든 기기(내 테스트 기기 포함)에도 즉시 적용된다.
+- [ ] 제휴 설정은 **`isEnabled: true` 그대로 심사 제출**한다 (심사용으로 끄지 않는다 — §4.2 킬스위치). 제출 전 `curl -s "https://yksoon.github.io/affiliate-config.json?t=$(date +%s)" | grep isEnabled`로 `true` 확인.
+
+#### 🚨 비상용 킬스위치 — 쿠팡 링크 장애·정책 변경 시에만
+1. `docs/affiliate-config.sample.json`의 `"isEnabled": true` → `false`
+2. `bash scripts/deploy-site.sh "chore: 제휴 킬스위치 ON (<사유>)"` 실행
+3. `curl -s "https://yksoon.github.io/affiliate-config.json?t=$(date +%s)" | grep isEnabled`로 `false` 반영 확인 (Pages 반영 1~2분)
+4. 문제가 해결되면 `true`로 되돌리고 `deploy-site.sh` 재배포
+- 원격 값이 로컬보다 우선하므로 앱 재빌드는 필요 없고, 이미 설치된 모든 기기에 다음 앱 실행 때 적용된다.
+- 끄는 동안 매칭 링크 대신 쿠팡 앱 검색 → 트래킹 없는 쿠팡 홈이 열리며, 파트너스 수익은 발생하지 않는다.
 - [ ] 아이폰 실기기에서 핵심 15종 단축 링크가 **모두** `applink` 차단 에러 없이 열리는지 확인 (특히 `iuh…` 8종과 생활 48종 `iw8…` — 검색 결과 기반 링크)
 - [ ] 15종 단축 링크·쿠팡 홈 단축 링크(`iuhxbjtYzs`) 경유 구매가 쿠팡 파트너스 리포트(AF6940907)에 집계되는지 확인
 - [ ] 쿠팡 앱 설치 기기: 미등록 품목이 `coupang://search`로 앱 검색 결과에 바로 열리는지 / 미설치 기기: 쿠팡 홈 단축 링크로 열리는지 확인

@@ -20,7 +20,8 @@ export const COUPANG_PARTNER_ID = 'AF6940907';
  * 비워두면 원격 fetch 없이 아래 로컬 폴백만 사용한다.
  *
  * - 원본: `docs/affiliate-config.sample.json` → `scripts/deploy-site.sh`로 Pages 저장소에 복사·push
- * - 원격(또는 마지막 성공 캐시) 값은 항상 로컬 값보다 우선한다 → 심사 중 `isEnabled: false`.
+ * - 원격(또는 마지막 성공 캐시) 값은 항상 로컬 값보다 우선한다.
+ *   `isEnabled`는 비상용 킬스위치 — 쿠팡 링크 장애·정책 변경 시에만 원격으로 false (심사 때도 true 유지).
  * - GitHub Pages CDN은 약 10분 캐시하므로 fetch 때 캐시를 우회한다 (`affiliate.ts` `fetchRemoteConfig`).
  */
 export const AFFILIATE_CONFIG_URL = 'https://yksoon.github.io/affiliate-config.json';
@@ -29,9 +30,8 @@ export const AFFILIATE_CONFIG_URL = 'https://yksoon.github.io/affiliate-config.j
 export const AFFILIATE_FETCH_TIMEOUT_MS = 4000;
 
 /**
- * 원격 설정이 없을 때 쓰는 로컬 폴백의 제휴 활성화 여부.
- * ⚠️ 현재 실기기 테스트를 위해 true. 스토어 심사 제출 전에는
- *    원격 JSON에서 false를 내려주거나(권장), 이 값을 false로 바꾼다.
+ * 원격 설정·캐시가 모두 없을 때 쓰는 로컬 폴백의 제휴 활성화 여부. 항상 true로 둔다.
+ * 긴급 차단은 원격 `isEnabled: false`(킬스위치)로 한다 — 재빌드 없이 즉시 적용.
  */
 export const AFFILIATE_LOCAL_ENABLED = true;
 
@@ -59,7 +59,7 @@ export const COUPANG_APP_SEARCH_DEEPLINK = 'coupang://search?q={query}';
 export const DEFAULT_COUPANG_HOME_LINK = 'https://link.coupang.com/a/iuhxbjtYzs';
 
 /**
- * 제휴가 꺼져 있을 때(스토어 심사 중 등) 딥링크 실패 시 여는 트래킹 없는 쿠팡 홈.
+ * 제휴가 꺼져 있을 때(비상용 킬스위치 작동 시) 딥링크 실패 시 여는 트래킹 없는 쿠팡 홈.
  * 검색 쿼리가 없는 홈 주소라 리다이렉트 인코딩 문제와 무관하다.
  */
 export const COUPANG_PLAIN_HOME_URL = 'https://www.coupang.com/';
