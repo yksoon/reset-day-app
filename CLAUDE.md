@@ -518,7 +518,9 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 ### EAS 빌드 메모
 - `eas.json`의 preview 프로필은 `distribution: internal` + `channel: preview`이고, Android는 `buildType: apk`(바로 설치)다. production 프로필은 `autoIncrement` + `appVersionSource: remote`다.
 - iOS 내부 배포(ad hoc)에는 유료 Apple Developer 계정이 필요하다. 설치할 아이폰은 `device:create`로 먼저 등록하고 빌드해야 한다 (등록 후 추가한 기기는 재빌드 필요).
-- 첫 빌드 때 `ios.bundleIdentifier` / `android.package`가 없으면 EAS가 물어보고 `app.json`에 기록한다. **스토어 출시 후에는 바꿀 수 없으니** 신중히 정한다.
+- `ios.bundleIdentifier` / `android.package` = **`com.yksoon.resetday`** (2026-11-09 확정). **스토어 출시 후에는 바꿀 수 없으니** 절대 바꾸지 않는다.
+- `ios.config.usesNonExemptEncryption: false` → 수출 규정 질문 자동 처리 (HTTPS만 사용).
+- Android 권한: `android.permissions: []` + `blockedPermissions`(저장소 읽기/쓰기·`SYSTEM_ALERT_WINDOW`·카메라·마이크·위치)로 템플릿 기본 권한을 제거한다. 남는 권한은 `INTERNET`·`VIBRATE` + 라이브러리 병합분(알림 `POST_NOTIFICATIONS`·`RECEIVE_BOOT_COMPLETED`, AdMob `AD_ID`·`ACCESS_NETWORK_STATE`). 새 기능이 권한을 요구하면 여기서 확인하고 개인정보처리방침도 고친다.
 - development/preview/production 빌드에는 `react-native-google-mobile-ads`가 포함되어 실제 AdMob이 동작한다 (`__DEV__` 빌드는 테스트 광고, 릴리스 빌드는 실제 광고 — §4.1). Expo Go에서만 Mock UI.
 
 ### graphify 메모
