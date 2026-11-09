@@ -8,15 +8,18 @@ import {
   ClipboardPaste,
   Clock,
   Copy,
+  FileText,
   Info,
   Moon,
   Share2,
+  ShieldCheck,
   Smartphone,
   Sun,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { LEGAL_CONTACT_EMAIL, LEGAL_DOCUMENTS } from '@/constants/legal.generated';
 import {
   fontSize,
   fontWeight,
@@ -28,6 +31,7 @@ import {
 } from '@/constants/theme';
 import { useConsumableStore } from '@/store/useConsumableStore';
 import { useSettingsStore, type ThemeMode } from '@/store/useSettingsStore';
+import type { LegalDocumentId } from '@/types/legal';
 import { PRIVATE_RELAY_TIP } from '@/utils/affiliate';
 import { parseBackup, serializeBackup } from '@/utils/backup';
 import { formatTimeOfDay } from '@/utils/date';
@@ -41,6 +45,7 @@ import {
 
 import { Chip } from './Chip';
 import { GlassSurface } from './GlassSurface';
+import { LegalDocumentModal } from './LegalDocumentModal';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { SheetModal } from './SheetModal';
 import { TimePicker } from './TimePicker';
@@ -58,6 +63,11 @@ const THEME_OPTIONS: readonly SegmentOption<ThemeMode>[] = [
   { value: 'dark', label: '다크', icon: (color) => <Moon size={15} color={color} /> },
 ];
 
+const LEGAL_LINKS: readonly { id: LegalDocumentId; label: string }[] = [
+  { id: 'terms', label: LEGAL_DOCUMENTS.terms.title },
+  { id: 'privacy', label: LEGAL_DOCUMENTS.privacy.title },
+];
+
 const THEME_HINT: Record<ThemeMode, string> = {
   system: '기기의 라이트/다크 모드 설정을 그대로 따라가요.',
   light: '항상 밝은 화면으로 보여드려요.',
@@ -65,7 +75,7 @@ const THEME_HINT: Record<ThemeMode, string> = {
 };
 
 /**
- * 설정 모달: ① 화면 테마 ② 푸시 알림 설정 ③ 데이터 백업 및 복원 ④ 앱 정보
+ * 설정 모달: ① 화면 테마 ② 푸시 알림 설정 ③ 데이터 백업 및 복원 ④ 앱 정보 ⑤ 약관 및 정책
  * 백업/복원은 아이폰 ↔ 갤럭시처럼 OS 백업이 동작하지 않는 기기 변경을 위한 1초 JSON 백업.
  * 알림 설정을 바꾸면 루트 레이아웃의 구독이 전체 품목 알림을 즉시 재예약한다.
  */
@@ -88,6 +98,13 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
   const [restoring, setRestoring] = useState(false);
   const [timePickerOpen, setTimePickerOpen] = useState(false);
   const [dayHint, setDayHint] = useState<string | null>(null);
+  const [legalDoc, setLegalDoc] = useState<LegalDocumentId>('terms');
+  const [legalOpen, setLegalOpen] = useState(false);
+
+  const openLegal = (id: LegalDocumentId) => {
+    setLegalDoc(id);
+    setLegalOpen(true);
+  };
 
   const notifySummary = notifyDaysBefore.map((day) => NOTIFY_DAY_LABELS[day]).join(' · ');
 
@@ -392,6 +409,43 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
           <Text style={[styles.tipNote, { color: colors.textTertiary }]}>{PRIVATE_RELAY_TIP}</Text>
         </GlassSurface>
       </View>
+
+      {/* ⑤ 약관 및 정책 — 심사·오프라인 대비 인앱 전문 열람 */}
+      <View style={styles.group}>
+        <Text style={[styles.groupTitle, { color: colors.textTertiary }]}>약관 및 정책</Text>
+        <GlassSurface style={styles.infoCard}>
+          {LEGAL_LINKS.map((link, index) => (
+            <View key={link.id} style={styles.legalItem}>
+              {index > 0 ? (
+                <View style={[styles.divider, { backgroundColor: colors.border }]} />
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={link.label}
+                onPress={() => openLegal(link.id)}
+                style={({ pressed }) => [styles.timeRow, { opacity: pressed ? 0.6 : 1 }]}>
+                {link.id === 'privacy' ? (
+                  <ShieldCheck size={18} color={colors.textSecondary} />
+                ) : (
+                  <FileText size={18} color={colors.textSecondary} />
+                )}
+                <Text style={[styles.infoLabel, { color: colors.text }]}>{link.label}</Text>
+                <ChevronRight size={18} color={colors.textTertiary} />
+              </Pressable>
+            </View>
+          ))}
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          <Text style={[styles.tipNote, { color: colors.textTertiary }]}>
+            문의 {LEGAL_CONTACT_EMAIL}
+          </Text>
+        </GlassSurface>
+      </View>
+
+      <LegalDocumentModal
+        visible={legalOpen}
+        documentId={legalDoc}
+        onClose={() => setLegalOpen(false)}
+      />
     </SheetModal>
   );
 }
@@ -493,6 +547,9 @@ const styles = StyleSheet.create({
   infoCard: {
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
+    gap: spacing.md,
+  },
+  legalItem: {
     gap: spacing.md,
   },
   infoRow: {

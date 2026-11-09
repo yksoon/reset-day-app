@@ -169,7 +169,17 @@ export interface ConsumableItem {
 
 ### 3.5 설정 모달 & 1초 JSON 수동 백업/복원 — `src/components/SettingsModal.tsx`
 
-메인 타이틀 아래 왼쪽 `[⚙️ 설정]` 캡슐 버튼으로 연다. 섹션 순서: ① 화면 테마(시스템/라이트/다크 세그먼트, `useSettingsStore`에 영구 저장) ② 푸시 알림 설정(마스터 스위치 · 알림 시점 칩 복수 선택(최소 1개) · 알림 시간 `TimePicker`(프리셋 칩 + 오전/오후 + 시/분 스테퍼, 5분 단위), OFF면 하위 옵션 비활성) ③ 데이터 백업 및 복원 ④ 앱 정보(버전 `expoConfig.version`, 로컬 알림 안내).
+메인 타이틀 아래 왼쪽 `[⚙️ 설정]` 캡슐 버튼으로 연다. 섹션 순서: ① 화면 테마(시스템/라이트/다크 세그먼트, `useSettingsStore`에 영구 저장) ② 푸시 알림 설정(마스터 스위치 · 알림 시점 칩 복수 선택(최소 1개) · 알림 시간 `TimePicker`(프리셋 칩 + 오전/오후 + 시/분 스테퍼, 5분 단위), OFF면 하위 옵션 비활성) ③ 데이터 백업 및 복원 ④ 앱 정보(버전 `expoConfig.version`, 로컬 알림 안내) ⑤ 약관 및 정책(`[서비스 이용약관]`·`[개인정보처리방침]` → `LegalDocumentModal` 인앱 전문, 오프라인 열람 + '웹에서 보기').
+
+### 3.5.1 개인정보처리방침 · 서비스 이용약관 — `docs/legal/` + `scripts/build-legal-docs.mjs`
+
+- **원본은 한 곳:** `docs/legal/config.json`(앱명·개발자·문의 이메일·시행일·공개 URL) + `docs/legal/*.template.md`(`{{CONTACT_EMAIL}}` 등 자리표시자).
+- `node scripts/build-legal-docs.mjs` → `docs/privacy-policy.md`·`docs/terms-of-service.md`(Gist용), `docs/privacy.html`·`docs/terms.html`(정적 호스팅용), `src/constants/legal.generated.ts`(인앱)를 생성한다. **생성 파일은 직접 수정하지 않는다.**
+- 스토어 등록용 공개 URL(공개 Gist — 저장소가 Private이라 GitHub Pages 미사용):
+  - 개인정보처리방침: https://gist.github.com/yksoon/bc007131f905c0969239b78839951c2e
+  - 서비스 이용약관: https://gist.github.com/yksoon/851b97a93ee956b3f23dd9f611f286ce
+- 문서를 고치면 재빌드 후 Gist도 갱신한다: `gh gist edit bc007131f905c0969239b78839951c2e -f privacy-policy.md docs/privacy-policy.md` / `gh gist edit 851b97a93ee956b3f23dd9f611f286ce -f terms-of-service.md docs/terms-of-service.md`
+- 앱 동작이 바뀌면(맞춤형 광고·ATT 도입, 분석 SDK, 새 네트워크 요청·권한) 개인정보처리방침과 스토어 개인정보 라벨(App Privacy / 데이터 보안)을 함께 고친다.
 
 ### 3.6 마지막 교체일 입력 — `ItemFormModal` + `src/components/MiniCalendar.tsx`
 
@@ -376,7 +386,8 @@ reset-day-app/
 │   └── components/
 │       ├── ConsumableCard.tsx        # D-Day 카드, 교체 완료/구매 버튼
 │       ├── ItemFormModal.tsx         # 추가/수정 모달 (+ 대가성 문구)
-│       ├── SettingsModal.tsx         # 설정: 화면 테마 / 푸시 알림 / JSON 백업·복원 / 앱 정보
+│       ├── SettingsModal.tsx         # 설정: 화면 테마 / 푸시 알림 / JSON 백업·복원 / 앱 정보 / 약관 및 정책
+│       ├── LegalDocumentModal.tsx    # 개인정보처리방침·이용약관 인앱 전문 (legal.generated.ts)
 │       ├── TimePicker.tsx            # 인라인 알림 시간 선택기 (프리셋·오전/오후·시/분 스테퍼)
 │       ├── SegmentedControl.tsx      # iOS 스타일 세그먼트 스위치
 │       ├── GlassToggle.tsx           # 섹션 헤더용 컴팩트 유리 토글 (임박순 | 카테고리별)
@@ -394,6 +405,9 @@ reset-day-app/
 │   ├── expo.icon/                    # iOS 26 Icon Composer 번들 (글리프 SVG 레이어 → 시스템이 리퀴드 글래스 적용)
 │   └── images/                       # icon / android-icon-* / splash-icon / favicon (블루→민트 글래스 아이콘)
 ├── docs/affiliate-config.sample.json # 제휴 원격 설정 템플릿
+├── docs/legal/                       # 법적 문서 원본 (config.json + *.template.md)
+├── docs/privacy-policy.md · terms-of-service.md · privacy.html · terms.html  # 생성물
+├── scripts/build-legal-docs.mjs      # 법적 문서 빌드 → docs/* + src/constants/legal.generated.ts
 ├── app.json                          # name: "리셋데이", slug: "reset-day-app"
 └── CLAUDE.md
 ```
@@ -511,6 +525,8 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 - [ ] VPN 켠 상태(앱 트래픽 403): `coupang://search`로 우회되는지 / 쿠팡 앱 미설치 시 차단 안내가 뜨는지, 설정 모달 안내 문구가 보이는지 확인
 - [ ] 첫 iOS 빌드에서 `assets/expo.icon` 아이콘이 의도대로 렌더링되는지 확인 (Expo Go에서는 앱 아이콘이 보이지 않음)
 - [ ] 대가성 문구가 메인 푸터·상세 모달에 노출되는지 확인
+- [ ] App Store Connect·Play Console에 개인정보처리방침 URL 입력 (§3.5.1), 설정 > 약관 및 정책에서 두 문서가 열리는지 확인
+- [ ] App Privacy(iOS) / 데이터 보안(Android) 양식을 개인정보처리방침과 일치시키기 (AdMob: 기기 ID·진단·광고 데이터)
 - [ ] 새 기기 복원 시나리오에서 `rescheduleAllNotifications`로 알림이 재예약되는지 확인
 - [ ] 알림 시점 4개 + 품목 다수일 때 예약 수가 60개를 넘지 않는지 (`getAllScheduledNotificationsAsync`) 확인
 
