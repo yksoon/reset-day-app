@@ -16,12 +16,14 @@ export const COUPANG_PARTNER_ID = 'AF6940907';
 /**
  * 제휴 링크 원격 제어 JSON (GitHub Gist raw URL).
  * 비워두면 원격 fetch 없이 아래 로컬 폴백만 사용한다.
- * 예: 'https://gist.githubusercontent.com/<user>/<gistId>/raw/reset-day-affiliate.json'
+ * commit 해시 없는 고정 raw URL이라 Gist를 수정하면 항상 최신 버전을 읽는다.
  *
+ * - 관리(웹 편집): https://gist.github.com/yksoon/458a82ba6964f1704dfca01ae9b436b2
  * - 원격 JSON 형식: `docs/affiliate-config.sample.json` (그대로 Gist에 올리면 된다)
  * - 원격(또는 마지막 성공 캐시) 값은 항상 로컬 값보다 우선한다 → 심사 중 `isEnabled: false`.
  */
-export const AFFILIATE_GIST_RAW_URL = '';
+export const AFFILIATE_GIST_RAW_URL =
+  'https://gist.githubusercontent.com/yksoon/458a82ba6964f1704dfca01ae9b436b2/raw/affiliate-config.sample.json';
 
 /** 원격 설정 fetch 타임아웃 (실패해도 앱 사용을 막지 않는다) */
 export const AFFILIATE_FETCH_TIMEOUT_MS = 4000;
