@@ -546,6 +546,9 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 - `ios.bundleIdentifier` / `android.package` = **`com.yksoon.resetday`** (2026-11-09 확정). **스토어 출시 후에는 바꿀 수 없으니** 절대 바꾸지 않는다.
 - `ios.config.usesNonExemptEncryption: false` → 수출 규정 질문 자동 처리 (HTTPS만 사용).
 - Android 권한: `android.permissions: []` + `blockedPermissions`(저장소 읽기/쓰기·`SYSTEM_ALERT_WINDOW`·카메라·마이크·위치)로 템플릿 기본 권한을 제거한다. 남는 권한은 `INTERNET`·`VIBRATE` + 라이브러리 병합분(알림 `POST_NOTIFICATIONS`·`RECEIVE_BOOT_COMPLETED`, AdMob `AD_ID`·`ACCESS_NETWORK_STATE`). 새 기능이 권한을 요구하면 여기서 확인하고 개인정보처리방침도 고친다.
+- **Android 15 Edge-to-Edge (2026-11-12 점검):** SDK 58(RN 0.88, targetSdk 36)은 edge-to-edge가 항상 켜져 있어 `react-native-edge-to-edge`·`edgeToEdgeEnabled`·`expo-navigation-bar`가 필요 없다.
+  `<StatusBar style>`만 쓰고 `backgroundColor`·`translucent`, Modal `statusBarTranslucent`·`navigationBarTranslucent`는 넘기지 않는다. 여백은 `useResponsiveLayout()` insets로 준다.
+  Play Console '지원 중단 API(setStatusBarColor·setNavigationBarColor·LAYOUT_IN_DISPLAY_CUTOUT_MODE_*)' 경고는 RN 코어 `WindowUtil.kt`(`enableEdgeToEdge`·`statusBarHide/Show`)와 난독화된 AndroidX·Google 라이브러리의 Android 14 이하 하위 호환 분기라 앱 코드로 없앨 수 없다 — 권장사항이며 출시를 막지 않는다. RN/Expo 업그레이드 때 다시 확인한다.
 - development/preview/production 빌드에는 `react-native-google-mobile-ads`가 포함되어 실제 AdMob이 동작한다 (`__DEV__` 빌드는 테스트 광고, 릴리스 빌드는 실제 광고 — §4.1). Expo Go에서만 Mock UI.
 
 ### graphify 메모

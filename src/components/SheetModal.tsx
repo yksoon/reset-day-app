@@ -150,9 +150,9 @@ export function SheetModal({
       transparent
       animationType="slide"
       onRequestClose={onClose}
-      supportedOrientations={MODAL_ORIENTATIONS}
-      statusBarTranslucent
-      navigationBarTranslucent>
+      supportedOrientations={MODAL_ORIENTATIONS}>
+      {/* statusBarTranslucent / navigationBarTranslucent는 넘기지 않는다 — targetSdk 36에서는
+          RN이 edge-to-edge를 강제하므로(isEdgeToEdgeFeatureFlagOn) 두 값이 항상 true로 동작한다. */}
       <View style={[styles.flex, { backgroundColor: asCard ? colors.overlay : 'transparent' }]}>
         {asCard ? (
           <Pressable
