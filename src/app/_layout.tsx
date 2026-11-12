@@ -13,6 +13,7 @@ import {
   ensureAndroidChannel,
   requestNotificationPermission,
 } from '@/utils/notifications';
+import { startWidgetSync } from '@/utils/widgetSync';
 
 void SplashScreen.preventAutoHideAsync();
 configureNotificationHandler();
@@ -66,6 +67,12 @@ export default function RootLayout() {
       await resyncNotifications();
     })();
   }, [hasHydrated, resyncNotifications]);
+
+  // 홈 화면 위젯 동기화: 위젯에서 누른 '교체 완료' 반영 + 품목 변경 시 위젯 갱신 (네이티브 모듈 없으면 기록만)
+  useEffect(() => {
+    if (!hasHydrated) return;
+    return startWidgetSync();
+  }, [hasHydrated]);
 
   // 알림 설정(ON/OFF·시점·시각)이 바뀌면 전체 품목 알림을 새 기준으로 즉시 재예약한다.
   // 하이드레이션 이후에만 구독하므로 설정 복원 자체로는 트리거되지 않는다 (위 effect가 1회 동기화).

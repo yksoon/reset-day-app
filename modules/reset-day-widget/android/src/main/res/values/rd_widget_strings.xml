@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="rd_widget_control_label">하루를 리셋하다</string>
+  <string name="rd_widget_control_description">오늘 교체할 소모품을 확인하고 바로 완료 처리해요.</string>
+  <string name="rd_widget_achievement_label">오늘의 달성</string>
+  <string name="rd_widget_achievement_description">관리 양호율과 연속 \'지연 0\' 기록을 보여줘요.</string>
+</resources>

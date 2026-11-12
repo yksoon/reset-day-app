@@ -1,3 +1,4 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Plus, Settings } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -83,6 +84,14 @@ export default function HomeScreen() {
   const [formTarget, setFormTarget] = useState<ConsumableItem | null>(null);
   const [settingsVisible, setSettingsVisible] = useState(false);
 
+  // 위젯 '+' 버튼 딥링크(resetdayapp://?action=add) → 추가 모달. 닫을 때 파라미터를 지운다.
+  const { action } = useLocalSearchParams<{ action?: string }>();
+  const deepLinkCreate = action === 'add' && !formVisible;
+  const formShown = formVisible || deepLinkCreate;
+  const clearDeepLink = () => {
+    if (action) router.setParams({ action: undefined });
+  };
+
   const listViewMode = useSettingsStore((state) => state.listViewMode);
   const setListViewMode = useSettingsStore((state) => state.setListViewMode);
   const collapsedCategories = useSettingsStore((state) => state.collapsedCategories);
@@ -144,7 +153,10 @@ export default function HomeScreen() {
     setFormVisible(true);
   };
 
-  const closeForm = () => setFormVisible(false);
+  const closeForm = () => {
+    setFormVisible(false);
+    clearDeepLink();
+  };
 
   // 카테고리별 보기는 '전체'에서 의미가 있으므로, 특정 카테고리 칩이 선택된 상태라면 '전체'로 함께 전환
   const handleViewModeChange = (mode: ListViewMode) => {
@@ -153,9 +165,9 @@ export default function HomeScreen() {
   };
 
   const handleSubmitForm = async (draft: ConsumableDraft) => {
-    if (formTarget) await updateItem(formTarget.id, draft);
+    if (formTarget && !deepLinkCreate) await updateItem(formTarget.id, draft);
     else await addItem(draft);
-    setFormVisible(false);
+    closeForm();
   };
 
   const handleDelete = async (item: ConsumableItem) => {
@@ -437,10 +449,10 @@ export default function HomeScreen() {
         모달은 열 때 마운트 / 닫을 때 언마운트한다.
         한 번에 하나의 네이티브 모달만 존재하도록 보장한다.
       */}
-      {formVisible ? (
+      {formShown ? (
         <ItemFormModal
           visible
-          item={formTarget}
+          item={deepLinkCreate ? null : formTarget}
           onClose={closeForm}
           onSubmit={handleSubmitForm}
           onDelete={handleDelete}

@@ -3,9 +3,11 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { ConsumableDraft, ConsumableItem, ConsumablePreset } from '@/types/consumable';
+import type { WidgetPendingAction } from '@/types/widget';
 import { buildItem, itemToDraft } from '@/utils/consumable';
-import { todayString } from '@/utils/date';
+import { isBeforeDateString, isValidDateString, todayString } from '@/utils/date';
 import { rescheduleAllNotifications } from '@/utils/notifications';
+import { updateDailyLog } from '@/utils/widgetSnapshot';
 
 import { selectNotificationPreferences, useSettingsStore } from './useSettingsStore';
 
@@ -13,11 +15,17 @@ export const STORAGE_KEY = 'reset-day-storage';
 /**
  * v2: 품목 알림 ID 단일(notificationId) → 다중(notificationIds)
  * v3: 전면 광고 제거 → '오늘 교체 완료' 누적 카운터(replaceCount) 삭제
+ * v4: 위젯 스트릭용 dailyLog 추가
  */
-export const STORAGE_VERSION = 3;
+export const STORAGE_VERSION = 4;
 
 interface PersistedState {
   items: ConsumableItem[];
+  /**
+   * 'yyyy-MM-dd' → 그날 '지연 0'이었는가 (앱이 관찰한 마지막 값). 위젯 연속 스트릭 계산용.
+   * 기기 종속 통계라 백업 JSON에는 넣지 않는다.
+   */
+  dailyLog: Record<string, boolean>;
 }
 
 interface ConsumableState extends PersistedState {
@@ -30,6 +38,13 @@ interface ConsumableState extends PersistedState {
   markReplacedToday: (id: string) => Promise<void>;
   /** 백업 복원: 전체 덮어쓰기 후 알림 일괄 재예약 */
   importItems: (items: ConsumableItem[]) => Promise<void>;
+  /**
+   * 위젯에서 누른 '교체 완료'를 반영한다 (앱 실행·복귀 시 큐에서 꺼낸 것).
+   * 같은 품목이 이미 그날(또는 이후)로 교체돼 있으면 건너뛴다 → 같은 액션이 두 번 와도 한 번만 반영.
+   */
+  applyWidgetActions: (actions: WidgetPendingAction[]) => Promise<void>;
+  /** 오늘의 '지연 0' 여부를 dailyLog에 기록 (앱 실행·복귀·품목 변경 시) */
+  recordDailyLog: () => void;
   /**
    * 저장된 모든 품목의 알림을 현재 알림 설정 기준으로 전체 재예약
    * (앱 시작 / 품목 변경 / 복원 / 알림 설정 변경 시).
@@ -46,6 +61,15 @@ function migrateItem(raw: ConsumableItem): ConsumableItem {
       ? [notificationId]
       : [];
   return { ...rest, notificationIds: ids };
+}
+
+function sanitizeDailyLog(value: unknown): Record<string, boolean> {
+  if (typeof value !== 'object' || value === null) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, boolean] => isValidDateString(entry[0]) && typeof entry[1] === 'boolean',
+    ),
+  );
 }
 
 export const useConsumableStore = create<ConsumableState>()(
@@ -79,6 +103,7 @@ export const useConsumableStore = create<ConsumableState>()(
 
       return {
         items: [],
+        dailyLog: {},
         hasHydrated: false,
 
         addItem,
@@ -129,6 +154,33 @@ export const useConsumableStore = create<ConsumableState>()(
           await resync();
         },
 
+        applyWidgetActions: async (actions) => {
+          const today = todayString();
+          let changed = false;
+          let items = get().items;
+          for (const action of actions) {
+            const previous = items.find((item) => item.id === action.itemId);
+            // 삭제된 품목·미래 날짜·이미 그날 이후 교체된 품목은 건너뛴다
+            if (!previous || isBeforeDateString(today, action.date)) continue;
+            if (!isBeforeDateString(previous.lastReplacedDate, action.date)) continue;
+            const updated = buildItem(
+              { ...itemToDraft(previous), lastReplacedDate: action.date },
+              previous.id,
+              previous.notificationIds,
+            );
+            items = items.map((item) => (item.id === previous.id ? updated : item));
+            changed = true;
+          }
+          if (!changed) return;
+          set({ items });
+          await resync();
+        },
+
+        recordDailyLog: () => {
+          const { items, dailyLog } = get();
+          set({ dailyLog: updateDailyLog(dailyLog, items) });
+        },
+
         resyncNotifications: resync,
       };
     },
@@ -138,13 +190,15 @@ export const useConsumableStore = create<ConsumableState>()(
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state): PersistedState => ({
         items: state.items,
+        dailyLog: state.dailyLog,
       }),
       migrate: (persistedState) => {
         // v1 → v2: notificationId(단일) → notificationIds(다중). 필드별로 검증·보정한다.
-        // v2 → v3: replaceCount는 버린다 (items만 남김).
+        // v2 → v3: replaceCount는 버린다. v3 → v4: dailyLog를 빈 기록으로 시작한다.
         const state = (persistedState ?? {}) as Partial<PersistedState>;
         return {
           items: Array.isArray(state.items) ? state.items.map(migrateItem) : [],
+          dailyLog: sanitizeDailyLog(state.dailyLog),
         };
       },
       onRehydrateStorage: () => (_state, error) => {

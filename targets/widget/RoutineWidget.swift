@@ -1,0 +1,127 @@
+import SwiftUI
+import WidgetKit
+
+// MARK: - Entry / Provider
+
+struct SimpleWidgetEntry: TimelineEntry {
+    let date: Date
+    /// 렌더 기준일 'yyyy-MM-dd'
+    let today: String
+    /// 오늘 교체할 품목 (D-Day ≤ 0) + 오늘 위젯에서 완료한 품목 — 최대 3개
+    let rows: [WidgetItem]
+    let hasSnapshot: Bool
+    let nextMidnight: Date
+}
+
+struct RoutineProvider: TimelineProvider {
+    func placeholder(in context: Context) -> SimpleWidgetEntry {
+        makeEntry(at: .now, snapshot: .sample(today: LocalDay.string(.now)))
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (SimpleWidgetEntry) -> Void) {
+        let snapshot = SharedStore.loadSnapshot() ?? (context.isPreview ? .sample(today: LocalDay.string(.now)) : nil)
+        completion(makeEntry(at: .now, snapshot: snapshot))
+    }
+
+    /// 엔트리 = [지금, 다음 자정]. 카운트다운 숫자는 Text(.timer)가 매초 그리므로 분·초 단위 엔트리를 만들지 않는다.
+    func getTimeline(in context: Context, completion: @escaping (Timeline<SimpleWidgetEntry>) -> Void) {
+        let now = Date.now
+        let midnight = now.nextMidnight
+        let snapshot = SharedStore.loadSnapshot()
+        completion(Timeline(
+            entries: [makeEntry(at: now, snapshot: snapshot), makeEntry(at: midnight, snapshot: snapshot)],
+            policy: .after(midnight.addingTimeInterval(60))))
+    }
+
+    private func makeEntry(at date: Date, snapshot: WidgetSnapshot?) -> SimpleWidgetEntry {
+        let today = LocalDay.string(date)
+        let items = snapshot?.items ?? []
+        let due = items.filter { $0.dDay(on: today) <= 0 }
+        let doneToday = items.filter { $0.lastReplacedDate == today }
+        return SimpleWidgetEntry(
+            date: date, today: today, rows: Array((doneToday + due).prefix(3)),
+            hasSnapshot: snapshot != nil, nextMidnight: date.nextMidnight)
+    }
+}
+
+// MARK: - View (2x2 오늘의 리셋)
+
+struct RoutineWidgetView: View {
+    let entry: SimpleWidgetEntry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("오늘의 리셋").font(.system(size: 14, weight: .heavy))
+                Spacer(minLength: 4)
+                Text(entry.nextMidnight, style: .timer)
+                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    .multilineTextAlignment(.trailing)
+                    .foregroundStyle(.white.opacity(0.6))
+                    .frame(maxWidth: 60, alignment: .trailing)
+            }
+
+            if !entry.hasSnapshot {
+                Spacer(minLength: 0)
+                Text("앱을 한 번 열면\n교체할 품목이 보여요")
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+                Spacer(minLength: 0)
+            } else if entry.rows.isEmpty {
+                Spacer(minLength: 0)
+                Label("오늘 교체할 품목이 없어요", systemImage: "checkmark.seal.fill")
+                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(WidgetTheme.mint)
+                Spacer(minLength: 0)
+            } else {
+                ForEach(entry.rows) { item in
+                    RoutineRow(item: item, today: entry.today)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .foregroundStyle(.white)
+        .containerBackground(for: .widget) { WidgetBackground() }
+        .widgetURL(URL(string: "resetdayapp://"))
+    }
+}
+
+private struct RoutineRow: View {
+    let item: WidgetItem
+    let today: String
+
+    var body: some View {
+        let done = item.lastReplacedDate == today
+        let dday = item.dDay(on: today)
+        Button(intent: ToggleRoutineIntent(itemId: item.id)) {
+            HStack(spacing: 7) {
+                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(done ? WidgetTheme.mint : .white.opacity(0.6))
+                    .contentTransition(.symbolEffect(.replace))
+                Text(item.name)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                    .opacity(done ? 0.55 : 1)
+                Spacer(minLength: 2)
+                Text(done ? "완료" : ddayLabel(dday))
+                    .font(.system(size: 11, weight: .heavy).monospacedDigit())
+                    .foregroundStyle(done ? WidgetTheme.mint : ddayColor(dday))
+            }
+            .padding(.vertical, 6)
+            .padding(.horizontal, 8)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(done)
+    }
+}
+
+struct RoutineWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "RoutineWidget", provider: RoutineProvider()) { entry in
+            RoutineWidgetView(entry: entry)
+        }
+        .configurationDisplayName("오늘의 리셋")
+        .description("오늘 교체할 소모품을 앱을 열지 않고 체크해요.")
+        .supportedFamilies([.systemSmall])
+    }
+}

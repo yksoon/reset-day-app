@@ -14,6 +14,11 @@
       "bundleIdentifier": "com.yksoon.resetday",
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.com.yksoon.resetday"
+        ]
       }
     },
     "android": {
@@ -113,7 +118,8 @@
             "3qcr597p9d.skadnetwork"
           ]
         }
-      ]
+      ],
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -36,6 +36,11 @@ export function daysBeforeString(base: string, days: number): string {
   return toDateString(subDays(parseISO(base), days));
 }
 
+/** a('YYYY-MM-DD')가 b보다 앞선 날짜인지 (같은 날은 false) */
+export function isBeforeDateString(a: string, b: string): boolean {
+  return differenceInCalendarDays(parseISO(a), parseISO(b)) < 0;
+}
+
 export function isValidDateString(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = parseISO(value);

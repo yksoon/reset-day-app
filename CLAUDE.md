@@ -119,7 +119,7 @@ export interface ConsumableItem {
 
 - `nextReplaceDate`는 **항상 `lastReplacedDate` + `cycleDays`로 파생 계산**하여 저장한다 (수동 입력 금지).
 - `notificationIds`는 기기 종속 값이므로 백업 JSON 복원 / 기기 변경 후에는 신뢰하지 않고 전체 재예약 결과로 덮어쓴다. 백업 내보내기에는 포함하지 않는다.
-- store `version: 3` + `migrate`: v1의 `notificationId`를 `notificationIds`로 옮긴다(남은 실제 예약은 전체 재예약 `cancelAll`에서 정리). v3에서 전면 광고 카운터 `replaceCount`를 버린다.
+- store `version: 4` + `migrate`: v1의 `notificationId`를 `notificationIds`로 옮긴다(남은 실제 예약은 전체 재예약 `cancelAll`에서 정리). v3에서 전면 광고 카운터 `replaceCount`를 버린다. v4에서 위젯 스트릭용 `dailyLog`를 추가한다(백업 JSON에는 넣지 않음).
 
 ### 3.2 원터치 추천 프리셋 8종 — `src/constants/presets.ts`
 
@@ -220,6 +220,25 @@ export interface ConsumableItem {
 - **내보내기:** 전체 품목을 `{ app: 'reset-day', version, exportedAt, items }` 형태 JSON 문자열로 직렬화 → `expo-clipboard`로 복사 + `Share` API로 공유 옵션 제공.
 - **가져오기:** 클립보드/입력창의 JSON 붙여넣기 → 스키마 검증(필수 필드, 날짜 형식, `cycleDays > 0`) → 덮어쓰기 확인 Alert → `importItems` → **`rescheduleAllNotifications`로 알림 일괄 재예약.**
 - 잘못된 JSON은 앱을 크래시시키지 않고 사용자 친화적 에러 메시지를 보여준다.
+
+### 3.8 홈 화면 위젯 — iOS WidgetKit · Android Glance (설계·상세: `docs/widgets/ARCHITECTURE.md`)
+
+| 위젯 | 크기 | 내용 |
+| --- | --- | --- |
+| iOS `RoutineWidget` '오늘의 리셋' | systemSmall | 오늘 교체할 품목(D-Day ≤ 0) 최대 3개 + 체크박스(`ToggleRoutineIntent`) + 자정 카운트다운 |
+| iOS `DashboardWidget` '관리 대시보드' | systemSmall · systemMedium | 관리 양호율 링 + 연속 '지연 0' 일수 + 최근 7일 + 다음 교체 품목 |
+| Android `ControlWidget` '하루를 리셋하다' | 4x2 | 양호율 게이지 + 오늘 교체 요약 + `+`(앱 추가 모달) / `✓`(가장 임박한 품목 교체 완료) / `↻` |
+| Android `AchievementWidget` '오늘의 달성' | 2x2 | 양호율 링 + 불꽃 연속 일수 |
+
+- **진실의 원천은 store 하나.** 앱은 품목이 바뀔 때마다 `WidgetSnapshot`(`src/types/widget.ts`)을 공유 저장소에 쓰고 위젯을 리로드한다 (`src/utils/widgetSync.ts`).
+  - iOS: App Group `group.com.yksoon.resetday` `UserDefaults` / Android: 앱 공용 DataStore `reset_day_widget`. 키 `rd.widget.snapshot.v1`, `rd.widget.pendingActions.v1`.
+- **위젯 → 앱:** 위젯 체크는 스냅샷을 낙관적으로 고치고 `pendingActions` 큐에 쌓는다. 앱이 실행·복귀(`AppState active`)할 때 큐를 비우며 `applyWidgetActions` → 알림 전체 재예약. 이미 그날 교체된 품목은 건너뛴다(멱등).
+- **통계는 위젯이 직접 계산한다** (D-Day·양호율·스트릭). 앱은 `history`(기준일 이전 14일)·`streakBefore`만 넘긴다. JS(`widgetSnapshot.ts`)·Swift(`Models.swift`)·Kotlin(`WidgetModels.kt`)의 규칙을 **항상 함께** 바꾼다.
+  - '지연 0'인 날 = 그날 `lastReplacedDate ≤ 날짜 && nextReplaceDate < 날짜`인 품목이 없음. 앱이 관찰한 날은 `dailyLog` 값이 우선. 기록 시작일 이전은 세지 않는다.
+- **Expo Go:** 브리지 모듈(`modules/reset-day-widget`)은 `requireOptionalNativeModule`이라 null → 동기화는 `dailyLog` 기록만 한다. 위젯 확인은 development 빌드에서.
+- **CNG 유지:** iOS 위젯 코드는 `targets/widget/`(`@bacons/apple-targets`), Android 위젯은 로컬 모듈의 `android/` 안(매니페스트·`res/` 병합)에 둔다. `ios/`·`android/`를 직접 고치지 않는다.
+- Android 위젯 코드는 minSdk 24 때문에 `java.time`을 쓰지 않는다 (`LocalDay.kt`).
+- ⚠️ 한계: Android는 위젯 ✓ 후 앱을 열기 전까지 해당 품목의 예정 알림을 지울 수 없다 (expo-notifications 내부 예약). iOS는 `userInfo["body"]["itemId"]`로 지운다.
 
 ---
 
@@ -386,7 +405,8 @@ reset-day-app/
 │   │   ├── _layout.tsx               # 루트 레이아웃(Slot): 하이드레이션 대기 → 전체 알림 재예약, 알림 설정 변경 구독
 │   │   └── index.tsx                 # 메인: 카드 리스트, 프리셋, FAB, 대가성 문구 푸터, 하단 배너
 │   ├── types/
-│   │   └── consumable.ts             # ConsumableItem, ConsumableCategory
+│   │   ├── consumable.ts             # ConsumableItem, ConsumableCategory
+│   │   └── widget.ts                 # WidgetSnapshot, WidgetPendingAction (위젯 계약)
 │   ├── constants/
 │   │   ├── monetization.ts           # 쿠팡 파트너스 ID·원격 설정 URL·키워드 링크 슬롯 + ADMOB_CONFIG
 │   │   ├── theme.ts                  # 디자인 토큰 (colors, spacing, radius, fontSize, shadow) + useAppTheme(테마 설정 반영)
@@ -404,7 +424,9 @@ reset-day-app/
 │   │   ├── notifications.ts          # 권한/채널/시점별 문구/rescheduleAllNotifications(직렬 큐·병합·60개 상한)
 │   │   ├── affiliate.ts              # 원격 설정 fetch + 3단계 링크 매칭 + 대가성 문구
 │   │   ├── admob.ts                  # AdMob 런타임 어댑터 (Expo Go 감지 → Mock / 네이티브 → 실광고)
-│   │   └── backup.ts                 # 백업 JSON 직렬화/검증
+│   │   ├── backup.ts                 # 백업 JSON 직렬화/검증
+│   │   ├── widgetSnapshot.ts         # 위젯 스냅샷·스트릭 계산 (순수)
+│   │   └── widgetSync.ts             # 앱 ↔ 위젯 동기화 (스냅샷 push · 액션 큐 반영)
 │   └── components/
 │       ├── ConsumableCard.tsx        # D-Day 카드, 교체 완료/구매 버튼
 │       ├── ItemFormModal.tsx         # 추가/수정 모달 (+ 대가성 문구)
@@ -432,6 +454,9 @@ reset-day-app/
 ├── docs/app-ads.txt                  # AdMob app-ads.txt (Pages 루트로 배포)
 ├── scripts/build-legal-docs.mjs      # 법적 문서·랜딩 빌드 → docs/* + src/constants/legal.generated.ts
 ├── scripts/deploy-site.sh            # yksoon.github.io 배포 (HTML 3 + app-ads.txt + affiliate-config.json)
+├── modules/reset-day-widget/         # 로컬 Expo 모듈: 위젯 브리지(iOS·Android) + Android Glance 위젯
+├── targets/widget/                   # iOS 위젯 확장 (SwiftUI·WidgetKit·App Intents, @bacons/apple-targets)
+├── docs/widgets/                     # 위젯 아키텍처 문서·목업
 ├── app.json                          # name: "리셋데이", slug: "reset-day-app"
 └── CLAUDE.md
 ```
@@ -561,6 +586,7 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 - [ ] 대가성 문구가 메인 푸터·상세 모달에 노출되는지 확인
 - [ ] App Store Connect·Play Console에 개인정보처리방침·지원·마케팅 URL 입력 (§3.5.2), 설정 > 약관 및 정책에서 두 문서가 열리는지 확인
 - [ ] App Privacy(iOS) / 데이터 보안(Android) 양식을 개인정보처리방침과 일치시키기 (AdMob: 기기 ID·진단·광고 데이터)
+- [ ] 위젯: iOS 오늘의 리셋 체크 → 앱 종료 상태에서 반영 → 앱 실행 시 store·알림 반영 / Android ✓·+·↻ / 자정 경계에서 D-Day·카운트다운·스트릭 / EAS 빌드에서 App Group 서명(위젯 확장 프로비저닝) 확인
 - [ ] 새 기기 복원 시나리오에서 `rescheduleAllNotifications`로 알림이 재예약되는지 확인
 - [ ] 알림 시점 4개 + 품목 다수일 때 예약 수가 60개를 넘지 않는지 (`getAllScheduledNotificationsAsync`) 확인
 

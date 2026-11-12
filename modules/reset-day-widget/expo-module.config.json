@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["ResetDayWidgetModule"]
+  },
+  "android": {
+    "modules": ["com.yksoon.resetday.widget.ResetDayWidgetModule"]
+  }
+}

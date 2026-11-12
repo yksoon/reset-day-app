@@ -1,0 +1,29 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- 4x2 '하루를 리셋하다' 종합 제어 위젯 -->
+    <receiver
+      android:name="com.yksoon.resetday.widget.ControlWidgetReceiver"
+      android:exported="true"
+      android:label="@string/rd_widget_control_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/rd_control_widget_info" />
+    </receiver>
+
+    <!-- 2x2 '오늘의 달성' 위젯 -->
+    <receiver
+      android:name="com.yksoon.resetday.widget.AchievementWidgetReceiver"
+      android:exported="true"
+      android:label="@string/rd_widget_achievement_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/rd_achievement_widget_info" />
+    </receiver>
+  </application>
+</manifest>
