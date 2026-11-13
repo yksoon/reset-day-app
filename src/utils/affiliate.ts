@@ -279,7 +279,7 @@ export function resolvePurchaseLink(
     source: 'search',
     query,
     deepLink: buildAppSearchDeepLink(query),
-    fallbackUrl: config.isEnabled ? config.defaultHomeLink : COUPANG_PLAIN_HOME_URL,
+    fallbackUrl: getWebHomeUrl(config),
   };
 }
 
@@ -415,26 +415,6 @@ function alertBlocked(url: string) {
   );
 }
 
-/**
- * 파트너스 단축 링크 열기 — Safari를 띄우지 않는다.
- *  1) 앱 내부 fetch로 추출한 `coupang://` 딥링크
- *  2) 추출 실패 시 `coupang://search?q=<품목명>` (쿠팡 앱 콜드 스타트)
- *  3) 둘 다 실패(쿠팡 앱 미설치)할 때만 웹 브라우저로 단축 링크 — 앱 트래픽까지 막혔으면 안내 Alert
- * @returns 무언가를 열었거나 안내를 띄웠으면 true
- */
-async function openPartnerLinkWithoutSafari(shortUrl: string, query: string): Promise<boolean> {
-  const { deepLink, blocked } = await resolvePartnerDeepLink(shortUrl);
-  if (deepLink && (await tryOpen(deepLink))) return true;
-  if (query && (await tryOpen(buildAppSearchDeepLink(query)))) return true;
-
-  // 여기부터는 쿠팡 앱이 없는 기기 — 웹으로만 열 수 있다
-  if (blocked) {
-    alertBlocked(shortUrl);
-    return true;
-  }
-  return tryOpen(shortUrl);
-}
-
 async function copySilently(text: string) {
   try {
     await Clipboard.setStringAsync(text);
@@ -443,10 +423,62 @@ async function copySilently(text: string) {
   }
 }
 
+/** 쿠팡 앱이 없을 때 웹으로 여는 쿠팡 홈 (제휴 ON: 홈 공식 단축 링크 / OFF: 트래킹 없는 홈) */
+function getWebHomeUrl(config: AffiliateConfig = currentConfig): string {
+  return config.isEnabled ? config.defaultHomeLink : COUPANG_PLAIN_HOME_URL;
+}
+
+/**
+ * 쿠팡 앱 미설치 기기의 웹 폴백: 쿠팡 홈을 연다.
+ * 앱 트래픽까지 막힌 네트워크(VPN 등)면 열어도 403이므로 안내 Alert만 띄운다.
+ * @param knownBlocked 같은 네트워크에서 이미 차단을 확인했으면 true (홈 링크 확인 요청 생략)
+ * @returns 무언가를 열었거나 안내를 띄웠으면 true
+ */
+async function openWebHome(homeUrl: string, knownBlocked = false): Promise<boolean> {
+  const blocked =
+    knownBlocked || (isPartnerShortLink(homeUrl) && (await resolvePartnerDeepLink(homeUrl)).blocked);
+  if (blocked) {
+    alertBlocked(homeUrl);
+    return true;
+  }
+  return tryOpen(homeUrl);
+}
+
+/**
+ * 파트너스 단축 링크 열기 — Safari를 띄우지 않는다.
+ *  1) 앱 내부 fetch로 추출한 `coupang://` 딥링크
+ *  2) 추출 실패 시 `coupang://search?q=<검색어>` (쿠팡 앱 콜드 스타트)
+ *  3) 둘 다 실패(쿠팡 앱 미설치)할 때만 웹 브라우저 — 앱 트래픽까지 막혔으면 안내 Alert
+ *     - `webFallback: 'home'`(매칭 슬롯): 슬롯 링크는 `np/search` 검색 결과 기반이라 모바일 브라우저에서
+ *       `applink` 리다이렉트 중 '사용권한이 없습니다' 에러가 난다 → 검색어를 조용히 복사하고 쿠팡 홈을 연다.
+ *     - `webFallback: 'shortUrl'`(사용자가 넣은 link.coupang.com 링크): 그 링크를 그대로 연다.
+ * @returns 무언가를 열었거나 안내를 띄웠으면 true
+ */
+async function openPartnerLinkWithoutSafari(
+  shortUrl: string,
+  query: string,
+  webFallback: 'home' | 'shortUrl',
+): Promise<boolean> {
+  const { deepLink, blocked } = await resolvePartnerDeepLink(shortUrl);
+  if (deepLink && (await tryOpen(deepLink))) return true;
+  if (query && (await tryOpen(buildAppSearchDeepLink(query)))) return true;
+
+  // 여기부터는 쿠팡 앱이 없는 기기 — 웹으로만 열 수 있다
+  if (webFallback === 'home') {
+    if (query) await copySilently(query);
+    return openWebHome(getWebHomeUrl(), blocked);
+  }
+  if (blocked) {
+    alertBlocked(shortUrl);
+    return true;
+  }
+  return tryOpen(shortUrl);
+}
+
 /**
  * 구매 버튼 처리 (화면은 이 함수만 호출한다). 정상 경로에서는 안내 팝업 없이 바로 이동한다.
  * - 공식 단축 링크(매칭 슬롯 · link.coupang.com 사용자 링크): Safari 없이 `coupang://`로 연다
- *   (`openPartnerLinkWithoutSafari`).
+ *   (`openPartnerLinkWithoutSafari`). 쿠팡 앱이 없으면 매칭 슬롯은 검색어 복사 + 쿠팡 홈, 사용자 링크는 그 링크.
  * - 그 밖의 사용자 링크: 그대로 연다.
  * - 미매칭 품목: 품목명을 조용히 클립보드에 복사 → `coupang://search` → 앱이 없으면 쿠팡 홈.
  * (canOpenURL은 Info.plist 스킴 등록이 필요하고 Expo Go에서 불가하므로 쓰지 않는다)
@@ -459,19 +491,12 @@ export async function openPurchaseLink(item: PurchaseTarget): Promise<void> {
   if (link.source === 'search') {
     await copySilently(link.query);
     if (await tryOpen(link.deepLink)) return;
-    // 쿠팡 앱이 없음 → 웹으로 홈. 앱 트래픽까지 막힌 네트워크면 열어도 403이므로 안내만 띄운다
-    if (isPartnerShortLink(link.fallbackUrl)) {
-      const { blocked } = await resolvePartnerDeepLink(link.fallbackUrl);
-      if (blocked) {
-        alertBlocked(link.fallbackUrl);
-        return;
-      }
-    }
-    if (await tryOpen(link.fallbackUrl)) return;
+    // 쿠팡 앱이 없음 → 웹으로 홈 (앱 트래픽까지 막힌 네트워크면 안내만)
+    if (await openWebHome(link.fallbackUrl)) return;
     console.warn('[affiliate] 쿠팡 열기 실패', link.deepLink, link.fallbackUrl);
   } else {
     const opened = isPartnerShortLink(link.url)
-      ? await openPartnerLinkWithoutSafari(link.url, query)
+      ? await openPartnerLinkWithoutSafari(link.url, query, link.source === 'product' ? 'home' : 'shortUrl')
       : await tryOpen(link.url);
     if (opened) return;
     console.warn('[affiliate] 링크 열기 실패', link.url);

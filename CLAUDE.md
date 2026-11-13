@@ -293,7 +293,7 @@ export interface ConsumableItem {
 구매 버튼 클릭 시 (`resolvePurchaseLink` / `openPurchaseLink`, **안내 팝업 없음**):
 
 1. **1순위:** 사용자가 직접 입력한 `item.purchaseUrl`(예전 에러 주소 제외) → 바로 연다.
-2. **2순위 (제휴 ON):** 111종 복합 키워드에 매칭되는 공식 단축 링크 → **Safari 없이** 앱 내부 fetch로 `coupang://` 딥링크를 추출해 연다 (아래 "Safari를 띄우지 않는 단축 링크 열기").
+2. **2순위 (제휴 ON):** 111종 복합 키워드에 매칭되는 공식 단축 링크 → **Safari 없이** 앱 내부 fetch로 `coupang://` 딥링크를 추출해 연다 (아래 "Safari를 띄우지 않는 단축 링크 열기"). 쿠팡 앱이 없으면 검색어 복사 + 쿠팡 홈 단축 링크(슬롯 링크는 웹으로 열지 않음).
 3. **3순위 (그 외 모든 품목):**
    1. `Clipboard.setStringAsync(item.name)`으로 품목명을 **조용히** 복사한다 (Alert 없음, 실패해도 무시).
    2. 쿠팡 앱 검색 딥링크 `coupang://search?q=${encodeURIComponent(item.name)}`를 `Linking.openURL`로 연다.
@@ -314,8 +314,12 @@ export interface ConsumableItem {
      - 후보가 여러 개면 `lptag=`(인코딩된 `lptag%3D` 포함)가 붙은 것을 우선한다.
   3. 추출 실패(딥링크 없음·타임아웃·네트워크 오류) → `coupang://search?q=<슬롯 대표 검색어>`로 쿠팡 앱을 직접 깨운다 (콜드 스타트 OK).
      - 검색어는 `getSearchQuery()`: 매칭된 슬롯의 `searchQuery ?? label`(예: `'광순 칫솔'` → `'칫솔'`), 원격 전용 키워드는 키워드 자체, 미매칭이면 품목명 그대로.
-  4. `coupang://`가 모두 실패할 때(**쿠팡 앱 미설치**)만 웹 브라우저로 단축 링크를 연다.
-     - 단, 앱 요청까지 `403`·`Access Denied`였다면(VPN 등) 열어도 403이므로 'VPN/비공개 릴레이를 잠시 꺼주세요' Alert(`[닫기]` / `[그래도 열기]`)를 띄운다.
+  4. `coupang://`가 모두 실패할 때(**쿠팡 앱 미설치**)만 웹 브라우저로 연다 (`webFallback`, 2026-11-13).
+     - **매칭 슬롯(`'home'`):** 슬롯 단축 링크를 웹으로 열지 않는다. 슬롯 링크는 대부분 `np/search` 검색 결과 기반이라 모바일 브라우저 리다이렉트 중 `applink` 인코딩이 깨져 '요청하신 페이지의 사용권한이 없습니다'가 난다.
+       → 미매칭 품목과 같이 검색어(`getSearchQuery()`)를 `Clipboard`로 **조용히 복사**하고 쿠팡 홈 `getWebHomeUrl()`(제휴 ON `defaultHomeLink` / OFF `COUPANG_PLAIN_HOME_URL`)을 연다 (`openWebHome`).
+     - **사용자가 넣은 `link.coupang.com` 링크(`'shortUrl'`):** 그 링크를 그대로 연다 (사용자가 고른 상품 페이지).
+     - 단, 앱 요청까지 `403`·`Access Denied`였다면(VPN 등) 열어도 403이므로 'VPN/비공개 릴레이를 잠시 꺼주세요' Alert(`[닫기]` / `[그래도 열기]`)를 띄운다. 홈 링크는 슬롯 요청에서 이미 차단이 확인됐으면 다시 확인하지 않는다.
+     - 1~3단계(앱 내부 fetch → 추출 딥링크 → `coupang://search`)는 쿠팡 앱 설치 기기에서 잘 동작하므로 바꾸지 않는다.
 - **네트워크 오류는 '차단'으로 보지 않는다.** 리다이렉트가 `coupang://` 같은 비 HTTP 스킴으로 가면 iOS `fetch`가 네트워크 오류를 낸다. 이것을 차단으로 오판하면 앱 미설치 사용자가 웹 폴백 대신 잘못된 안내를 보게 된다.
 - 추출 결과는 단축 링크별로 `AFFILIATE_LINK_RESOLVE_CACHE_MS`(10분) 동안 재사용한다 (재탭 즉시 열기, 판정은 `isWithinMs`). 타임아웃·오류 결과는 캐시하지 않는다.
 - 미매칭 품목은 처음부터 `coupang://search`를 열므로 `fetch`하지 않는다. 앱이 없어 홈 단축 링크로 갈 때만 같은 차단 확인을 한다.
@@ -501,7 +505,7 @@ graph TD
     P01 --> Q{item.purchaseUrl 있음?}
     Q -->|1순위 Yes| R[사용자 URL]
     Q -->|No / 예전 에러 주소| S{isEnabled &&<br/>111종 복합 키워드 매칭?}
-    S -->|2순위 Yes| T[공식 단축 링크<br/>바로 열기]
+    S -->|2순위 Yes| T[공식 단축 링크 → 앱 fetch로 coupang:// 추출<br/>→ coupang://search<br/>앱 없으면 검색어 복사 + 쿠팡 홈 단축 링크]
     S -->|3순위 No| U[품목명 조용히 클립보드 복사<br/>→ coupang://search 앱 검색<br/>앱 없으면 쿠팡 홈 단축 링크]
     R --> V[expo-linking openURL]
     T --> V
@@ -581,7 +585,7 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 - 끄는 동안 매칭 링크 대신 쿠팡 앱 검색 → 트래킹 없는 쿠팡 홈이 열리며, 파트너스 수익은 발생하지 않는다.
 - [ ] 아이폰 실기기에서 핵심 15종 단축 링크가 **모두** `applink` 차단 에러 없이 열리는지 확인 (특히 `iuh…` 8종과 생활 48종 `iw8…` — 검색 결과 기반 링크)
 - [ ] 15종 단축 링크·쿠팡 홈 단축 링크(`iuhxbjtYzs`) 경유 구매가 쿠팡 파트너스 리포트(AF6940907)에 집계되는지 확인
-- [ ] 쿠팡 앱 설치 기기: 미등록 품목이 `coupang://search`로 앱 검색 결과에 바로 열리는지 / 미설치 기기: 쿠팡 홈 단축 링크로 열리는지 확인
+- [ ] 쿠팡 앱 설치 기기: 미등록 품목이 `coupang://search`로 앱 검색 결과에 바로 열리는지 / 미설치 기기: 미등록·**매칭 슬롯 품목 모두** 검색어가 클립보드에 복사되고 쿠팡 홈 단축 링크가 '사용권한 없음' 없이 열리는지 확인
 - [ ] 쿠팡 앱 **종료(terminated) + iCloud 비공개 릴레이 ON** 상태에서 15종 품목 탭 시 Safari가 뜨지 않고 쿠팡 앱이 바로 열리는지 확인 (추출 딥링크 또는 `coupang://search`)
 - [ ] 추출된 `coupang://` 딥링크 / `coupang://search` 경유 구매가 파트너스 리포트(AF6940907)에 집계되는지 확인 — 미집계면 수익 품목 전략 재검토
 - [ ] VPN 켠 상태(앱 트래픽 403): `coupang://search`로 우회되는지 / 쿠팡 앱 미설치 시 차단 안내가 뜨는지, 설정 모달 안내 문구가 보이는지 확인
