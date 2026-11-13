@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CATEGORY_ICON_NAMES } from '@/constants/icons';
 import {
-  categoryColors,
   fontSize,
   fontWeight,
   glass,
@@ -54,7 +53,7 @@ export function CategorySectionHeader({ group, collapsed, onToggle }: CategorySe
           style={styles.bar}>
           <ItemIcon
             iconName={CATEGORY_ICON_NAMES[category]}
-            color={categoryColors[category]}
+            color={colors.category[category]}
             size={ICON_SIZE}
           />
           <Text style={[styles.title, { color: colors.onGlass }]} numberOfLines={1}>

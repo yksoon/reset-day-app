@@ -73,6 +73,19 @@ const light = {
 
   glassShadow: '#000000',
   blurTint: 'light' as 'light' | 'dark',
+
+  /**
+   * 카테고리 포인트 컬러 (아이콘·칩 점·선택 테두리). 서로 다른 색상환 구역에 둔다:
+   * 욕실 스카이 블루 · 주방 오렌지 · 생활/가전 바이올렛 · 자동차 틸 · 기타 퓨셔/플럼.
+   * 반투명 틴트는 `${color}22`(약 13%)처럼 hex 알파를 붙여 만든다 → 6자리 hex만 쓴다.
+   */
+  category: {
+    욕실: '#3DA9FC',
+    주방: '#FF8A3D',
+    '생활/가전': '#8B5CF6',
+    자동차: '#14B8A6',
+    기타: '#C026D3',
+  } as Record<ConsumableCategory, string>,
 };
 
 export type ThemeColors = typeof light;
@@ -125,6 +138,15 @@ const dark: ThemeColors = {
 
   glassShadow: '#000000',
   blurTint: 'dark',
+
+  /** 다크 배경에서 묻히지 않도록 '기타'만 한 단계 밝힌다 (나머지는 라이트와 같은 값) */
+  category: {
+    욕실: '#3DA9FC',
+    주방: '#FF8A3D',
+    '생활/가전': '#8B5CF6',
+    자동차: '#14B8A6',
+    기타: '#E879F9',
+  },
 };
 
 export const palette = { light, dark } as const;
@@ -209,15 +231,6 @@ export const motion = {
    */
   modalTransitionMs: 400,
 } as const;
-
-/** 카테고리별 포인트 컬러 (라이트/다크 공용) */
-export const categoryColors: Record<ConsumableCategory, string> = {
-  욕실: '#3DA9FC',
-  주방: '#FF8A3D',
-  '생활/가전': '#8B5CF6',
-  자동차: '#14B8A6',
-  기타: '#94A3B8',
-};
 
 /**
  * 유리 표면 그림자 (iOS). Android는 반투명 배경에 elevation이 지저분해 사용하지 않는다.

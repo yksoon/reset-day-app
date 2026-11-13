@@ -6,6 +6,7 @@ import { fontSize, fontWeight, glass, radius, spacing, useAppTheme } from '@/con
 import { GlassSurface } from './GlassSurface';
 
 const BADGE_SIZE = 20;
+const ACCENT_DOT_SIZE = 8;
 
 interface ChipProps {
   label: string;
@@ -15,6 +16,8 @@ interface ChipProps {
   disabled?: boolean;
   /** 개수 뱃지 (예: 카테고리별 품목 수). 없으면 표시하지 않는다 */
   count?: number;
+  /** 포인트 컬러 점 (예: 카테고리 색). 선택 시에는 점 주위에 링을 둘러 차콜/밝은 캡슐 위에서도 또렷하게 */
+  accentColor?: string;
 }
 
 /** 선택형 칩. 비선택은 투명 유리 캡슐, 선택은 차콜 캡슐 + 흰 글씨 (다크 모드는 반전) */
@@ -25,6 +28,7 @@ export function Chip({
   icon,
   disabled = false,
   count,
+  accentColor,
 }: ChipProps) {
   const { colors } = useAppTheme();
   const textColor = selected ? colors.onChipSelected : colors.onGlass;
@@ -33,6 +37,17 @@ export function Chip({
   const content = (
     <>
       {icon}
+      {accentColor ? (
+        <View
+          style={[
+            styles.accentDot,
+            {
+              backgroundColor: accentColor,
+              borderColor: selected ? colors.onChipSelected : 'transparent',
+            },
+          ]}
+        />
+      ) : null}
       <Text style={[styles.label, { color: textColor }, selected && styles.labelSelected]}>
         {label}
       </Text>
@@ -95,6 +110,13 @@ const styles = StyleSheet.create({
   },
   labelSelected: {
     fontWeight: fontWeight.bold,
+  },
+  accentDot: {
+    width: ACCENT_DOT_SIZE,
+    height: ACCENT_DOT_SIZE,
+    borderRadius: ACCENT_DOT_SIZE / 2,
+    // 비선택도 투명 테두리를 유지해 선택 전환 시 크기가 바뀌지 않게 한다
+    borderWidth: 1.5,
   },
   badge: {
     minWidth: BADGE_SIZE,

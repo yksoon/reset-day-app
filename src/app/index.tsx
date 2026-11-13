@@ -17,7 +17,6 @@ import { LiquidGlassButton } from '@/components/LiquidGlassButton';
 import { SettingsModal } from '@/components/SettingsModal';
 import { CONSUMABLE_PRESETS } from '@/constants/presets';
 import {
-  categoryColors,
   fontSize,
   fontWeight,
   glass,
@@ -302,7 +301,7 @@ export default function HomeScreen() {
                   style={styles.presetCard}>
                   <ItemIcon
                     iconName={preset.iconName}
-                    color={categoryColors[preset.category]}
+                    color={colors.category[preset.category]}
                     size={36}
                   />
                   <Text style={[styles.presetName, { color: colors.text }]} numberOfLines={1}>

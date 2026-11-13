@@ -2,7 +2,6 @@ import { Check, ShoppingCart } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
-  categoryColors,
   fontSize,
   fontWeight,
   radius,
@@ -110,7 +109,7 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
       {({ pressed }) => (
         <GlassSurface pressed={pressed} style={styles.card}>
           <View style={styles.topRow}>
-            <ItemIcon iconName={item.iconName} color={categoryColors[item.category]} />
+            <ItemIcon iconName={item.iconName} color={colors.category[item.category]} />
             <View style={styles.titleBox}>
               <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
                 {item.name}

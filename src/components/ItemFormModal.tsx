@@ -5,7 +5,6 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 import { ICON_NAMES } from '@/constants/icons';
 import { QUICK_CYCLE_DAYS } from '@/constants/presets';
 import {
-  categoryColors,
   fontSize,
   fontWeight,
   layout,
@@ -158,7 +157,7 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
         item ? (
           <ItemIcon
             iconName={item.iconName}
-            color={categoryColors[item.category]}
+            color={colors.category[item.category]}
             size={EDIT_ICON_SIZE}
           />
         ) : undefined
@@ -186,6 +185,7 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
               key={value}
               label={value}
               selected={category === value}
+              accentColor={colors.category[value]}
               onPress={() => setCategory(value)}
             />
           ))}
@@ -197,7 +197,7 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
         <View style={styles.iconGrid}>
           {ICON_NAMES.map((key) => {
             const selected = key === iconName;
-            const tint = selected ? categoryColors[category] : colors.textTertiary;
+            const tint = selected ? colors.category[category] : colors.textTertiary;
             return (
               <Pressable
                 key={key}
@@ -208,8 +208,10 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
                 style={({ pressed }) => [
                   styles.iconCell,
                   {
-                    backgroundColor: selected ? `${categoryColors[category]}22` : colors.input,
-                    borderColor: selected ? categoryColors[category] : 'transparent',
+                    // 선택: 카테고리 색 틴트(약 16%) + 진한 테두리 → 회색 필(colors.input)과 확실히 구분
+                    backgroundColor: selected ? `${colors.category[category]}29` : colors.input,
+                    borderColor: selected ? colors.category[category] : 'transparent',
+                    borderWidth: selected ? 2 : 1.5,
                     opacity: pressed ? 0.7 : 1,
                   },
                 ]}>

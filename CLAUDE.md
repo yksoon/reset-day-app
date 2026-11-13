@@ -54,6 +54,9 @@
   - **원형 플로팅 버튼(FAB)은 `LiquidGlassButton`** — iOS 26+에서 `expo-glass-effect`의 네이티브 `GlassView`(UIGlassEffect, `isInteractive`)를 쓰고, `isLiquidGlassAvailable() && isGlassEffectAPIAvailable()`가 false이거나 '투명도 줄이기'가 켜져 있으면 `GlassSurface clear`로 폴백한다.
   - 선택된 칩: `fillColor={colors.chipSelected}` — 메일 앱 '모든 메일' 칩처럼 차콜 `#1C1C1E` + 흰 글씨 (다크 모드는 반전).
   - 카드 안 보조 박스(통계·입력창·보조 버튼·진행 바 트랙)는 `colors.input`(iOS tertiarySystemFill 톤의 아주 옅은 필).
+  - **카테고리 포인트 컬러는 `colors.category[카테고리]`** (`theme.ts` 팔레트 토큰, 라이트/다크 별도). 욕실 `#3DA9FC` · 주방 `#FF8A3D` · 생활/가전 `#8B5CF6` · 자동차 `#14B8A6` · 기타 퓨셔/플럼 라이트 `#C026D3` / 다크 `#E879F9` (2026-11-13, 예전 회색 `#94A3B8`은 `colors.input`과 구분되지 않아 교체).
+    - 다섯 색은 색상환에서 겹치지 않게 둔다. 회색 계열은 쓰지 않는다 (비선택 필과 구분 불가). 틴트는 `${color}22`처럼 hex 알파를 붙이므로 6자리 hex만 쓴다.
+    - `ItemFormModal` 카테고리 칩: `Chip accentColor`로 카테고리 색 점을 표시하고, 선택은 차콜 캡슐(`chipSelected`) + 굵은 글씨 + 점 둘레 링. 아이콘 그리드 선택 칸은 카테고리 색 틴트 `29`(약 16%) + 2pt 테두리.
   - iOS만 `BlurView` 사용. Android는 블러 없이 `*Fallback`(불투명도↑)으로 폴백 — SDK 58 Android 블러는 `BlurTargetView`가 필요하고 리스트 성능 비용이 크다.
 - **Edge-to-Edge:** 메인 리스트는 상태바 뒤부터 하단 광고 영역 위까지 깔고, 여백은 `contentContainerStyle`로만 준다.
   - 상단 여백은 `Math.max(insets.top, 20) + spacing.lg` 이상 (insets가 0으로 보고되는 환경 대비).
