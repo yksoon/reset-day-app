@@ -222,8 +222,45 @@ export const ko = {
     version: '버전',
     appInfoNote: (max: number) =>
       `리셋데이는 서버 없이 기기 안에서만 동작해요. 알림은 이 기기에 직접 예약되는 로컬 알림이라 인터넷이 없어도 울리지만, 기기 설정에서 알림을 꺼두면 받을 수 없어요. 앱을 다시 열면 모든 품목의 알림이 자동으로 다시 예약돼요. 기기 제한 때문에 가장 가까운 알림부터 최대 ${max}개까지 미리 예약해 두고, 나머지는 앱을 열 때 이어서 예약해요.`,
+    guideButton: '앱 사용 가이드 보기',
     legalTitle: '약관 및 정책',
     contact: (email: string) => `문의 ${email}`,
+  },
+  onboarding: {
+    eyebrow: '처음 오셨나요?',
+    title: '리셋데이 사용 가이드',
+    intro: '잊기 쉬운 소모품 교체, 이 4가지면 충분해요.',
+    stepLabel: (step: number, total: number) => `${step} / ${total}`,
+    start: '리셋데이 시작하기',
+    steps: {
+      add: {
+        title: '1초 소모품 등록',
+        desc: '추천 칩을 탭하면 오늘 교체한 것으로 바로 등록돼요. 다른 품목은 오른쪽 아래 + 버튼으로 추가하세요.',
+      },
+      remind: {
+        title: '맞춤 알림 & 원터치 리셋',
+        desc: '교체일이 다가오면 일주일 전·3일 전·하루 전·당일 중 원하는 때에 알려드려요. 교체했다면 버튼 하나로 다음 주기가 시작돼요.',
+      },
+      buy: {
+        title: '최저가 구매 & 홈 화면 위젯',
+        desc: '교체할 때가 되면 버튼 하나로 최저가 상품을 찾아드려요. 홈 화면 위젯에서는 앱을 열지 않고 체크할 수 있어요.',
+      },
+      backup: {
+        title: '기기 안에 안전하게 & 1초 백업',
+        desc: '회원가입 없이 모든 데이터는 이 기기에만 저장돼요. 기기를 바꿀 때는 설정에서 백업 코드를 복사해 옮기세요.',
+      },
+    },
+    preview: {
+      tapToAdd: '탭해서 추가',
+      added: '등록됨',
+      widgetRoutine: '오늘의 리셋',
+      widgetHealthy: '관리 양호',
+      widgetStreak: (days: number) => `${days}일 연속`,
+      noAccount: '회원가입 없음',
+      onDevice: '이 기기에만 저장',
+      noServer: '서버로 보내지 않아요',
+      copied: '복사됨',
+    },
   },
   backupErrors: {
     empty: '붙여넣은 내용이 비어 있어요.',

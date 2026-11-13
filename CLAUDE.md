@@ -27,6 +27,7 @@
 | Notifications | `expo-notifications` (로컬 스케줄링 전용, 원격 푸시 사용 안 함) |
 | Backup Helper | `expo-clipboard` + React Native 기본 `Share` API |
 | External Links | `expo-linking` |
+| App Version | `expo-application` (스토어 빌드의 네이티브 버전·빌드 번호 표시, §3.5) |
 | i18n | `expo-localization` (기기 언어 감지) + 자체 사전 `src/i18n/` (ko·en·ja·zh, 외부 i18n 라이브러리 없음) |
 | Icons | `lucide-react-native` + `react-native-svg` |
 | Styling | React Native 기본 `StyleSheet` + 디자인 토큰 `src/constants/theme.ts` |
@@ -154,7 +155,7 @@ export interface ConsumableItem {
 ### 3.4 알림 — `src/utils/notifications.ts`
 
 - 권한 요청, Android 알림 채널 생성, 시점별 문구, 전체 재예약을 담당.
-- **알림 설정** (`useSettingsStore`, `reset-day-settings` v4 — v4에서 `language` 추가):
+- **알림 설정** (`useSettingsStore`, `reset-day-settings` v5 — v4 `language`, v5 `hasSeenOnboarding` 추가):
   `notificationsEnabled`(기본 true) / `notifyDaysBefore`(7·3·1·0 중 1개 이상, 기본 `[3, 0]`) / `notifyHour`·`notifyMinute`(기본 9:00).
 - 알림 시각: 교체일 `daysBefore`일 전 `notifyHour:notifyMinute` (로컬, `getReminderDate()` — date-fns `subDays`/`setHours`/`setMinutes`).
 - 시점별 문구 (`buildReminderContent(item, daysBefore, language)`, 문구는 `i18n/messages/*.notifications` — 아래는 ko):
@@ -175,7 +176,25 @@ export interface ConsumableItem {
 
 ### 3.5 설정 모달 & 1초 JSON 수동 백업/복원 — `src/components/SettingsModal.tsx`
 
-메인 타이틀 아래 왼쪽 `[⚙️ 설정]` 캡슐 버튼으로 연다. 섹션 순서: ① 화면 테마(시스템/라이트/다크 세그먼트, `useSettingsStore`에 영구 저장) ①-2 언어(`시스템 / 한국어 / English / 日本語 / 中文` 칩, §3.9) ② 푸시 알림 설정(마스터 스위치 · 알림 시점 칩 복수 선택(최소 1개) · 알림 시간 `TimePicker`(프리셋 칩 + 오전/오후 + 시/분 스테퍼, 5분 단위), OFF면 하위 옵션 비활성) ③ 데이터 백업 및 복원 ④ 앱 정보(버전 `expoConfig.version`, 로컬 알림 안내) ⑤ 약관 및 정책(`[서비스 이용약관]`·`[개인정보처리방침]` → `LegalDocumentModal` 인앱 전문, 오프라인 열람 + '웹에서 보기').
+메인 타이틀 아래 왼쪽 `[⚙️ 설정]` 캡슐 버튼으로 연다. 섹션 순서: ① 화면 테마(시스템/라이트/다크 세그먼트, `useSettingsStore`에 영구 저장) ①-2 언어(`시스템 / 한국어 / English / 日本語 / 中文` 칩, §3.9) ② 푸시 알림 설정(마스터 스위치 · 알림 시점 칩 복수 선택(최소 1개) · 알림 시간 `TimePicker`(프리셋 칩 + 오전/오후 + 시/분 스테퍼, 5분 단위), OFF면 하위 옵션 비활성) ③ 데이터 백업 및 복원 ④ 앱 정보(버전 `getAppVersionLabel()` · `[앱 사용 가이드 보기]` · 로컬 알림 안내) ⑤ 약관 및 정책(`[서비스 이용약관]`·`[개인정보처리방침]` → `LegalDocumentModal` 인앱 전문, 오프라인 열람 + '웹에서 보기').
+
+- **버전 표시 — `src/utils/appVersion.ts` `getAppVersionLabel()`:** 스토어에 올라간 값과 같게 `1.0.0 (2)` 형태로 보여준다.
+  - EAS production은 `appVersionSource: "remote"` + `autoIncrement`라 빌드 번호가 app.json에 없다 → `expo-application`의 `nativeApplicationVersion`(iOS `CFBundleShortVersionString` / Android `versionName`)과 `nativeBuildVersion`(`CFBundleVersion` / `versionCode`)을 읽는다.
+  - **Expo Go·웹은 `expoConfig.version`으로 폴백**한다 (Expo Go에서 expo-application은 Expo Go 앱 자신의 버전을 돌려준다). 네이티브 값이 없을 때도 같은 폴백.
+  - ⛔ 설정 화면에서 `Constants.expoConfig.version`을 직접 읽지 않는다.
+
+### 3.5.0 최초 실행 가이드(온보딩) — `src/components/OnboardingModal.tsx` + `OnboardingPreviews.tsx` (2026-11-13)
+
+- **언제 뜨나:** `useSettingsStore.hasSeenOnboarding`(settings **v5**, 기본 `false`)이 false면 메인 화면(`index.tsx`)이 자동으로 연다. 루트 레이아웃이 하이드레이션 뒤에만 화면을 그리므로 저장값이 복원된 뒤 판단된다. 닫기(X·스와이프)와 `[리셋데이 시작하기]` 모두 `hasSeenOnboarding: true`로 저장.
+  - 추가·설정 모달이 떠 있으면 기다린다 (네이티브 모달은 한 번에 하나). v4 이하에서 업데이트한 기존 사용자도 migrate에서 false → 가이드를 한 번 본다.
+  - **알림 권한 요청은 가이드를 닫은 뒤로 미룬다** (`_layout.tsx` effect가 `hasSeenOnboarding`이 true일 때만 `requestNotificationPermission()`). 시스템 권한 팝업이 가이드를 가리지 않게. 알림 재예약 자체는 그대로 실행.
+  - 설정 > 앱 정보 > `[앱 사용 가이드 보기]`로 다시 연다 (약관 모달처럼 설정 시트 위에 겹쳐 연다).
+- **구성:** `SheetModal` 하나(라우트 추가 없음, 단일 화면 유지) 안에 4개 스텝 카드를 한 스크롤로 보여준다(페이지 넘김 없음). 하단 고정 `[리셋데이 시작하기]`.
+  ① 1초 소모품 등록 ② 맞춤 알림 & 원터치 리셋 ③ 최저가 구매 & 홈 화면 위젯 ④ 기기 내부 저장 & 1초 백업.
+- **미니 앱 화면 프리뷰 (정적 PNG 금지):** 각 카드 위의 프리뷰는 실제 화면 요소(`GlassSurface`·`ItemIcon`·D-Day 배지·버튼·위젯 링/체크박스)를 축소해 컴포넌트로 그린다 → **현재 언어(`t`)·테마(`colors`)가 프리뷰 글자·색에 실시간 반영**된다.
+  - 샘플 품목명은 `localizePreset`, 문구는 실제 화면과 같은 키(`t.card.*`·`t.home.*`·`t.notifications.*`)를 재사용하고 프리뷰 전용 문구만 `t.onboarding.preview.*`. ③의 구매 버튼은 `t.card.buyUrgent`(ko '로켓배송' / en 'Buy Now' …).
+  - 프리뷰 전용 토큰: `fontSize.micro`(9)·`fontSize.tiny`(10), 위젯 색 `colors.widgetPreview*`(실제 위젯처럼 라이트/다크 모두 딥 그린). 프리뷰는 `pointerEvents="none"` + 접근성 숨김(장식).
+  - 화면 디자인(카드·버튼·위젯)을 바꾸면 프리뷰도 함께 맞춘다.
 
 ### 3.5.1 개인정보처리방침 · 서비스 이용약관 — `docs/legal/` + `scripts/build-legal-docs.mjs`
 
@@ -460,7 +479,7 @@ reset-day-app/
 │   │   └── icons.ts                  # 아이콘 키 → lucide 컴포넌트 맵
 │   ├── store/
 │   │   ├── useConsumableStore.ts     # zustand + persist(AsyncStorage), 알림과 쌍으로 동작하는 액션
-│   │   └── useSettingsStore.ts       # 화면 테마·언어·리스트 보기 방식·접힌 카테고리·알림 설정 persist(v4), Appearance 오버라이드
+│   │   └── useSettingsStore.ts       # 화면 테마·언어·리스트 보기 방식·접힌 카테고리·알림 설정·가이드 확인 persist(v5), Appearance 오버라이드
 │   ├── hooks/
 │   │   └── useToday.ts               # 오늘 날짜 (앱 복귀 시 자정 경과 반영)
 │   ├── utils/
@@ -471,12 +490,15 @@ reset-day-app/
 │   │   ├── affiliate.ts              # 원격 설정 fetch + 3단계 링크 매칭 + 대가성 문구
 │   │   ├── admob.ts                  # AdMob 런타임 어댑터 (Expo Go 감지 → Mock / 네이티브 → 실광고)
 │   │   ├── backup.ts                 # 백업 JSON 직렬화/검증
+│   │   ├── appVersion.ts             # 스토어 빌드 버전 표시 (expo-application, Expo Go 폴백)
 │   │   ├── widgetSnapshot.ts         # 위젯 스냅샷·스트릭 계산 (순수)
 │   │   └── widgetSync.ts             # 앱 ↔ 위젯 동기화 (스냅샷 push · 액션 큐 반영)
 │   └── components/
 │       ├── ConsumableCard.tsx        # D-Day 카드, 교체 완료/구매 버튼
 │       ├── ItemFormModal.tsx         # 추가/수정 모달 (+ 대가성 문구)
-│       ├── SettingsModal.tsx         # 설정: 화면 테마 / 푸시 알림 / JSON 백업·복원 / 앱 정보 / 약관 및 정책
+│       ├── SettingsModal.tsx         # 설정: 화면 테마 / 언어 / 푸시 알림 / JSON 백업·복원 / 앱 정보(버전·가이드) / 약관 및 정책
+│       ├── OnboardingModal.tsx       # 최초 실행 가이드 (4스텝 카드 + 시작하기)
+│       ├── OnboardingPreviews.tsx    # 가이드용 미니 앱 화면 프리뷰 (언어·테마 실시간 반영)
 │       ├── LegalDocumentModal.tsx    # 개인정보처리방침·이용약관 인앱 전문 (legal.generated.ts)
 │       ├── TimePicker.tsx            # 인라인 알림 시간 선택기 (프리셋·오전/오후·시/분 스테퍼)
 │       ├── SegmentedControl.tsx      # iOS 스타일 세그먼트 스위치
@@ -639,6 +661,8 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 - [ ] 다국어: 기기 언어 ko·en·ja·zh·그 외(→ en)에서 '시스템' 해석 / 설정에서 언어 변경 시 화면·날짜·알림 문구(`getAllScheduledNotificationsAsync`의 title)가 즉시 바뀌는지 / en·ja·zh에서 구매 버튼이 구글 쇼핑을 열고 대가성 문구가 숨는지 / ko는 쿠팡 경로 그대로인지
 - [ ] 다국어 출시 시: 스토어 메타데이터(설명·스크린샷) 언어별 준비 (개인정보처리방침은 외부 브라우저 링크 열기라 현행 유지로 결정, 2026-11-13)
 - [ ] 위젯 다국어: 앱 언어 변경 → 홈 화면 위젯 문구가 바뀌는지(iOS·Android) / 기기 언어별 위젯 선택 화면 이름 / 언어 변경 후 위젯 체크해도 언어가 유지되는지
+- [ ] 온보딩: 새로 설치하면 가이드가 자동으로 뜨고 알림 권한 팝업은 가이드를 닫은 뒤에 뜨는지 / 다시 실행하면 안 뜨는지 / 설정 > 앱 사용 가이드 보기
+- [ ] 버전: production 빌드 설정 화면 버전이 App Store Connect·Play Console의 `버전 (빌드)`와 같은지
 - [ ] 새 기기 복원 시나리오에서 `rescheduleAllNotifications`로 알림이 재예약되는지 확인
 - [ ] 알림 시점 4개 + 품목 다수일 때 예약 수가 60개를 넘지 않는지 (`getAllScheduledNotificationsAsync`) 확인
 

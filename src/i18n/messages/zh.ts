@@ -201,8 +201,45 @@ export const zh: Messages = {
     version: '版本',
     appInfoNote: (max) =>
       `ResetDay 不使用服务器，只在设备上运行。提醒是直接预约在本设备上的本地通知，没有网络也能收到；但如果在设备设置中关闭了通知，就无法收到。重新打开应用时，所有物品的提醒会自动重新预约。由于设备限制，会从最近的提醒开始最多预先预约${max}条，其余的在打开应用时继续预约。`,
+    guideButton: '查看使用指南',
     legalTitle: '条款与政策',
     contact: (email) => `联系方式 ${email}`,
+  },
+  onboarding: {
+    eyebrow: '第一次使用？',
+    title: 'ResetDay 使用指南',
+    intro: '容易忘记的消耗品更换，掌握这4点就够了。',
+    stepLabel: (step, total) => `${step} / ${total}`,
+    start: '开始使用 ResetDay',
+    steps: {
+      add: {
+        title: '1秒添加消耗品',
+        desc: '点击推荐即可以今天为更换日添加。其他物品请点右下角的 + 按钮添加。',
+      },
+      remind: {
+        title: '定制提醒 & 一键重置',
+        desc: '可在提前一周、3天、1天或当天提醒你。更换后点一下按钮，就会开始下一个周期。',
+      },
+      buy: {
+        title: '最低价购买 & 主屏幕小组件',
+        desc: '到了更换时间，点一下就能在 Google 购物中查找最低价。在主屏幕小组件上无需打开应用即可勾选。',
+      },
+      backup: {
+        title: '安全保存在设备内 & 1秒备份',
+        desc: '无需注册，所有数据只保存在本设备上。更换设备时，请在设置中复制备份代码。',
+      },
+    },
+    preview: {
+      tapToAdd: '点击添加',
+      added: '已添加',
+      widgetRoutine: '今日重置',
+      widgetHealthy: '良好',
+      widgetStreak: (days) => `连续${days}天`,
+      noAccount: '无需注册',
+      onDevice: '只保存在本设备',
+      noServer: '不会发送到服务器',
+      copied: '已复制',
+    },
   },
   backupErrors: {
     empty: '粘贴的内容为空。',

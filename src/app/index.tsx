@@ -14,6 +14,7 @@ import { GlassToggle, type GlassToggleOption } from '@/components/GlassToggle';
 import { ItemFormModal } from '@/components/ItemFormModal';
 import { ItemIcon } from '@/components/ItemIcon';
 import { LiquidGlassButton } from '@/components/LiquidGlassButton';
+import { OnboardingModal } from '@/components/OnboardingModal';
 import { SettingsModal } from '@/components/SettingsModal';
 import { CONSUMABLE_PRESETS } from '@/constants/presets';
 import {
@@ -100,6 +101,11 @@ export default function HomeScreen() {
   const setListViewMode = useSettingsStore((state) => state.setListViewMode);
   const collapsedCategories = useSettingsStore((state) => state.collapsedCategories);
   const toggleCategoryCollapsed = useSettingsStore((state) => state.toggleCategoryCollapsed);
+  const hasSeenOnboarding = useSettingsStore((state) => state.hasSeenOnboarding);
+  const setHasSeenOnboarding = useSettingsStore((state) => state.setHasSeenOnboarding);
+  // 최초 실행 가이드: 루트 레이아웃이 하이드레이션 후에만 이 화면을 그리므로 저장값이 복원된 뒤에 판단된다.
+  // 다른 모달(추가·설정)이 떠 있으면 기다린다 — 네이티브 모달은 한 번에 하나만.
+  const onboardingShown = !hasSeenOnboarding && !formShown && !settingsVisible;
 
   const sortedItems = sortByUrgency(items, today);
   const visibleItems =
@@ -466,6 +472,9 @@ export default function HomeScreen() {
       ) : null}
       {settingsVisible ? (
         <SettingsModal visible onClose={() => setSettingsVisible(false)} />
+      ) : null}
+      {onboardingShown ? (
+        <OnboardingModal visible onClose={() => setHasSeenOnboarding(true)} />
       ) : null}
     </View>
   );

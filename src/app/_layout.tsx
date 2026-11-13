@@ -50,6 +50,7 @@ export default function RootLayout() {
   const settingsHydrated = useSettingsStore((state) => state.hasHydrated);
   const hasHydrated = itemsHydrated && settingsHydrated;
   const resyncNotifications = useConsumableStore((state) => state.resyncNotifications);
+  const hasSeenOnboarding = useSettingsStore((state) => state.hasSeenOnboarding);
 
   // 제휴 링크 원격 설정 (실패 시 로컬 폴백, 앱 사용을 막지 않음)
   // AdMob SDK 초기화 (Expo Go에서는 아무것도 하지 않음)
@@ -59,15 +60,17 @@ export default function RootLayout() {
   }, []);
 
   // 하이드레이션 완료 후: 권한/채널 준비 → 저장된 전체 품목 알림 재동기화 (기기 변경 대비)
+  // 최초 실행 가이드가 떠 있는 동안에는 시스템 알림 권한 팝업이 가이드를 가리므로,
+  // 권한 요청은 가이드를 닫은 뒤(hasSeenOnboarding → true)로 미룬다. 그때 이 effect가 다시 돈다.
   useEffect(() => {
     if (!hasHydrated) return;
     void SplashScreen.hideAsync();
     void (async () => {
       await ensureAndroidChannel(getCurrentLanguage());
-      await requestNotificationPermission();
+      if (hasSeenOnboarding) await requestNotificationPermission();
       await resyncNotifications();
     })();
-  }, [hasHydrated, resyncNotifications]);
+  }, [hasHydrated, hasSeenOnboarding, resyncNotifications]);
 
   // 홈 화면 위젯 동기화: 위젯에서 누른 '교체 완료' 반영 + 품목 변경 시 위젯 갱신 (네이티브 모듈 없으면 기록만)
   useEffect(() => {

@@ -1,4 +1,3 @@
-import Constants from 'expo-constants';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
 import {
@@ -8,6 +7,7 @@ import {
   ClipboardPaste,
   Clock,
   Copy,
+  BookOpen,
   FileText,
   Globe,
   Info,
@@ -36,6 +36,7 @@ import { useConsumableStore } from '@/store/useConsumableStore';
 import { useSettingsStore, type ThemeMode } from '@/store/useSettingsStore';
 import type { LegalDocumentId } from '@/types/legal';
 import { PRIVATE_RELAY_TIP } from '@/utils/affiliate';
+import { getAppVersionLabel } from '@/utils/appVersion';
 import { parseBackup, serializeBackup } from '@/utils/backup';
 import { formatTimeOfDay } from '@/utils/date';
 import {
@@ -48,6 +49,7 @@ import {
 import { Chip } from './Chip';
 import { GlassSurface } from './GlassSurface';
 import { LegalDocumentModal } from './LegalDocumentModal';
+import { OnboardingModal } from './OnboardingModal';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { SheetModal } from './SheetModal';
 import { TimePicker } from './TimePicker';
@@ -57,7 +59,8 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
-const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
+/** 스토어 빌드와 같은 버전 `1.0.0 (2)` (Expo Go·웹은 expoConfig.version) — utils/appVersion.ts */
+const APP_VERSION = getAppVersionLabel();
 
 const THEME_ICONS: Record<ThemeMode, (color: string) => ReactNode> = {
   system: (color) => <Smartphone size={15} color={color} />,
@@ -96,6 +99,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
   const [dayHint, setDayHint] = useState<string | null>(null);
   const [legalDoc, setLegalDoc] = useState<LegalDocumentId>('terms');
   const [legalOpen, setLegalOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const openLegal = (id: LegalDocumentId) => {
     setLegalDoc(id);
@@ -438,6 +442,16 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
             <Text style={[styles.infoValue, { color: colors.textSecondary }]}>{APP_VERSION}</Text>
           </View>
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.settings.guideButton}
+            onPress={() => setGuideOpen(true)}
+            style={({ pressed }) => [styles.timeRow, { opacity: pressed ? 0.6 : 1 }]}>
+            <BookOpen size={18} color={colors.textSecondary} />
+            <Text style={[styles.infoLabel, { color: colors.text }]}>{t.settings.guideButton}</Text>
+            <ChevronRight size={18} color={colors.textTertiary} />
+          </Pressable>
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
           <Text style={[styles.infoNote, { color: colors.textSecondary }]}>
             {t.settings.appInfoNote(MAX_SCHEDULED_NOTIFICATIONS)}
           </Text>
@@ -487,6 +501,8 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
         </GlassSurface>
       </View>
 
+      {/* 가이드 다시 보기 — 약관 모달처럼 설정 시트 위에 겹쳐 연다 */}
+      <OnboardingModal visible={guideOpen} onClose={() => setGuideOpen(false)} />
       <LegalDocumentModal
         visible={legalOpen}
         documentId={legalDoc}

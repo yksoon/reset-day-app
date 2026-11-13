@@ -74,6 +74,15 @@ const light = {
   glassShadow: '#000000',
   blurTint: 'light' as 'light' | 'dark',
 
+  /** 온보딩 프리뷰 속 홈 화면 위젯 (실제 위젯처럼 라이트/다크 모두 딥 그린) */
+  widgetPreviewBg: '#14402F',
+  widgetPreviewBgEnd: '#0A2219',
+  widgetPreviewText: '#FFFFFF',
+  widgetPreviewMuted: 'rgba(255, 255, 255, 0.6)',
+  widgetPreviewGlass: 'rgba(255, 255, 255, 0.12)',
+  widgetPreviewRing: '#34D399',
+  widgetPreviewTrack: 'rgba(255, 255, 255, 0.14)',
+
   /**
    * 카테고리 포인트 컬러 (아이콘·칩 점·선택 테두리). 서로 다른 색상환 구역에 둔다:
    * 욕실 스카이 블루 · 주방 오렌지 · 생활/가전 바이올렛 · 자동차 틸 · 기타 퓨셔/플럼.
@@ -139,6 +148,15 @@ const dark: ThemeColors = {
   glassShadow: '#000000',
   blurTint: 'dark',
 
+  /** 온보딩 프리뷰 속 홈 화면 위젯 (실제 위젯처럼 라이트/다크 모두 딥 그린) */
+  widgetPreviewBg: '#14402F',
+  widgetPreviewBgEnd: '#0A2219',
+  widgetPreviewText: '#FFFFFF',
+  widgetPreviewMuted: 'rgba(255, 255, 255, 0.6)',
+  widgetPreviewGlass: 'rgba(255, 255, 255, 0.12)',
+  widgetPreviewRing: '#34D399',
+  widgetPreviewTrack: 'rgba(255, 255, 255, 0.14)',
+
   /** 다크 배경에서 묻히지 않도록 '기타'만 한 단계 밝힌다 (나머지는 라이트와 같은 값) */
   category: {
     욕실: '#3DA9FC',
@@ -173,6 +191,9 @@ export const radius = {
 } as const;
 
 export const fontSize = {
+  /** 온보딩 미니 앱 화면 프리뷰 전용 (실제 화면을 축소해 그린 글자) */
+  micro: 9,
+  tiny: 10,
   /** 공정위 대가성 문구 전용 (11px) */
   caption: 11,
   xs: 12,

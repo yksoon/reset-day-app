@@ -205,8 +205,45 @@ export const en: Messages = {
     version: 'Version',
     appInfoNote: (max) =>
       `ResetDay works entirely on your device, with no server. Reminders are local notifications scheduled on this device, so they work offline — but you won’t get them if notifications are turned off in device settings. Reopening the app reschedules every item’s reminders. Because of device limits, up to ${max} of the nearest reminders are scheduled ahead, and the rest are scheduled as you open the app.`,
+    guideButton: 'View App Guide',
     legalTitle: 'Terms & Policies',
     contact: (email) => `Contact ${email}`,
+  },
+  onboarding: {
+    eyebrow: 'New here?',
+    title: 'Getting Started',
+    intro: 'Four things are all you need to stay on top of replacements.',
+    stepLabel: (step, total) => `${step} / ${total}`,
+    start: 'Start Using ResetDay',
+    steps: {
+      add: {
+        title: 'Add Items in a Second',
+        desc: 'Tap a suggestion to add it as replaced today. Add anything else with the + button at the bottom right.',
+      },
+      remind: {
+        title: 'Smart Reminders & One-Tap Reset',
+        desc: 'Get reminded 1 week, 3 days, 1 day before, or on the day — your choice. Replaced it? One tap starts the next cycle.',
+      },
+      buy: {
+        title: 'Best Prices & Home Screen Widgets',
+        desc: 'When it’s time, one tap searches Google Shopping for the best price. Check items off right from the home screen widget.',
+      },
+      backup: {
+        title: 'Stays on Your Device & 1-Second Backup',
+        desc: 'No sign-up — everything is stored only on this device. Moving to a new phone? Copy a backup code in Settings.',
+      },
+    },
+    preview: {
+      tapToAdd: 'Tap to add',
+      added: 'Added',
+      widgetRoutine: 'Today’s Reset',
+      widgetHealthy: 'On track',
+      widgetStreak: (days) => `${days}-day streak`,
+      noAccount: 'No sign-up',
+      onDevice: 'Stored on this device',
+      noServer: 'Nothing sent to a server',
+      copied: 'Copied',
+    },
   },
   backupErrors: {
     empty: 'Nothing was pasted.',

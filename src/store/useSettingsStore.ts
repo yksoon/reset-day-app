@@ -19,8 +19,9 @@ export const SETTINGS_STORAGE_KEY = 'reset-day-settings';
  * v2: 메인 리스트 보기 방식(listViewMode)·접힌 카테고리(collapsedCategories)
  * v3: 푸시 알림 설정(notificationsEnabled·notifyDaysBefore·notifyHour·notifyMinute)
  * v4: 언어(language, 기본 'system')
+ * v5: 최초 실행 가이드를 봤는지(hasSeenOnboarding, 기본 false)
  */
-export const SETTINGS_STORAGE_VERSION = 4;
+export const SETTINGS_STORAGE_VERSION = 5;
 
 /** 화면 테마: 시스템 설정 따르기 / 항상 라이트 / 항상 다크 */
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -43,6 +44,8 @@ interface PersistedSettings {
   notifyDaysBefore: NotifyDaysBefore[];
   notifyHour: number;
   notifyMinute: number;
+  /** 최초 실행 가이드(OnboardingModal)를 닫았거나 '시작하기'를 눌렀는지 */
+  hasSeenOnboarding: boolean;
 }
 
 interface SettingsState extends PersistedSettings {
@@ -55,6 +58,7 @@ interface SettingsState extends PersistedSettings {
   /** 알림 시점 토글. 마지막 1개를 해제하려 하면 무시하고 false 반환 */
   toggleNotifyDay: (day: NotifyDaysBefore) => boolean;
   setNotifyTime: (hour: number, minute: number) => void;
+  setHasSeenOnboarding: (seen: boolean) => void;
 }
 
 /** 저장된 설정 → 알림 예약용 스냅샷 */
@@ -114,6 +118,7 @@ export const useSettingsStore = create<SettingsState>()(
       notifyDaysBefore: [...DEFAULT_NOTIFICATION_PREFERENCES.daysBefore],
       notifyHour: DEFAULT_NOTIFICATION_PREFERENCES.hour,
       notifyMinute: DEFAULT_NOTIFICATION_PREFERENCES.minute,
+      hasSeenOnboarding: false,
       hasHydrated: false,
       setNotificationsEnabled: (enabled) => set({ notificationsEnabled: enabled }),
       toggleNotifyDay: (day) => {
@@ -136,6 +141,7 @@ export const useSettingsStore = create<SettingsState>()(
       },
       setLanguage: (language) => set({ language }),
       setListViewMode: (mode) => set({ listViewMode: mode }),
+      setHasSeenOnboarding: (seen) => set({ hasSeenOnboarding: seen }),
       toggleCategoryCollapsed: (category) =>
         set((state) => ({
           collapsedCategories: state.collapsedCategories.includes(category)
@@ -156,6 +162,7 @@ export const useSettingsStore = create<SettingsState>()(
         notifyDaysBefore: state.notifyDaysBefore,
         notifyHour: state.notifyHour,
         notifyMinute: state.notifyMinute,
+        hasSeenOnboarding: state.hasSeenOnboarding,
       }),
       // 버전과 무관하게 필드별로 검증·기본값 보정 (이전 버전에 없던 필드는 기본값)
       migrate: (persistedState): PersistedSettings => {
@@ -179,6 +186,8 @@ export const useSettingsStore = create<SettingsState>()(
           // v3 이하에는 없던 필드 → 'system' (기존 한국어 사용자는 기기 언어가 한국어면 그대로 한국어)
           language: isLanguageSetting(state.language) ? state.language : 'system',
           listViewMode: isListViewMode(state.listViewMode) ? state.listViewMode : 'urgency',
+          // v4 이하에는 없던 필드 → false (업데이트한 기존 사용자도 새 가이드를 한 번 본다)
+          hasSeenOnboarding: state.hasSeenOnboarding === true,
           collapsedCategories: Array.isArray(state.collapsedCategories)
             ? state.collapsedCategories.filter(isConsumableCategory)
             : [],
