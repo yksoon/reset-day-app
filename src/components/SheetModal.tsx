@@ -22,6 +22,7 @@ import {
   spacing,
   useAppTheme,
 } from '@/constants/theme';
+import { useI18n } from '@/i18n/useI18n';
 import { useResponsiveLayout } from '@/utils/useResponsiveLayout';
 
 import { AmbientBackground } from './AmbientBackground';
@@ -71,6 +72,7 @@ export function SheetModal({
   footer,
 }: SheetModalProps) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const { isExpanded, insets, dialog } = useResponsiveLayout();
 
   // 닫기 버튼은 왼쪽 위 (iOS 시트 표준). 오른쪽 위 구석은 기기에 따라 터치가 앱에 전달되지 않는다.
@@ -78,7 +80,7 @@ export function SheetModal({
     <View style={styles.header}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="닫기"
+        accessibilityLabel={t.common.close}
         onPress={onClose}
         style={({ pressed }) => [
           styles.closeButton,
@@ -157,7 +159,7 @@ export function SheetModal({
         {asCard ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="닫기"
+            accessibilityLabel={t.common.close}
             onPress={onClose}
             style={StyleSheet.absoluteFill}
           />

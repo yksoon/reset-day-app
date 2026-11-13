@@ -17,11 +17,34 @@ import {
   startOfToday,
   subDays,
 } from 'date-fns';
-import { ko } from 'date-fns/locale';
+import { enUS, ja, ko, zhCN, type Locale } from 'date-fns/locale';
+
+import type { AppLanguage } from '@/i18n/types';
 
 /** 모든 날짜 계산은 이 파일(date-fns)을 통해서만 수행한다. */
 
 export const DATE_FORMAT = 'yyyy-MM-dd';
+
+/** 화면 표시용 날짜 형식은 언어별로 다르다 (저장 형식은 항상 DATE_FORMAT) */
+const DATE_LOCALES: Record<AppLanguage, Locale> = { ko, en: enUS, ja, zh: zhCN };
+
+const DISPLAY_FORMATS: Record<
+  AppLanguage,
+  { display: string; full: string; month: string; time: string }
+> = {
+  // 11월 23일 (월) / 2026년 11월 23일 / 2026년 11월 / 오전 09:00
+  ko: { display: 'M월 d일 (EEE)', full: 'yyyy년 M월 d일', month: 'yyyy년 M월', time: 'a hh:mm' },
+  // Nov 23 (Mon) / Nov 23, 2026 / November 2026 / 9:00 AM
+  en: { display: 'MMM d (EEE)', full: 'MMM d, yyyy', month: 'MMMM yyyy', time: 'h:mm a' },
+  // 11月23日(月) / 2026年11月23日 / 2026年11月 / 午前9:00
+  ja: { display: 'M月d日(EEE)', full: 'yyyy年M月d日', month: 'yyyy年M月', time: 'ah:mm' },
+  // 11月23日 周一 / 2026年11月23日 / 2026年11月 / 上午9:00
+  zh: { display: 'M月d日 EEE', full: 'yyyy年M月d日', month: 'yyyy年M月', time: 'ah:mm' },
+};
+
+function formatIn(date: Date, pattern: keyof (typeof DISPLAY_FORMATS)['ko'], language: AppLanguage) {
+  return format(date, DISPLAY_FORMATS[language][pattern], { locale: DATE_LOCALES[language] });
+}
 
 export function toDateString(date: Date): string {
   return format(date, DATE_FORMAT);
@@ -74,14 +97,14 @@ export function formatDDay(dday: number): string {
   return dday > 0 ? `D-${dday}` : `D+${Math.abs(dday)}`;
 }
 
-/** 'YYYY-MM-DD' → '12월 7일 (월)' */
-export function formatDisplayDate(value: string): string {
-  return format(parseISO(value), 'M월 d일 (EEE)', { locale: ko });
+/** 'YYYY-MM-DD' → '12월 7일 (월)' · 'Dec 7 (Mon)' · '12月7日(月)' · '12月7日 周一' */
+export function formatDisplayDate(value: string, language: AppLanguage): string {
+  return formatIn(parseISO(value), 'display', language);
 }
 
-/** 'YYYY-MM-DD' → '2026년 12월 7일' */
-export function formatFullDate(value: string): string {
-  return format(parseISO(value), 'yyyy년 M월 d일', { locale: ko });
+/** 'YYYY-MM-DD' → '2026년 12월 7일' · 'Dec 7, 2026' · '2026年12月7日' */
+export function formatFullDate(value: string, language: AppLanguage): string {
+  return formatIn(parseISO(value), 'full', language);
 }
 
 /** 주기 경과율 (0~1) */
@@ -115,9 +138,9 @@ export function isFutureDateTime(date: Date): boolean {
   return isAfter(date, new Date());
 }
 
-/** (9, 0) → '오전 09:00', (20, 30) → '오후 08:30' */
-export function formatTimeOfDay(hour: number, minute: number): string {
-  return format(atTime(startOfToday(), hour, minute), 'a hh:mm', { locale: ko });
+/** (9, 0) → '오전 09:00' · '9:00 AM' · '午前9:00' · '上午9:00' */
+export function formatTimeOfDay(hour: number, minute: number, language: AppLanguage): string {
+  return formatIn(atTime(startOfToday(), hour, minute), 'time', language);
 }
 
 export type DayPeriod = 'am' | 'pm';
@@ -158,9 +181,9 @@ export function shiftMonth(month: string, delta: number): string {
   return toDateString(startOfMonth(addMonths(parseISO(month), delta)));
 }
 
-/** '2026-11-01' → '2026년 11월' */
-export function formatMonthLabel(month: string): string {
-  return format(parseISO(month), 'yyyy년 M월', { locale: ko });
+/** '2026-11-01' → '2026년 11월' · 'November 2026' · '2026年11月' */
+export function formatMonthLabel(month: string, language: AppLanguage): string {
+  return formatIn(parseISO(month), 'month', language);
 }
 
 /** 'YYYY-MM-DD' → 일(day) 숫자 문자열 */

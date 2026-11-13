@@ -24,18 +24,26 @@ function normalizePurchaseUrl(url: string | undefined): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
-/** 입력값 검증. 문제가 없으면 null, 있으면 사용자에게 보여줄 메시지 */
-export function validateDraft(draft: ConsumableDraft): string | null {
+/** 입력 검증 오류 코드 — 문구는 언어별 사전 `draftErrors`에 있다 */
+export type DraftErrorCode =
+  | 'nameRequired'
+  | 'nameTooLong'
+  | 'categoryRequired'
+  | 'cycleInvalid'
+  | 'cycleTooLong'
+  | 'dateFormat'
+  | 'dateFuture';
+
+/** 입력값 검증. 문제가 없으면 null, 있으면 오류 코드 */
+export function validateDraft(draft: ConsumableDraft): DraftErrorCode | null {
   const name = draft.name.trim();
-  if (!name) return '품목 이름을 입력해 주세요.';
-  if (name.length > MAX_NAME_LENGTH) return `품목 이름은 ${MAX_NAME_LENGTH}자 이내로 입력해 주세요.`;
-  if (!isConsumableCategory(draft.category)) return '카테고리를 선택해 주세요.';
-  if (!Number.isInteger(draft.cycleDays) || draft.cycleDays <= 0) {
-    return '교체 주기는 1일 이상의 숫자로 입력해 주세요.';
-  }
-  if (draft.cycleDays > MAX_CYCLE_DAYS) return `교체 주기는 최대 ${MAX_CYCLE_DAYS}일까지 설정할 수 있어요.`;
-  if (!isValidDateString(draft.lastReplacedDate)) return '마지막 교체일을 YYYY-MM-DD 형식으로 입력해 주세요.';
-  if (isFutureDateString(draft.lastReplacedDate)) return '마지막 교체일은 오늘 이후로 설정할 수 없어요.';
+  if (!name) return 'nameRequired';
+  if (name.length > MAX_NAME_LENGTH) return 'nameTooLong';
+  if (!isConsumableCategory(draft.category)) return 'categoryRequired';
+  if (!Number.isInteger(draft.cycleDays) || draft.cycleDays <= 0) return 'cycleInvalid';
+  if (draft.cycleDays > MAX_CYCLE_DAYS) return 'cycleTooLong';
+  if (!isValidDateString(draft.lastReplacedDate)) return 'dateFormat';
+  if (isFutureDateString(draft.lastReplacedDate)) return 'dateFuture';
   return null;
 }
 

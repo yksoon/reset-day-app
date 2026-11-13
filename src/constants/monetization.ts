@@ -59,6 +59,15 @@ export const COUPANG_APP_SEARCH_DEEPLINK = 'coupang://search?q={query}';
 export const DEFAULT_COUPANG_HOME_LINK = 'https://link.coupang.com/a/iuhxbjtYzs';
 
 /**
+ * 한국어가 아닌 언어(en·ja·zh)의 구매 버튼: 구글 쇼핑 검색 (제휴·트래킹 없음 → 대가성 문구도 숨김).
+ * `{query}` = URL 인코딩된 품목명, `{hl}` = 구글 표시 언어 (GOOGLE_SHOPPING_HL).
+ */
+export const GOOGLE_SHOPPING_SEARCH_URL = 'https://www.google.com/search?tbm=shop&q={query}&hl={hl}';
+
+/** 앱 언어 → 구글 `hl` 값 (중국어는 간체 'zh-CN'을 명시) */
+export const GOOGLE_SHOPPING_HL = { en: 'en', ja: 'ja', zh: 'zh-CN' } as const;
+
+/**
  * 제휴가 꺼져 있을 때(비상용 킬스위치 작동 시) 딥링크 실패 시 여는 트래킹 없는 쿠팡 홈.
  * 검색 쿼리가 없는 홈 주소라 리다이렉트 인코딩 문제와 무관하다.
  */

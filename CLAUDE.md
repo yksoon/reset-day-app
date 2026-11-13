@@ -27,6 +27,7 @@
 | Notifications | `expo-notifications` (로컬 스케줄링 전용, 원격 푸시 사용 안 함) |
 | Backup Helper | `expo-clipboard` + React Native 기본 `Share` API |
 | External Links | `expo-linking` |
+| i18n | `expo-localization` (기기 언어 감지) + 자체 사전 `src/i18n/` (ko·en·ja·zh, 외부 i18n 라이브러리 없음) |
 | Icons | `lucide-react-native` + `react-native-svg` |
 | Styling | React Native 기본 `StyleSheet` + 디자인 토큰 `src/constants/theme.ts` |
 | Glass | `expo-blur` (`BlurView`, iOS 전용 사용) + `react-native-svg` 방사형 그라데이션 배경 |
@@ -43,6 +44,7 @@
 5. **Expo Go 호환성 유지:** Expo Go에 포함되지 않은 네이티브 모듈(예: `react-native-google-mobile-ads`)을 정적 import하지 않는다. AdMob은 `src/utils/admob.ts`의 런타임 어댑터로만 지연 로드하며, Expo Go에서는 Mock UI로 동작한다 (§4.1 참고).
 6. 작업 완료 전 `npx tsc --noEmit` 와 `npx expo lint` 를 통과시킨다.
 7. 비즈니스 로직(날짜 계산, 알림, 제휴 링크)은 컴포넌트에 직접 쓰지 말고 `src/utils/` 또는 store 액션으로 분리한다.
+8. **화면 문구를 하드코딩하지 않는다.** 모든 사용자 노출 문구(Alert·접근성 라벨 포함)는 `src/i18n/messages/ko.ts`에 키를 추가하고 `en`·`ja`·`zh`에도 같은 키를 채운 뒤 `useI18n()`의 `t`로 읽는다 (§3.9).
 
 ### UI 톤 — Apple 순정 앱(iOS Mail) 스타일 Liquid Glass
 - **배경:** 깨끗하고 차분한 화이트-실버(`#FAFAFC`→`#F4F5F7`, 다크 `#0C0D10`). **알록달록한 컬러 오브·원색 배경 금지.**
@@ -152,10 +154,10 @@ export interface ConsumableItem {
 ### 3.4 알림 — `src/utils/notifications.ts`
 
 - 권한 요청, Android 알림 채널 생성, 시점별 문구, 전체 재예약을 담당.
-- **알림 설정** (`useSettingsStore`, `reset-day-settings` v3):
+- **알림 설정** (`useSettingsStore`, `reset-day-settings` v4 — v4에서 `language` 추가):
   `notificationsEnabled`(기본 true) / `notifyDaysBefore`(7·3·1·0 중 1개 이상, 기본 `[3, 0]`) / `notifyHour`·`notifyMinute`(기본 9:00).
 - 알림 시각: 교체일 `daysBefore`일 전 `notifyHour:notifyMinute` (로컬, `getReminderDate()` — date-fns `subDays`/`setHours`/`setMinutes`).
-- 시점별 문구 (`buildReminderContent`):
+- 시점별 문구 (`buildReminderContent(item, daysBefore, language)`, 문구는 `i18n/messages/*.notifications` — 아래는 ko):
   - D-7 `📦 [품목명] 교체 일주일 전이에요! 미리 여분을 준비해 두세요.`
   - D-3 `🛒 [품목명] 교체 3일 전입니다. 새 소모품을 미리 준비해 볼까요?`
   - D-1 `⏰ 내일은 [품목명] 교체 날이에요!`
@@ -167,12 +169,13 @@ export interface ConsumableItem {
   4. itemId별 `notificationIds`를 store에 반영한다.
   - 직렬 큐 + 요청 병합: 대기 중인 요청이 있으면 합쳐지고, 실행 시점에 최신 품목·설정을 읽는다 (스테퍼 연타 대응).
   - 60개 밖으로 밀린 알림은 이후 앱 실행·변경 때 다시 계산되어 예약된다.
-- **재예약 트리거:** ① 하이드레이션 완료 후 1회(기기 변경·OS 백업 복원 대비) ② 모든 품목 변경 액션 ③ JSON 복원 ④ 알림 설정 변경(`_layout.tsx`에서 `useSettingsStore.subscribe`).
+- **재예약 트리거:** ① 하이드레이션 완료 후 1회(기기 변경·OS 백업 복원 대비) ② 모든 품목 변경 액션 ③ JSON 복원 ④ 알림 설정 변경 ⑤ **언어 변경**(Android 채널 이름도 `ensureAndroidChannel(language)`로 갱신 후 재예약) — ④⑤는 `_layout.tsx`의 `useSettingsStore.subscribe`.
+  - 알림 문구 언어는 `NotificationPreferences.language`(`selectNotificationPreferences`가 `resolveLanguage(settings.language)`로 채움)로 전달된다. 예약 시점의 언어로 고정되므로 언어를 바꾸면 반드시 전체 재예약한다.
 - 설정에서 알림을 다시 켜면 권한을 요청하고, 거부 상태면 `Linking.openSettings()` 안내 Alert를 띄운다.
 
 ### 3.5 설정 모달 & 1초 JSON 수동 백업/복원 — `src/components/SettingsModal.tsx`
 
-메인 타이틀 아래 왼쪽 `[⚙️ 설정]` 캡슐 버튼으로 연다. 섹션 순서: ① 화면 테마(시스템/라이트/다크 세그먼트, `useSettingsStore`에 영구 저장) ② 푸시 알림 설정(마스터 스위치 · 알림 시점 칩 복수 선택(최소 1개) · 알림 시간 `TimePicker`(프리셋 칩 + 오전/오후 + 시/분 스테퍼, 5분 단위), OFF면 하위 옵션 비활성) ③ 데이터 백업 및 복원 ④ 앱 정보(버전 `expoConfig.version`, 로컬 알림 안내) ⑤ 약관 및 정책(`[서비스 이용약관]`·`[개인정보처리방침]` → `LegalDocumentModal` 인앱 전문, 오프라인 열람 + '웹에서 보기').
+메인 타이틀 아래 왼쪽 `[⚙️ 설정]` 캡슐 버튼으로 연다. 섹션 순서: ① 화면 테마(시스템/라이트/다크 세그먼트, `useSettingsStore`에 영구 저장) ①-2 언어(`시스템 / 한국어 / English / 日本語 / 中文` 칩, §3.9) ② 푸시 알림 설정(마스터 스위치 · 알림 시점 칩 복수 선택(최소 1개) · 알림 시간 `TimePicker`(프리셋 칩 + 오전/오후 + 시/분 스테퍼, 5분 단위), OFF면 하위 옵션 비활성) ③ 데이터 백업 및 복원 ④ 앱 정보(버전 `expoConfig.version`, 로컬 알림 안내) ⑤ 약관 및 정책(`[서비스 이용약관]`·`[개인정보처리방침]` → `LegalDocumentModal` 인앱 전문, 오프라인 열람 + '웹에서 보기').
 
 ### 3.5.1 개인정보처리방침 · 서비스 이용약관 — `docs/legal/` + `scripts/build-legal-docs.mjs`
 
@@ -243,6 +246,23 @@ export interface ConsumableItem {
 - Android 위젯 코드는 minSdk 24 때문에 `java.time`을 쓰지 않는다 (`LocalDay.kt`).
 - ⚠️ 한계: Android는 위젯 ✓ 후 앱을 열기 전까지 해당 품목의 예정 알림을 지울 수 없다 (expo-notifications 내부 예약). iOS는 `userInfo["body"]["itemId"]`로 지운다.
 
+
+### 3.9 다국어(i18n) — `src/i18n/` (2026-11-13)
+
+- **지원 언어:** `ko`·`en`·`ja`·`zh`(간체). 설정 `language: 'system' | 'ko' | 'en' | 'ja' | 'zh'`(기본 `'system'`, `reset-day-settings` v4 — 이전 버전은 migrate에서 `'system'`).
+  - `'system'`이면 `expo-localization`의 첫 번째 기기 언어(`languageCode`)가 ko·en·ja·zh 중 하나면 그 언어, **그 외는 `en`** (`resolveLanguage` / `deviceLanguage`, `src/i18n/resolve.ts`). zh는 간체·번체 모두 `zh`.
+- **구조:** `types.ts`(언어 타입) · `resolve.ts`(기기 언어 해석) · `messages/ko.ts`(**원본**, `Messages` 타입) · `messages/{en,ja,zh}.ts`(`: Messages`로 같은 키 강제) · `index.ts`(`MESSAGES`·`getMessages`·`localizePreset`·`formatBackupError`) · `useI18n.ts`(`{ lang, t }` 훅, 훅 밖은 `getCurrentLanguage()`).
+  - 숫자·이름을 끼우는 문구는 함수 값(`t.home.summaryOverdue(n)`). 새 키는 ko에 먼저 추가하면 다른 3개 언어가 tsc 에러로 누락을 알려 준다.
+  - `src/utils/`는 문구를 만들지 않는다: `validateDraft`는 `DraftErrorCode`, `parseBackup`은 `BackupError`를 돌려주고 화면이 `t.draftErrors[code]`·`formatBackupError(t, error)`로 바꾼다. 알림·Android 채널·구매 Alert처럼 utils가 직접 문구를 쓰는 곳은 `language`를 인자로 받아 `getMessages(language)`를 쓴다.
+  - 순환 import 금지: `src/utils/*`·store는 `useI18n.ts`를 import하지 않는다 (`@/i18n` index·`resolve`만).
+- **데이터 호환성:** `ConsumableCategory` 값(`'욕실' | '주방' | '생활/가전' | '자동차' | '기타'`)·필터 키 `'전체'`는 저장·로직용 내부 키로 그대로 두고, 화면에만 `t.categories[category]`·`t.allCategories`를 쓴다. 저장 데이터·백업 JSON 형식은 바뀌지 않았다.
+- **프리셋:** `ConsumablePreset.id`(`PresetId` 8종)를 추가했다. 칩 이름과 탭해서 만들어지는 품목명은 `localizePreset(preset, lang)` → `t.presets[id]`(현재 언어). `presets.ts`의 `name`은 한국어 원본.
+- **날짜 표시:** `formatDisplayDate`·`formatFullDate`·`formatMonthLabel`·`formatTimeOfDay`는 `language`가 **필수 인자**다 (date-fns `ko`·`enUS`·`ja`·`zhCN`).
+  - 예) `11월 23일 (월)` / `Nov 23 (Mon)` / `11月23日(月)` / `11月23日 周一`, 시각 `오전 09:00` / `9:00 AM` / `午前9:00` / `上午9:00`. 저장 형식은 항상 `YYYY-MM-DD`. D-Day 배지(`D-3`·`D-Day`·`D+2`)는 모든 언어 공통.
+- **법적 문서:** 전문은 한국어 원본(정본)만 있다. 다른 언어에서는 제목·버튼만 번역하고 문서 위에 '한국어가 정본' 안내(`t.legal.koreanOnlyNote`)를 띄운다. 번역본을 만들면 `docs/legal/` 원본과 빌드 스크립트를 함께 고친다.
+- **번역하지 않는 것:** 품목명(사용자 입력), 콘솔 로그, 쿠팡 전용 한국어 상수(`AFFILIATE_DISCLOSURE`·`PRIVATE_RELAY_TIP` — ko에서만 노출), 홈 화면 위젯 네이티브 문구(Swift·Kotlin은 아직 한국어).
+- **구매 링크 분기:** §4.2 맨 위 "언어별 분기" 참고 (ko = 쿠팡 파트너스 / en·ja·zh = 구글 쇼핑).
+
 ---
 
 ## 4. Monetization Architecture
@@ -286,6 +306,16 @@ export interface ConsumableItem {
 6. ⚠️ 프로덕션 빌드를 내 기기에서 테스트할 때는 실제 광고를 반복 노출·클릭하지 않는다. 필요하면 AdMob 콘솔에 테스트 기기를 등록한다.
 
 ### 4.2 쿠팡 파트너스 하이브리드 연결 — `src/utils/affiliate.ts`
+
+#### 언어별 분기 (2026-11-13) — `openPurchaseLink(item, lang)` / `resolvePurchaseLink(item, config, lang)`
+- **공통 1순위:** 사용자가 넣은 유효한 `item.purchaseUrl` → 언어와 무관하게 연다 (`link.coupang.com`이면 아래 Safari 없는 경로).
+- **한국어(`ko`):** 아래 쿠팡 파트너스 하이브리드 연결을 **그대로** 쓴다 (111종 슬롯 → `fetch` → `coupang://` 추출 → `coupang://search` → 미설치 시 홈 단축 링크). 이 경로의 동작은 언어 분기 도입 전과 같다.
+- **영어·일본어·중국어(`en`·`ja`·`zh`):** 쿠팡을 거치지 않고 구글 쇼핑 검색을 `Linking.openURL`로 바로 연다 — `buildGoogleShoppingUrl()`:
+  `GOOGLE_SHOPPING_SEARCH_URL` = `https://www.google.com/search?tbm=shop&q={품목명}&hl={hl}`, `hl`은 `GOOGLE_SHOPPING_HL`(`en`·`ja`·`zh-CN`) (`monetization.ts`). 제휴·트래킹 없음 → 수익 없음.
+  - 구매 버튼 문구: 기본 `Find Best Price` / `最安値をチェック` / `查看最低价`, D-3 이하 강조 `⚡ Buy Now` / `⚡ 今すぐ購入` / `⚡ 立即购买` ('로켓배송' 문구는 ko 전용).
+- **공정위 대가성 문구(`AffiliateDisclosure`)는 ko에서만 렌더링한다** (메인 푸터·`ItemFormModal`). en·ja·zh는 쿠팡 파트너스를 거치지 않으므로 숨긴다(컴포넌트가 `null`). ko에서는 기존대로 삭제·숨김 금지.
+- 설정 '앱 정보'의 `PRIVATE_RELAY_TIP`(쿠팡 비공개 릴레이 안내)도 ko에서만 보인다.
+- 아래 내용은 모두 **ko 경로**의 사양이다.
 
 **최종 구조: 핵심 15종 + 생활 소모품 48종 + 세부 품목 47종 + 추가 품목(총 111종)은 공식 단축 링크로 직행, 그 외 모든 사용자 정의 품목은 안내 팝업 없이 쿠팡 앱 검색창으로 직행.**
 - ⛔ 쿠팡 웹 검색 URL 금지 (`www.coupang.com/np/search`, `m.coupang.com/nm/search`, `applink.coupang.com` 등) — 아이폰 사파리 리다이렉트 중 `%` 인코딩이 깨져 Akamai `Access Denied`(요청하신 페이지의 사용권한이 없습니다)가 난다 (실기기 확인).
@@ -395,8 +425,8 @@ export interface AffiliateConfig {
 - **동적 버튼 UX:**
   - 기본: 일반 톤 구매 버튼.
   - **D-3 이하(지난 경우 포함)**: 주황/빨간색 강조 + 문구 `[⚡ 최저가로 로켓배송 받기]`.
-- **필수 공정위 대가성 문구 (삭제·숨김 금지):**
-  - 메인 리스트 하단 푸터 및 상세(편집) 모달에 상시 노출, **11px 회색 텍스트**:
+- **필수 공정위 대가성 문구 (한국어에서 삭제·숨김 금지 — en·ja·zh는 쿠팡 미연결이라 숨김, 위 '언어별 분기'):**
+  - 메인 리스트 하단 푸터 및 상세(편집) 모달에 상시 노출(ko), **11px 회색 텍스트**:
   - `"제공되는 구매 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."`
 
 ---
@@ -411,8 +441,10 @@ reset-day-app/
 │   ├── app/                          # Expo Router 라우트 (화면 전용)
 │   │   ├── _layout.tsx               # 루트 레이아웃(Slot): 하이드레이션 대기 → 전체 알림 재예약, 알림 설정 변경 구독
 │   │   └── index.tsx                 # 메인: 카드 리스트, 프리셋, FAB, 대가성 문구 푸터, 하단 배너
+│   ├── i18n/                         # 다국어 (§3.9): types · resolve(기기 언어) · useI18n 훅 · index
+│   │   └── messages/                 # ko.ts(원본·Messages 타입) · en.ts · ja.ts · zh.ts
 │   ├── types/
-│   │   ├── consumable.ts             # ConsumableItem, ConsumableCategory
+│   │   ├── consumable.ts             # ConsumableItem, ConsumableCategory, PresetId
 │   │   └── widget.ts                 # WidgetSnapshot, WidgetPendingAction (위젯 계약)
 │   ├── constants/
 │   │   ├── monetization.ts           # 쿠팡 파트너스 ID·원격 설정 URL·키워드 링크 슬롯 + ADMOB_CONFIG
@@ -421,7 +453,7 @@ reset-day-app/
 │   │   └── icons.ts                  # 아이콘 키 → lucide 컴포넌트 맵
 │   ├── store/
 │   │   ├── useConsumableStore.ts     # zustand + persist(AsyncStorage), 알림과 쌍으로 동작하는 액션
-│   │   └── useSettingsStore.ts       # 화면 테마·리스트 보기 방식·접힌 카테고리·알림 설정 persist, Appearance 오버라이드
+│   │   └── useSettingsStore.ts       # 화면 테마·언어·리스트 보기 방식·접힌 카테고리·알림 설정 persist(v4), Appearance 오버라이드
 │   ├── hooks/
 │   │   └── useToday.ts               # 오늘 날짜 (앱 복귀 시 자정 경과 반영)
 │   ├── utils/
@@ -597,6 +629,8 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 - [ ] App Store Connect·Play Console에 개인정보처리방침·지원·마케팅 URL 입력 (§3.5.2), 설정 > 약관 및 정책에서 두 문서가 열리는지 확인
 - [ ] App Privacy(iOS) / 데이터 보안(Android) 양식을 개인정보처리방침과 일치시키기 (AdMob: 기기 ID·진단·광고 데이터)
 - [ ] 위젯: iOS 오늘의 리셋 체크 → 앱 종료 상태에서 반영 → 앱 실행 시 store·알림 반영 / Android ✓·+·↻ / 자정 경계에서 D-Day·카운트다운·스트릭 / EAS 빌드에서 App Group 서명(위젯 확장 프로비저닝) 확인
+- [ ] 다국어: 기기 언어 ko·en·ja·zh·그 외(→ en)에서 '시스템' 해석 / 설정에서 언어 변경 시 화면·날짜·알림 문구(`getAllScheduledNotificationsAsync`의 title)가 즉시 바뀌는지 / en·ja·zh에서 구매 버튼이 구글 쇼핑을 열고 대가성 문구가 숨는지 / ko는 쿠팡 경로 그대로인지
+- [ ] 다국어 출시 시: 개인정보처리방침에 '구글 쇼핑 검색으로 품목명이 Google에 전달됨'을 반영할지 검토, 스토어 메타데이터(설명·스크린샷) 언어별 준비, 위젯 네이티브 문구 번역 여부 결정
 - [ ] 새 기기 복원 시나리오에서 `rescheduleAllNotifications`로 알림이 재예약되는지 확인
 - [ ] 알림 시점 4개 + 품목 다수일 때 예약 수가 60개를 넘지 않는지 (`getAllScheduledNotificationsAsync`) 확인
 

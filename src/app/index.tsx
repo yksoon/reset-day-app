@@ -26,6 +26,8 @@ import {
   useAppTheme,
 } from '@/constants/theme';
 import { useToday } from '@/hooks/useToday';
+import { localizePreset } from '@/i18n';
+import { useI18n } from '@/i18n/useI18n';
 import { useConsumableStore } from '@/store/useConsumableStore';
 import {
   CONSUMABLE_CATEGORIES,
@@ -47,17 +49,13 @@ import {
 import { calcNextReplaceDate, formatDisplayDate } from '@/utils/date';
 import { useResponsiveLayout } from '@/utils/useResponsiveLayout';
 
+/** 필터 키. '전체'·카테고리 값은 내부 키이고, 화면에는 현재 언어 라벨을 보여준다 */
 type CategoryFilter = '전체' | ConsumableCategory;
 const FILTERS: CategoryFilter[] = ['전체', ...CONSUMABLE_CATEGORIES];
 /** 상단 안전 영역이 0으로 보고되는 경우(일부 환경)에도 확보할 최소 상단 여백 */
 const MIN_TOP_INSET = 20;
 /** 설정 버튼 터치 인식 확장 영역 */
 const SETTINGS_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
-
-const VIEW_MODE_OPTIONS: readonly GlassToggleOption<ListViewMode>[] = [
-  { value: 'urgency', label: '임박순' },
-  { value: 'category', label: '카테고리별' },
-];
 
 /** 단일 FlatList의 행: 카드 행(1~2열) 또는 카테고리 섹션 헤더 행 */
 type ListRow =
@@ -66,7 +64,14 @@ type ListRow =
 
 export default function HomeScreen() {
   const { colors } = useAppTheme();
+  const { lang, t } = useI18n();
   const today = useToday();
+  // 프리셋 칩 이름 = 탭해서 만들어지는 품목명 (현재 언어)
+  const presets = CONSUMABLE_PRESETS.map((preset) => localizePreset(preset, lang));
+  const viewModeOptions: readonly GlassToggleOption<ListViewMode>[] = [
+    { value: 'urgency', label: t.home.viewUrgency },
+    { value: 'category', label: t.home.viewCategory },
+  ];
   // 4방향 안전 영역 + 창 폭 기반 레이아웃 (iPhone Duo 세로 레일·폴드 대응)
   const { insets, columns, columnGap, itemWidth, paddingLeft, paddingRight, floatingRight } =
     useResponsiveLayout();
@@ -176,9 +181,9 @@ export default function HomeScreen() {
 
   const handlePreset = (preset: ConsumablePreset) => {
     if (registeredNames.has(normalizeName(preset.name))) {
-      Alert.alert('이미 등록된 품목', `'${preset.name}'은(는) 이미 목록에 있어요.\n하나 더 추가할까요?`, [
-        { text: '취소', style: 'cancel' },
-        { text: '추가', onPress: () => void addFromPreset(preset) },
+      Alert.alert(t.home.duplicateTitle, t.home.duplicateBody(preset.name), [
+        { text: t.common.cancel, style: 'cancel' },
+        { text: t.common.add, onPress: () => void addFromPreset(preset) },
       ]);
       return;
     }
@@ -188,12 +193,12 @@ export default function HomeScreen() {
   const handleReplace = (item: ConsumableItem) => {
     const nextDate = calcNextReplaceDate(today, item.cycleDays);
     Alert.alert(
-      `${item.name} 교체 완료`,
-      `오늘 새것으로 교체했나요?\n다음 교체일은 ${formatDisplayDate(nextDate)}이에요.`,
+      t.home.replaceTitle(item.name),
+      t.home.replaceBody(formatDisplayDate(nextDate, lang)),
       [
-        { text: '취소', style: 'cancel' },
+        { text: t.common.cancel, style: 'cancel' },
         {
-          text: '교체 완료',
+          text: t.home.replaceConfirm,
           onPress: () => void markReplacedToday(item.id),
         },
       ],
@@ -201,23 +206,23 @@ export default function HomeScreen() {
   };
 
   const handlePurchase = async (item: ConsumableItem) => {
-    // 링크 결정(사용자 링크 → 상품 슬롯 → 쿠팡 앱 검색 → 홈)·열기 실패 안내는 모두 affiliate.ts가 처리한다
-    await openPurchaseLink(item);
+    // 링크 결정(사용자 링크 → [ko] 쿠팡 슬롯·앱 검색·홈 / [en·ja·zh] 구글 쇼핑)·실패 안내는 affiliate.ts가 처리한다
+    await openPurchaseLink(item, lang);
   };
 
   // ── 렌더 조각 ────────────────────────────────────────────
   const summaryText =
     overdue > 0
-      ? `교체일이 지난 품목이 ${overdue}개 있어요`
+      ? t.home.summaryOverdue(overdue)
       : urgent > 0
-        ? `3일 안에 교체할 품목이 ${urgent}개 있어요`
-        : '모든 소모품이 아직 쌩쌩해요 ✨';
+        ? t.home.summaryUrgent(urgent)
+        : t.home.summaryAllGood;
   const summaryColor = overdue > 0 ? colors.danger : urgent > 0 ? colors.warning : colors.success;
 
   const stats = [
-    { label: '관리 중', value: items.length, color: colors.primary },
-    { label: '3일 이내', value: urgent, color: colors.warning },
-    { label: '교체 지남', value: overdue, color: colors.danger },
+    { key: 'managed', label: t.home.statManaged, value: items.length, color: colors.primary },
+    { key: 'urgent', label: t.home.statUrgent, value: urgent, color: colors.warning },
+    { key: 'overdue', label: t.home.statOverdue, value: overdue, color: colors.danger },
   ];
 
   /**
@@ -230,9 +235,9 @@ export default function HomeScreen() {
   const listHeader = (
     <View style={styles.headerArea}>
       <View style={styles.titleBox}>
-        <Text style={[styles.appTitle, { color: colors.text }]}>리셋데이</Text>
+        <Text style={[styles.appTitle, { color: colors.text }]}>{t.appName}</Text>
         <Text style={[styles.appSubtitle, { color: colors.textSecondary }]}>
-          잊기 쉬운 소모품, 교체할 때 알려드려요
+          {t.home.subtitle}
         </Text>
         {/*
           설정: 아이콘 + '설정' 텍스트의 투명 유리 캡슐.
@@ -241,7 +246,7 @@ export default function HomeScreen() {
         */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="설정"
+          accessibilityLabel={t.home.settings}
           hitSlop={SETTINGS_HIT_SLOP}
           onPress={() => setSettingsVisible(true)}
           style={styles.settingsPressable}>
@@ -252,7 +257,7 @@ export default function HomeScreen() {
               pressed={pressed}
               style={styles.settingsButton}>
               <Settings size={16} color={colors.onGlass} strokeWidth={2.2} />
-              <Text style={[styles.settingsButtonText, { color: colors.onGlass }]}>설정</Text>
+              <Text style={[styles.settingsButtonText, { color: colors.onGlass }]}>{t.home.settings}</Text>
             </GlassSurface>
           )}
         </Pressable>
@@ -260,12 +265,14 @@ export default function HomeScreen() {
 
       {items.length > 0 ? (
         <GlassSurface style={styles.summaryCard}>
-          <Text style={[styles.summaryLabel, { color: colors.textTertiary }]}>오늘의 리셋 현황</Text>
+          <Text style={[styles.summaryLabel, { color: colors.textTertiary }]}>
+            {t.home.summaryLabel}
+          </Text>
           <Text style={[styles.summaryText, { color: summaryColor }]}>{summaryText}</Text>
           <View style={styles.statRow}>
             {stats.map((stat) => (
               // 카드 안의 보조 박스: iOS 순정 그룹 셀처럼 아주 옅은 시스템 필
-              <View key={stat.label} style={[styles.statPill, { backgroundColor: colors.input }]}>
+              <View key={stat.key} style={[styles.statPill, { backgroundColor: colors.input }]}>
                 <Text style={[styles.statValue, { color: stat.color }]}>{stat.value}</Text>
                 <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{stat.label}</Text>
               </View>
@@ -275,9 +282,9 @@ export default function HomeScreen() {
       ) : null}
 
       <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>원터치 추천</Text>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>{t.home.presetsTitle}</Text>
         <Text style={[styles.sectionHint, { color: colors.textTertiary }]}>
-          탭하면 오늘 교체한 것으로 바로 등록돼요
+          {t.home.presetsHint}
         </Text>
       </View>
       <ScrollView
@@ -285,13 +292,13 @@ export default function HomeScreen() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={[styles.presetRow, bleedContent]}
         style={bleedStyle}>
-        {CONSUMABLE_PRESETS.map((preset) => {
+        {presets.map((preset) => {
           const added = registeredNames.has(normalizeName(preset.name));
           return (
             <Pressable
-              key={preset.name}
+              key={preset.id}
               accessibilityRole="button"
-              accessibilityLabel={`${preset.name} ${preset.cycleDays}일 주기 추가`}
+              accessibilityLabel={t.home.presetA11y(preset.name, preset.cycleDays)}
               onPress={() => handlePreset(preset)}>
               {({ pressed }) => (
                 <GlassSurface
@@ -314,7 +321,7 @@ export default function HomeScreen() {
                         styles.presetMeta,
                         { color: added ? colors.success : colors.textTertiary },
                       ]}>
-                      {added ? '등록됨' : `${preset.cycleDays}일`}
+                      {added ? t.home.registered : t.common.days(preset.cycleDays)}
                     </Text>
                   </View>
                 </GlassSurface>
@@ -327,10 +334,10 @@ export default function HomeScreen() {
       {items.length > 0 ? (
         <>
           <View style={[styles.sectionHeader, styles.sectionHeaderRow]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>내 소모품</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>{t.home.myItems}</Text>
             <GlassToggle
-              accessibilityLabel="보기 방식"
-              options={VIEW_MODE_OPTIONS}
+              accessibilityLabel={t.home.viewModeA11y}
+              options={viewModeOptions}
               value={listViewMode}
               onChange={handleViewModeChange}
             />
@@ -343,7 +350,7 @@ export default function HomeScreen() {
             {FILTERS.map((value) => (
               <Chip
                 key={value}
-                label={value}
+                label={value === '전체' ? t.allCategories : t.categories[value]}
                 count={value === '전체' ? items.length : categoryCounts[value]}
                 selected={filter === value}
                 onPress={() => setFilter(value)}
@@ -359,12 +366,12 @@ export default function HomeScreen() {
     <GlassSurface style={styles.empty}>
       <Text style={styles.emptyEmoji}>{items.length === 0 ? '🧺' : '🔍'}</Text>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>
-        {items.length === 0 ? '아직 등록된 소모품이 없어요' : '이 카테고리에는 품목이 없어요'}
+        {items.length === 0 ? t.home.emptyTitle : t.home.emptyFilteredTitle}
       </Text>
       <Text style={[styles.emptyDesc, { color: colors.textSecondary }]}>
         {items.length === 0
-          ? '위 추천 품목을 탭하거나\n오른쪽 아래 + 버튼으로 직접 추가해 보세요.'
-          : '다른 카테고리를 선택하거나 새 품목을 추가해 보세요.'}
+          ? t.home.emptyDesc
+          : t.home.emptyFilteredDesc}
       </Text>
     </GlassSurface>
   );
@@ -438,7 +445,7 @@ export default function HomeScreen() {
       */}
       <LiquidGlassButton
         size={layout.fabSize}
-        accessibilityLabel="새 소모품 추가"
+        accessibilityLabel={t.home.addA11y}
         onPress={openCreateForm}
         style={[styles.fab, { right: floatingRight, bottom: fabBottom }]}>
         <Plus size={28} color={colors.onGlass} strokeWidth={2.4} />

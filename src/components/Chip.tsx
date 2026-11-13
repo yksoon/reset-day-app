@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { fontSize, fontWeight, glass, radius, spacing, useAppTheme } from '@/constants/theme';
 
+import { useI18n } from '@/i18n/useI18n';
+
 import { GlassSurface } from './GlassSurface';
 
 const BADGE_SIZE = 20;
@@ -31,6 +33,7 @@ export function Chip({
   accentColor,
 }: ChipProps) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const textColor = selected ? colors.onChipSelected : colors.onGlass;
   const hasCount = typeof count === 'number';
 
@@ -73,7 +76,7 @@ export function Chip({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={hasCount ? `${label} ${count}개` : undefined}
+      accessibilityLabel={hasCount ? t.common.countA11y(label, count) : undefined}
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}

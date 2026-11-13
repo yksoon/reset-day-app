@@ -16,15 +16,23 @@ import {
   COUPANG_PLAIN_HOME_URL,
   DEFAULT_COUPANG_HOME_LINK,
   DEFAULT_KEYWORD_LINKS,
+  GOOGLE_SHOPPING_HL,
+  GOOGLE_SHOPPING_SEARCH_URL,
   PRODUCT_LINK_SLOTS,
 } from '@/constants/monetization';
+import { getMessages, type AppLanguage } from '@/i18n';
 import type { ConsumableCategory, ConsumableItem } from '@/types/consumable';
 
 import { normalizeName } from './consumable';
 import { isWithinMs } from './date';
 
 /**
- * 쿠팡 파트너스 하이브리드 연결 (안내 팝업 없음)
+ * 구매 링크 (안내 팝업 없음)
+ *
+ * 언어 분기: 한국어(ko)는 아래 쿠팡 파트너스 하이브리드 연결, 그 외(en·ja·zh)는
+ * 1순위 item.purchaseUrl → 없으면 구글 쇼핑 검색(`buildGoogleShoppingUrl`). 대가성 문구도 ko에서만 노출.
+ *
+ * [ko] 쿠팡 파트너스 하이브리드 연결
  *
  * 1순위  item.purchaseUrl — 단, 예전 에러 주소(m.coupang.com·applink·np/search)는 무시
  * 2순위  (제휴 ON) 111종(핵심 15 + 생활 48 + 세부 47 + 추가 1) 복합 키워드에 매칭되는 공식 단축 링크 → 바로 열기
@@ -43,7 +51,7 @@ export interface AffiliateConfig {
 }
 
 export type ResolvedPurchaseLink =
-  | { source: 'user' | 'product'; url: string }
+  | { source: 'user' | 'product' | 'google'; url: string }
   | { source: 'search'; query: string; deepLink: string; fallbackUrl: string };
 
 export const AFFILIATE_DISCLOSURE =
@@ -262,12 +270,28 @@ export function buildAppSearchDeepLink(name: string): string {
 type PurchaseTarget = Pick<ConsumableItem, 'name' | 'purchaseUrl'> &
   Partial<Pick<ConsumableItem, 'category'>>;
 
+/** 구글 쇼핑 검색 URL (한국어 외 언어) */
+export function buildGoogleShoppingUrl(name: string, language: Exclude<AppLanguage, 'ko'>): string {
+  return GOOGLE_SHOPPING_SEARCH_URL.replace(QUERY_PLACEHOLDER, encodeURIComponent(name.trim())).replace(
+    '{hl}',
+    GOOGLE_SHOPPING_HL[language],
+  );
+}
+
+/**
+ * 구매 링크 결정.
+ * - 공통 1순위: 사용자가 넣은 유효한 purchaseUrl
+ * - ko: 쿠팡 (매칭 슬롯 단축 링크 → 쿠팡 앱 검색) / en·ja·zh: 구글 쇼핑 검색
+ */
 export function resolvePurchaseLink(
   item: PurchaseTarget,
   config: AffiliateConfig = currentConfig,
+  language: AppLanguage = 'ko',
 ): ResolvedPurchaseLink {
   const userUrl = item.purchaseUrl?.trim();
   if (userUrl && !isBlockedPurchaseUrl(userUrl)) return { source: 'user', url: ensureScheme(userUrl) };
+
+  if (language !== 'ko') return { source: 'google', url: buildGoogleShoppingUrl(item.name, language) };
 
   if (config.isEnabled) {
     const productUrl = matchKeywordLink(item.name, config.keywordLinks, item.category);
@@ -403,16 +427,16 @@ export async function resolvePartnerDeepLink(shortUrl: string): Promise<PartnerL
   return result;
 }
 
+/** 안내 Alert 문구 언어 (openPurchaseLink 호출 시 갱신) */
+let alertLanguage: AppLanguage = 'ko';
+
 /** 쿠팡이 차단된 네트워크에서 쿠팡 앱도 없을 때의 마지막 안내 */
 function alertBlocked(url: string) {
-  Alert.alert(
-    '쿠팡 연결이 차단됐어요',
-    'VPN 또는 iCloud 비공개 릴레이가 켜져 있으면 쿠팡 페이지가 열리지 않을 수 있어요.\n잠시 끄고 다시 시도해 주세요.',
-    [
-      { text: '닫기', style: 'cancel' },
-      { text: '그래도 열기', onPress: () => void tryOpen(url) },
-    ],
-  );
+  const t = getMessages(alertLanguage);
+  Alert.alert(t.affiliate.blockedTitle, t.affiliate.blockedBody, [
+    { text: t.common.close, style: 'cancel' },
+    { text: t.affiliate.openAnyway, onPress: () => void tryOpen(url) },
+  ]);
 }
 
 async function copySilently(text: string) {
@@ -477,6 +501,7 @@ async function openPartnerLinkWithoutSafari(
 
 /**
  * 구매 버튼 처리 (화면은 이 함수만 호출한다). 정상 경로에서는 안내 팝업 없이 바로 이동한다.
+ * - en·ja·zh: 사용자 링크가 없으면 구글 쇼핑 검색을 바로 연다 (쿠팡 경로를 타지 않는다).
  * - 공식 단축 링크(매칭 슬롯 · link.coupang.com 사용자 링크): Safari 없이 `coupang://`로 연다
  *   (`openPartnerLinkWithoutSafari`). 쿠팡 앱이 없으면 매칭 슬롯은 검색어 복사 + 쿠팡 홈, 사용자 링크는 그 링크.
  * - 그 밖의 사용자 링크: 그대로 연다.
@@ -484,11 +509,18 @@ async function openPartnerLinkWithoutSafari(
  * (canOpenURL은 Info.plist 스킴 등록이 필요하고 Expo Go에서 불가하므로 쓰지 않는다)
  * 모든 경로가 실패했을 때만 안내 Alert를 띄운다.
  */
-export async function openPurchaseLink(item: PurchaseTarget): Promise<void> {
-  const link = resolvePurchaseLink(item);
+export async function openPurchaseLink(
+  item: PurchaseTarget,
+  language: AppLanguage = 'ko',
+): Promise<void> {
+  alertLanguage = language;
+  const link = resolvePurchaseLink(item, currentConfig, language);
   const query = getSearchQuery(item.name, undefined, item.category);
 
-  if (link.source === 'search') {
+  if (link.source === 'google') {
+    if (await tryOpen(link.url)) return;
+    console.warn('[affiliate] 구글 쇼핑 열기 실패', link.url);
+  } else if (link.source === 'search') {
     await copySilently(link.query);
     if (await tryOpen(link.deepLink)) return;
     // 쿠팡 앱이 없음 → 웹으로 홈 (앱 트래픽까지 막힌 네트워크면 안내만)
@@ -501,5 +533,6 @@ export async function openPurchaseLink(item: PurchaseTarget): Promise<void> {
     if (opened) return;
     console.warn('[affiliate] 링크 열기 실패', link.url);
   }
-  Alert.alert('링크를 열 수 없어요', '구매 링크 주소를 확인해 주세요.');
+  const t = getMessages(language);
+  Alert.alert(t.affiliate.openFailTitle, t.affiliate.openFailBody);
 }

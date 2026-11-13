@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { palette, useAppTheme } from '@/constants/theme';
+import { getCurrentLanguage } from '@/i18n/useI18n';
 import { useConsumableStore } from '@/store/useConsumableStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { initializeAds } from '@/utils/admob';
@@ -62,7 +63,7 @@ export default function RootLayout() {
     if (!hasHydrated) return;
     void SplashScreen.hideAsync();
     void (async () => {
-      await ensureAndroidChannel();
+      await ensureAndroidChannel(getCurrentLanguage());
       await requestNotificationPermission();
       await resyncNotifications();
     })();
@@ -74,7 +75,7 @@ export default function RootLayout() {
     return startWidgetSync();
   }, [hasHydrated]);
 
-  // 알림 설정(ON/OFF·시점·시각)이 바뀌면 전체 품목 알림을 새 기준으로 즉시 재예약한다.
+  // 알림 설정(ON/OFF·시점·시각)이나 언어가 바뀌면 전체 품목 알림을 새 기준(문구 언어 포함)으로 즉시 재예약한다.
   // 하이드레이션 이후에만 구독하므로 설정 복원 자체로는 트리거되지 않는다 (위 effect가 1회 동기화).
   useEffect(() => {
     if (!hasHydrated) return;
@@ -86,6 +87,9 @@ export default function RootLayout() {
         state.notifyMinute !== prev.notifyMinute
       ) {
         void resyncNotifications();
+      } else if (state.language !== prev.language) {
+        // Android 채널 이름도 새 언어로 갱신한 뒤 재예약
+        void ensureAndroidChannel(getCurrentLanguage()).then(() => resyncNotifications());
       }
     });
   }, [hasHydrated, resyncNotifications]);

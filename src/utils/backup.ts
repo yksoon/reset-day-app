@@ -1,6 +1,12 @@
 import type { ConsumableDraft, ConsumableItem } from '@/types/consumable';
 
-import { buildItem, generateId, isConsumableCategory, validateDraft } from './consumable';
+import {
+  buildItem,
+  generateId,
+  isConsumableCategory,
+  validateDraft,
+  type DraftErrorCode,
+} from './consumable';
 import { nowIsoString } from './date';
 
 export const BACKUP_APP_ID = 'reset-day';
@@ -13,9 +19,15 @@ export interface BackupPayload {
   items: ConsumableItem[];
 }
 
+/** 백업 검증 오류 — 문구는 언어별 사전(`formatBackupError`)이 만든다. index는 0부터 */
+export type BackupError =
+  | { code: 'empty' | 'invalidJson' | 'notResetDay' | 'newerVersion' | 'noItems' }
+  | { code: 'missingFields'; index: number }
+  | { code: 'invalidItem'; index: number; name: string; reason: DraftErrorCode };
+
 export type ParseBackupResult =
   | { ok: true; items: ConsumableItem[] }
-  | { ok: false; error: string };
+  | { ok: false; error: BackupError };
 
 export function serializeBackup(items: readonly ConsumableItem[]): string {
   const payload: BackupPayload = {
@@ -57,13 +69,13 @@ function toDraft(raw: unknown): ConsumableDraft | null {
  */
 export function parseBackup(text: string): ParseBackupResult {
   const trimmed = text.trim();
-  if (!trimmed) return { ok: false, error: '붙여넣은 내용이 비어 있어요.' };
+  if (!trimmed) return { ok: false, error: { code: 'empty' } };
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(trimmed);
   } catch {
-    return { ok: false, error: '올바른 백업 코드가 아니에요.\n복사한 내용을 그대로 붙여넣었는지 확인해 주세요.' };
+    return { ok: false, error: { code: 'invalidJson' } };
   }
 
   let rawItems: unknown;
@@ -72,16 +84,16 @@ export function parseBackup(text: string): ParseBackupResult {
   } else if (typeof parsed === 'object' && parsed !== null) {
     const record = parsed as Record<string, unknown>;
     if (record.app !== undefined && record.app !== BACKUP_APP_ID) {
-      return { ok: false, error: '리셋데이 백업 데이터가 아니에요.' };
+      return { ok: false, error: { code: 'notResetDay' } };
     }
     if (typeof record.version === 'number' && record.version > BACKUP_VERSION) {
-      return { ok: false, error: '더 최신 버전의 앱에서 만든 백업이에요.\n앱을 업데이트한 뒤 다시 시도해 주세요.' };
+      return { ok: false, error: { code: 'newerVersion' } };
     }
     rawItems = record.items;
   }
 
   if (!Array.isArray(rawItems)) {
-    return { ok: false, error: '백업 데이터에서 품목 목록을 찾을 수 없어요.' };
+    return { ok: false, error: { code: 'noItems' } };
   }
 
   const items: ConsumableItem[] = [];
@@ -90,11 +102,11 @@ export function parseBackup(text: string): ParseBackupResult {
     const raw = rawItems[index];
     const draft = toDraft(raw);
     if (!draft) {
-      return { ok: false, error: `${index + 1}번째 품목의 필수 정보가 누락되었어요.` };
+      return { ok: false, error: { code: 'missingFields', index } };
     }
     const error = validateDraft(draft);
     if (error) {
-      return { ok: false, error: `${index + 1}번째 품목(${draft.name || '이름 없음'}): ${error}` };
+      return { ok: false, error: { code: 'invalidItem', index, name: draft.name, reason: error } };
     }
     const rawId = (raw as Record<string, unknown>).id;
     let id = typeof rawId === 'string' && rawId.trim() ? rawId : generateId();

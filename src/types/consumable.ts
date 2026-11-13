@@ -40,7 +40,22 @@ export interface ConsumableDraft {
   purchaseUrl?: string;
 }
 
+/** 프리셋 식별자 — 표시 이름은 언어별 사전(`i18n/messages/*.presets`)에 있다 */
+export const PRESET_IDS = [
+  'toothbrush',
+  'showerFilter',
+  'kitchenSponge',
+  'waterFilter',
+  'acFilter',
+  'lensCare',
+  'carWiper',
+  'engineOil',
+] as const;
+export type PresetId = (typeof PRESET_IDS)[number];
+
 export interface ConsumablePreset {
+  id: PresetId;
+  /** 품목명. 원본 데이터는 한국어이고, 화면에서는 `localizePreset()`으로 현재 언어 이름을 쓴다 */
   name: string;
   category: ConsumableCategory;
   iconName: string;

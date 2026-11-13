@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { getMessages, type AppLanguage } from '@/i18n';
 import type { ConsumableItem } from '@/types/consumable';
 
 import { formatDisplayDate, getReminderDate, isFutureDateTime } from './date';
@@ -26,13 +27,6 @@ export const MAX_SCHEDULED_NOTIFICATIONS = 60;
 export const NOTIFY_DAY_OPTIONS = [7, 3, 1, 0] as const;
 export type NotifyDaysBefore = (typeof NOTIFY_DAY_OPTIONS)[number];
 
-export const NOTIFY_DAY_LABELS: Record<NotifyDaysBefore, string> = {
-  7: '일주일 전',
-  3: '3일 전',
-  1: '하루 전',
-  0: '당일',
-};
-
 export function isNotifyDaysBefore(value: unknown): value is NotifyDaysBefore {
   return (NOTIFY_DAY_OPTIONS as readonly unknown[]).includes(value);
 }
@@ -43,9 +37,11 @@ export interface NotificationPreferences {
   daysBefore: readonly NotifyDaysBefore[];
   hour: number;
   minute: number;
+  /** 알림 문구 언어 (설정 > 언어를 해석한 값). 바뀌면 전체 재예약으로 문구도 새 언어가 된다 */
+  language: AppLanguage;
 }
 
-export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+export const DEFAULT_NOTIFICATION_PREFERENCES: Omit<NotificationPreferences, 'language'> = {
   enabled: true,
   daysBefore: [3, 0],
   hour: 9,
@@ -75,12 +71,14 @@ export function configureNotificationHandler(): void {
   });
 }
 
-export async function ensureAndroidChannel(): Promise<void> {
+/** Android 알림 채널 생성·갱신 (같은 ID로 다시 부르면 이름·설명이 새 언어로 바뀐다) */
+export async function ensureAndroidChannel(language: AppLanguage): Promise<void> {
   if (Platform.OS !== 'android') return;
+  const t = getMessages(language).notifications;
   try {
     await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
-      name: '교체일 알림',
-      description: '소모품 교체일과 교체 전 미리 알림을 보내드려요.',
+      name: t.channelName,
+      description: t.channelDescription,
       importance: AndroidImportance.HIGH,
     });
   } catch (error) {
@@ -102,27 +100,23 @@ export async function requestNotificationPermission(): Promise<boolean> {
   }
 }
 
-/** 시점별 맞춤 알림 문구 */
+/** 시점별 맞춤 알림 문구 (현재 언어) */
 export function buildReminderContent(
   item: Pick<ConsumableItem, 'name' | 'nextReplaceDate'>,
   daysBefore: NotifyDaysBefore,
+  language: AppLanguage,
 ): { title: string; body: string } {
-  const due = `교체 예정일: ${formatDisplayDate(item.nextReplaceDate)}`;
+  const t = getMessages(language).notifications;
+  const due = t.dueBody(formatDisplayDate(item.nextReplaceDate, language));
   switch (daysBefore) {
     case 7:
-      return { title: `📦 ${item.name} 교체 일주일 전이에요! 미리 여분을 준비해 두세요.`, body: due };
+      return { title: t.titleD7(item.name), body: due };
     case 3:
-      return {
-        title: `🛒 ${item.name} 교체 3일 전입니다. 새 소모품을 미리 준비해 볼까요?`,
-        body: due,
-      };
+      return { title: t.titleD3(item.name), body: due };
     case 1:
-      return { title: `⏰ 내일은 ${item.name} 교체 날이에요!`, body: due };
+      return { title: t.titleD1(item.name), body: due };
     case 0:
-      return {
-        title: `✨ 오늘은 ${item.name} 교체 날입니다! 상쾌하게 리셋해 보세요.`,
-        body: "새것으로 바꾼 뒤 앱에서 '오늘 교체 완료'를 눌러주세요.",
-      };
+      return { title: t.titleD0(item.name), body: t.dDayBody };
   }
 }
 
@@ -154,12 +148,15 @@ export function planReminders(
   return candidates.slice(0, MAX_SCHEDULED_NOTIFICATIONS);
 }
 
-async function scheduleCandidate(candidate: ReminderCandidate): Promise<string | null> {
+async function scheduleCandidate(
+  candidate: ReminderCandidate,
+  language: AppLanguage,
+): Promise<string | null> {
   const { item, daysBefore, date } = candidate;
   try {
     return await Notifications.scheduleNotificationAsync({
       content: {
-        ...buildReminderContent(item, daysBefore),
+        ...buildReminderContent(item, daysBefore, language),
         data: { itemId: item.id, daysBefore },
       },
       trigger: {
@@ -212,7 +209,7 @@ export function rescheduleAllNotifications(
     }
 
     for (const candidate of planReminders(items, preferences)) {
-      const id = await scheduleCandidate(candidate);
+      const id = await scheduleCandidate(candidate, preferences.language);
       if (id) ids[candidate.item.id].push(id);
     }
     return { items, ids };

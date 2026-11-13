@@ -11,6 +11,7 @@ import {
   spacing,
   useAppTheme,
 } from '@/constants/theme';
+import { useI18n } from '@/i18n/useI18n';
 import type { CategoryGroup } from '@/utils/consumable';
 
 import { GlassSurface } from './GlassSurface';
@@ -30,18 +31,20 @@ const ICON_SIZE = 32;
  */
 export function CategorySectionHeader({ group, collapsed, onToggle }: CategorySectionHeaderProps) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const { category, items, overdue, urgent } = group;
+  const label = t.categories[category];
 
   const summary = [
-    overdue > 0 ? { text: `지남 ${overdue}`, color: colors.danger } : null,
-    urgent > 0 ? { text: `임박 ${urgent}`, color: colors.warning } : null,
+    overdue > 0 ? { text: t.categoryHeader.overdue(overdue), color: colors.danger } : null,
+    urgent > 0 ? { text: t.categoryHeader.urgent(urgent), color: colors.warning } : null,
   ].filter((value) => value !== null);
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${category} ${items.length}개`}
-      accessibilityHint={collapsed ? '탭하면 펼쳐요' : '탭하면 접어요'}
+      accessibilityLabel={t.common.countA11y(label, items.length)}
+      accessibilityHint={collapsed ? t.categoryHeader.expandHint : t.categoryHeader.collapseHint}
       accessibilityState={{ expanded: !collapsed }}
       onPress={() => onToggle(category)}>
       {({ pressed }) => (
@@ -57,7 +60,7 @@ export function CategorySectionHeader({ group, collapsed, onToggle }: CategorySe
             size={ICON_SIZE}
           />
           <Text style={[styles.title, { color: colors.onGlass }]} numberOfLines={1}>
-            {category}
+            {label}
             <Text style={[styles.count, { color: colors.textTertiary }]}> ({items.length})</Text>
           </Text>
           <View style={styles.summary}>

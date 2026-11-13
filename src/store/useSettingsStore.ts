@@ -3,6 +3,7 @@ import { Appearance } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { isLanguageSetting, resolveLanguage, type LanguageSetting } from '@/i18n';
 import type { ConsumableCategory } from '@/types/consumable';
 import { isConsumableCategory } from '@/utils/consumable';
 import {
@@ -17,8 +18,9 @@ export const SETTINGS_STORAGE_KEY = 'reset-day-settings';
 /**
  * v2: 메인 리스트 보기 방식(listViewMode)·접힌 카테고리(collapsedCategories)
  * v3: 푸시 알림 설정(notificationsEnabled·notifyDaysBefore·notifyHour·notifyMinute)
+ * v4: 언어(language, 기본 'system')
  */
-export const SETTINGS_STORAGE_VERSION = 3;
+export const SETTINGS_STORAGE_VERSION = 4;
 
 /** 화면 테마: 시스템 설정 따르기 / 항상 라이트 / 항상 다크 */
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -30,6 +32,8 @@ export const LIST_VIEW_MODES: readonly ListViewMode[] = ['urgency', 'category'];
 
 interface PersistedSettings {
   themeMode: ThemeMode;
+  /** 표시 언어. 'system'이면 기기 언어(ko·en·ja·zh 외에는 en) */
+  language: LanguageSetting;
   listViewMode: ListViewMode;
   /** 카테고리별 보기에서 접어 둔 카테고리 */
   collapsedCategories: ConsumableCategory[];
@@ -44,6 +48,7 @@ interface PersistedSettings {
 interface SettingsState extends PersistedSettings {
   hasHydrated: boolean;
   setThemeMode: (mode: ThemeMode) => void;
+  setLanguage: (language: LanguageSetting) => void;
   setListViewMode: (mode: ListViewMode) => void;
   toggleCategoryCollapsed: (category: ConsumableCategory) => void;
   setNotificationsEnabled: (enabled: boolean) => void;
@@ -59,6 +64,7 @@ export function selectNotificationPreferences(state: PersistedSettings): Notific
     daysBefore: state.notifyDaysBefore,
     hour: state.notifyHour,
     minute: state.notifyMinute,
+    language: resolveLanguage(state.language),
   };
 }
 
@@ -101,6 +107,7 @@ export const useSettingsStore = create<SettingsState>()(
   persist(
     (set, get) => ({
       themeMode: 'system',
+      language: 'system',
       listViewMode: 'urgency',
       collapsedCategories: [],
       notificationsEnabled: DEFAULT_NOTIFICATION_PREFERENCES.enabled,
@@ -127,6 +134,7 @@ export const useSettingsStore = create<SettingsState>()(
         applyThemeMode(mode);
         set({ themeMode: mode });
       },
+      setLanguage: (language) => set({ language }),
       setListViewMode: (mode) => set({ listViewMode: mode }),
       toggleCategoryCollapsed: (category) =>
         set((state) => ({
@@ -141,6 +149,7 @@ export const useSettingsStore = create<SettingsState>()(
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state): PersistedSettings => ({
         themeMode: state.themeMode,
+        language: state.language,
         listViewMode: state.listViewMode,
         collapsedCategories: state.collapsedCategories,
         notificationsEnabled: state.notificationsEnabled,
@@ -167,6 +176,8 @@ export const useSettingsStore = create<SettingsState>()(
             ? state.notifyMinute
             : DEFAULT_NOTIFICATION_PREFERENCES.minute,
           themeMode: isThemeMode(state.themeMode) ? state.themeMode : 'system',
+          // v3 이하에는 없던 필드 → 'system' (기존 한국어 사용자는 기기 언어가 한국어면 그대로 한국어)
+          language: isLanguageSetting(state.language) ? state.language : 'system',
           listViewMode: isListViewMode(state.listViewMode) ? state.listViewMode : 'urgency',
           collapsedCategories: Array.isArray(state.collapsedCategories)
             ? state.collapsedCategories.filter(isConsumableCategory)

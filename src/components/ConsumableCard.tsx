@@ -9,6 +9,7 @@ import {
   useAppTheme,
   type ThemeColors,
 } from '@/constants/theme';
+import { useI18n } from '@/i18n/useI18n';
 import type { ConsumableItem } from '@/types/consumable';
 import { getUrgencyLevel, type UrgencyLevel } from '@/utils/consumable';
 import { formatDDay, formatDisplayDate, getCycleProgress, getDDay } from '@/utils/date';
@@ -37,15 +38,16 @@ function urgencySoftColor(level: UrgencyLevel, colors: ThemeColors): string {
   return colors.primarySoft;
 }
 
-function statusText(dday: number, nextReplaceDate: string): string {
-  if (dday < 0) return `교체일이 ${Math.abs(dday)}일 지났어요`;
-  if (dday === 0) return '오늘 교체하는 날이에요';
-  return `${formatDisplayDate(nextReplaceDate)} 교체 예정`;
-}
-
 export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: ConsumableCardProps) {
   const { colors } = useAppTheme();
+  const { lang, t } = useI18n();
   const dday = getDDay(item.nextReplaceDate, today);
+  const status =
+    dday < 0
+      ? t.card.overdueBy(Math.abs(dday))
+      : dday === 0
+        ? t.card.dueToday
+        : t.card.dueOn(formatDisplayDate(item.nextReplaceDate, lang));
   const level = getUrgencyLevel(dday);
   const accent = urgencyColor(level, colors);
   const progress = getCycleProgress(item.lastReplacedDate, item.cycleDays, today);
@@ -55,7 +57,7 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
   const replaceButton = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.name} 오늘 교체 완료`}
+      accessibilityLabel={t.card.replaceA11y(item.name)}
       disabled={replacedToday}
       onPress={() => onReplace(item)}
       style={({ pressed }) => [
@@ -69,7 +71,7 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
       <Check size={16} color={replacedToday ? colors.success : colors.primary} strokeWidth={2.6} />
       <Text
         style={[styles.buttonText, { color: replacedToday ? colors.success : colors.primary }]}>
-        {replacedToday ? '오늘 교체했어요' : '오늘 교체 완료'}
+        {replacedToday ? t.card.replacedToday : t.card.replaceToday}
       </Text>
     </Pressable>
   );
@@ -77,7 +79,7 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
   const purchaseButton = (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`${item.name} 구매하기`}
+      accessibilityLabel={t.card.buyA11y(item.name)}
       onPress={() => onPurchase(item)}
       style={({ pressed }) => [
         styles.button,
@@ -89,12 +91,12 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
       ]}>
       {isUrgentPurchase ? (
         <Text style={[styles.buttonText, styles.urgentText, { color: colors.onPrimary }]}>
-          ⚡ 최저가로 로켓배송 받기
+          {t.card.buyUrgent}
         </Text>
       ) : (
         <>
           <ShoppingCart size={16} color={colors.textSecondary} strokeWidth={2.2} />
-          <Text style={[styles.buttonText, { color: colors.textSecondary }]}>최저가 보기</Text>
+          <Text style={[styles.buttonText, { color: colors.textSecondary }]}>{t.card.buyNormal}</Text>
         </>
       )}
     </Pressable>
@@ -103,7 +105,7 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint="눌러서 품목 정보를 수정할 수 있어요"
+      accessibilityHint={t.card.editHint}
       onPress={() => onPress(item)}
       style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.985 : 1 }] })}>
       {({ pressed }) => (
@@ -115,7 +117,7 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
                 {item.name}
               </Text>
               <Text style={[styles.meta, { color: colors.textTertiary }]} numberOfLines={1}>
-                {item.category} · {item.cycleDays}일 주기
+                {t.card.meta(t.categories[item.category], item.cycleDays)}
               </Text>
             </View>
             <View style={[styles.ddayBadge, { backgroundColor: urgencySoftColor(level, colors) }]}>
@@ -134,7 +136,7 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
             </View>
             <Text
               style={[styles.status, { color: level === 'normal' ? colors.textSecondary : accent }]}>
-              {statusText(dday, item.nextReplaceDate)}
+              {status}
             </Text>
           </View>
 

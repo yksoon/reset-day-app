@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { fontSize, fontWeight, layout, radius, spacing, useAppTheme } from '@/constants/theme';
+import { useI18n } from '@/i18n/useI18n';
 import { AD_REQUEST_OPTIONS, getAdUnitId, googleMobileAds } from '@/utils/admob';
 
 /**
@@ -31,11 +32,12 @@ export function AdBannerPlaceholder({ style }: AdBannerPlaceholderProps) {
 /** 실제 AdMob 320×50 배너. 로드 실패 시 Mock 자리표시자로 자리를 유지한다 */
 function NativeBanner({ style }: AdBannerPlaceholderProps) {
   const [failed, setFailed] = useState(false);
+  const { t } = useI18n();
   const unitId = getAdUnitId('banner');
   if (!googleMobileAds || !unitId || failed) return <MockBanner style={style} />;
   const { BannerAd, BannerAdSize } = googleMobileAds;
   return (
-    <View accessibilityLabel="광고" style={[styles.banner, style]}>
+    <View accessibilityLabel={t.ads.bannerA11y} style={[styles.banner, style]}>
       <BannerAd
         unitId={unitId}
         size={BannerAdSize.BANNER}
@@ -48,14 +50,15 @@ function NativeBanner({ style }: AdBannerPlaceholderProps) {
 
 function MockBanner({ style }: AdBannerPlaceholderProps) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   return (
     <View
-      accessibilityLabel="광고 영역"
+      accessibilityLabel={t.ads.mockA11y}
       style={[styles.banner, styles.mockBanner, { backgroundColor: colors.adBackground }, style]}>
       <Text style={[styles.bannerBadge, { color: colors.adText, borderColor: colors.adText }]}>
         AD
       </Text>
-      <Text style={[styles.bannerText, { color: colors.adText }]}>광고 배너 영역 (320×50)</Text>
+      <Text style={[styles.bannerText, { color: colors.adText }]}>{t.ads.mockText}</Text>
     </View>
   );
 }

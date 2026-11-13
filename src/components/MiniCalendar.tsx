@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { fontSize, fontWeight, layout, radius, spacing, useAppTheme } from '@/constants/theme';
+import { useI18n } from '@/i18n/useI18n';
 import {
   formatDayNumber,
   formatFullDate,
@@ -16,7 +17,6 @@ import {
 
 import { GlassSurface } from './GlassSurface';
 
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 const DAY_CELL_SIZE = 38;
 
 interface MiniCalendarProps {
@@ -33,6 +33,7 @@ interface MiniCalendarProps {
  */
 export function MiniCalendar({ value, today, onSelect }: MiniCalendarProps) {
   const { colors } = useAppTheme();
+  const { lang, t } = useI18n();
   const selected = isValidDateString(value) ? value : null;
   const [month, setMonth] = useState(() =>
     monthOf(selected && !isAfterDateString(selected, today) ? selected : today),
@@ -47,7 +48,7 @@ export function MiniCalendar({ value, today, onSelect }: MiniCalendarProps) {
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="이전 달"
+          accessibilityLabel={t.calendar.prevMonth}
           onPress={() => setMonth(shiftMonth(month, -1))}
           style={({ pressed }) => [
             styles.navButton,
@@ -55,10 +56,10 @@ export function MiniCalendar({ value, today, onSelect }: MiniCalendarProps) {
           ]}>
           <ChevronLeft size={18} color={colors.text} />
         </Pressable>
-        <Text style={[styles.monthLabel, { color: colors.text }]}>{formatMonthLabel(month)}</Text>
+        <Text style={[styles.monthLabel, { color: colors.text }]}>{formatMonthLabel(month, lang)}</Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="다음 달"
+          accessibilityLabel={t.calendar.nextMonth}
           accessibilityState={{ disabled: !canGoNext }}
           disabled={!canGoNext}
           onPress={() => setMonth(shiftMonth(month, 1))}
@@ -71,8 +72,9 @@ export function MiniCalendar({ value, today, onSelect }: MiniCalendarProps) {
       </View>
 
       <View style={styles.row}>
-        {WEEKDAYS.map((weekday, index) => (
-          <View key={weekday} style={styles.cell}>
+        {t.calendar.weekdays.map((weekday, index) => (
+          // 영어 약자는 겹치므로(S·T) 위치를 키로 쓴다
+          <View key={index} style={styles.cell}>
             <Text
               style={[
                 styles.weekday,
@@ -100,7 +102,7 @@ export function MiniCalendar({ value, today, onSelect }: MiniCalendarProps) {
               <View key={date} style={styles.cell}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={formatFullDate(date)}
+                  accessibilityLabel={formatFullDate(date, lang)}
                   accessibilityState={{ selected: isSelected, disabled: isFuture }}
                   disabled={isFuture}
                   onPress={() => onSelect(date)}

@@ -13,6 +13,8 @@ import {
   useAppTheme,
 } from '@/constants/theme';
 import { useToday } from '@/hooks/useToday';
+import { useI18n } from '@/i18n/useI18n';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import {
   CONSUMABLE_CATEGORIES,
   type ConsumableCategory,
@@ -26,6 +28,7 @@ import {
   formatDateInput,
   formatDDay,
   formatFullDate,
+  formatTimeOfDay,
   getDDay,
   isAfterDateString,
   isValidDateString,
@@ -49,9 +52,9 @@ interface ItemFormModalProps {
 }
 
 const QUICK_DATES = [
-  { label: '오늘', daysAgo: 0 },
-  { label: '어제', daysAgo: 1 },
-  { label: '일주일 전', daysAgo: 7 },
+  { key: 'today', daysAgo: 0 },
+  { key: 'yesterday', daysAgo: 1 },
+  { key: 'weekAgo', daysAgo: 7 },
 ] as const;
 
 const DATE_INPUT_LENGTH = 10;
@@ -62,7 +65,11 @@ const EDIT_ICON_SIZE = 40;
  */
 export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: ItemFormModalProps) {
   const { colors } = useAppTheme();
+  const { lang, t } = useI18n();
   const today = useToday();
+  const notificationsEnabled = useSettingsStore((state) => state.notificationsEnabled);
+  const notifyHour = useSettingsStore((state) => state.notifyHour);
+  const notifyMinute = useSettingsStore((state) => state.notifyMinute);
   const isEdit = Boolean(item);
 
   const [name, setName] = useState(item?.name ?? '');
@@ -84,9 +91,9 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
     lastReplacedDate.length < DATE_INPUT_LENGTH
       ? null
       : !dateValid
-        ? '존재하지 않는 날짜예요.'
+        ? t.form.dateInvalid
         : isAfterDateString(lastReplacedDate, today)
-          ? '미래 날짜는 선택할 수 없어요.'
+          ? t.form.dateFuture
           : null;
 
   const inputStyle = [styles.input, { backgroundColor: colors.input, color: colors.text }];
@@ -103,7 +110,7 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
     };
     const validationError = validateDraft(draft);
     if (validationError) {
-      setError(validationError);
+      setError(t.draftErrors[validationError]);
       return;
     }
     setError(null);
@@ -117,9 +124,9 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
 
   const handleDelete = () => {
     if (!item || !onDelete) return;
-    Alert.alert('품목 삭제', `'${item.name}'을(를) 삭제할까요?\n예약된 알림도 함께 취소돼요.`, [
-      { text: '취소', style: 'cancel' },
-      { text: '삭제', style: 'destructive', onPress: () => void onDelete(item) },
+    Alert.alert(t.form.deleteTitle, t.form.deleteBody(item.name), [
+      { text: t.common.cancel, style: 'cancel' },
+      { text: t.common.delete, style: 'destructive', onPress: () => void onDelete(item) },
     ]);
   };
 
@@ -135,12 +142,12 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
           { backgroundColor: colors.primary, opacity: pressed || submitting ? 0.7 : 1 },
         ]}>
         <Text style={[styles.primaryButtonText, { color: colors.onPrimary }]}>
-          {isEdit ? '저장하기' : '추가하기'}
+          {isEdit ? t.form.save : t.form.submitAdd}
         </Text>
       </Pressable>
       {isEdit && onDelete ? (
         <Pressable accessibilityRole="button" onPress={handleDelete} style={styles.deleteButton}>
-          <Text style={[styles.deleteText, { color: colors.danger }]}>품목 삭제</Text>
+          <Text style={[styles.deleteText, { color: colors.danger }]}>{t.form.deleteItem}</Text>
         </Pressable>
       ) : null}
     </>
@@ -151,8 +158,8 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
       visible={visible}
       // 수정 모드: '소모품 수정' 서브라벨 + 처음 열었을 때의 원래 품목명(prop item.name).
       // 아래 입력창에서 이름을 지우거나 바꿔도 헤더는 원래 이름을 유지한다.
-      eyebrow={item ? '소모품 수정' : undefined}
-      title={item ? item.name : '새 소모품 추가'}
+      eyebrow={item ? t.form.editEyebrow : undefined}
+      title={item ? item.name : t.form.newTitle}
       titleIcon={
         item ? (
           <ItemIcon
@@ -165,11 +172,11 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
       onClose={onClose}
       footer={footer}>
       <View style={styles.section}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>품목 이름</Text>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>{t.form.nameLabel}</Text>
         <TextInput
           value={name}
           onChangeText={setName}
-          placeholder="예: 칫솔, 공기청정기 필터"
+          placeholder={t.form.namePlaceholder}
           placeholderTextColor={colors.textTertiary}
           maxLength={MAX_NAME_LENGTH}
           returnKeyType="done"
@@ -178,12 +185,12 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
       </View>
 
       <View style={styles.section}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>카테고리</Text>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>{t.form.categoryLabel}</Text>
         <View style={styles.wrapRow}>
           {CONSUMABLE_CATEGORIES.map((value) => (
             <Chip
               key={value}
-              label={value}
+              label={t.categories[value]}
               selected={category === value}
               accentColor={colors.category[value]}
               onPress={() => setCategory(value)}
@@ -193,7 +200,7 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
       </View>
 
       <View style={styles.section}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>아이콘</Text>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>{t.form.iconLabel}</Text>
         <View style={styles.iconGrid}>
           {ICON_NAMES.map((key) => {
             const selected = key === iconName;
@@ -202,7 +209,7 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
               <Pressable
                 key={key}
                 accessibilityRole="button"
-                accessibilityLabel={`아이콘 ${key}`}
+                accessibilityLabel={t.form.iconA11y(key)}
                 accessibilityState={{ selected }}
                 onPress={() => setIconName(key)}
                 style={({ pressed }) => [
@@ -223,7 +230,7 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
       </View>
 
       <View style={styles.section}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>교체 주기 (일)</Text>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>{t.form.cycleLabel}</Text>
         <TextInput
           value={cycleText}
           onChangeText={(text) => setCycleText(text.replace(/[^0-9]/g, ''))}
@@ -237,7 +244,7 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
           {QUICK_CYCLE_DAYS.map((days) => (
             <Chip
               key={days}
-              label={`${days}일`}
+              label={t.common.days(days)}
               selected={cycleDays === days}
               onPress={() => setCycleText(String(days))}
             />
@@ -246,7 +253,7 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
       </View>
 
       <View style={styles.section}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>마지막 교체일</Text>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>{t.form.lastReplacedLabel}</Text>
         <View style={styles.dateRow}>
           {/* 숫자 8자리만 쳐도 'YYYY-MM-DD'로 하이픈이 자동 삽입된다 */}
           <TextInput
@@ -261,7 +268,7 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
           />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={calendarOpen ? '달력 닫기' : '달력에서 날짜 선택'}
+            accessibilityLabel={calendarOpen ? t.form.calendarCloseA11y : t.form.calendarOpenA11y}
             accessibilityState={{ expanded: calendarOpen }}
             onPress={() => setCalendarOpen((open) => !open)}
             style={({ pressed }) => [
@@ -286,12 +293,12 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
           />
         ) : null}
         <View style={styles.wrapRow}>
-          {QUICK_DATES.map(({ label, daysAgo }) => {
+          {QUICK_DATES.map(({ key, daysAgo }) => {
             const value = daysBeforeString(today, daysAgo);
             return (
               <Chip
-                key={label}
-                label={label}
+                key={key}
+                label={t.form[key]}
                 selected={lastReplacedDate === value}
                 onPress={() => {
                   setLastReplacedDate(value);
@@ -304,19 +311,21 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
       </View>
 
       <View style={[styles.preview, { backgroundColor: colors.primarySoft }]}>
-        <Text style={[styles.previewLabel, { color: colors.primary }]}>다음 교체일</Text>
+        <Text style={[styles.previewLabel, { color: colors.primary }]}>{t.form.nextDateLabel}</Text>
         <Text style={[styles.previewValue, { color: colors.text }]}>
           {previewDate
-            ? `${formatFullDate(previewDate)} · ${formatDDay(getDDay(previewDate))}`
-            : '주기와 교체일을 확인해 주세요'}
+            ? `${formatFullDate(previewDate, lang)} · ${formatDDay(getDDay(previewDate))}`
+            : t.form.previewInvalid}
         </Text>
         <Text style={[styles.helper, { color: colors.textSecondary }]}>
-          교체일 당일 오전 9시에 알림을 보내드려요.
+          {notificationsEnabled
+            ? t.form.notifyHint(formatTimeOfDay(notifyHour, notifyMinute, lang))
+            : t.form.notifyOffHint}
         </Text>
       </View>
 
       <View style={styles.section}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>구매 링크 (선택)</Text>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>{t.form.purchaseLabel}</Text>
         <TextInput
           value={purchaseUrl}
           onChangeText={setPurchaseUrl}
@@ -328,7 +337,7 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
           style={inputStyle}
         />
         <Text style={[styles.helper, { color: colors.textTertiary }]}>
-          비워두면 품목 이름으로 최저가 상품을 찾아드려요.
+          {t.form.purchaseHint}
         </Text>
       </View>
 
