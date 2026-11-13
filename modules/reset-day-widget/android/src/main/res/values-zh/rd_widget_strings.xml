@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="rd_widget_control_label">重置一天</string>
+  <string name="rd_widget_control_description">查看今天要更换的消耗品，并立即标记完成。</string>
+  <string name="rd_widget_achievement_label">今日达成</string>
+  <string name="rd_widget_achievement_description">显示管理良好率和连续“无逾期”记录。</string>
+</resources>

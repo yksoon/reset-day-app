@@ -23,6 +23,7 @@
 - Android는 minSdk 24라 `java.time`(API 26+)을 쓰지 않고 epoch-day 유틸(`LocalDay.kt`)로 계산한다. JSON은 `org.json`(kotlinx.serialization 플러그인 불필요).
 - expo-notifications는 `content.data`를 iOS `userInfo["body"]`에 담는다 → `ToggleRoutineIntent`가 이 키로 해당 품목 알림만 지운다.
 - 위젯이 하나도 없으면 Android 자정 Worker를 예약하지 않는다 (`hasAnyWidget`).
+- **다국어 (2026-11-13):** 스냅샷에 `language`(`ko`·`en`·`ja`·`zh`)를 추가했다(버전 1 유지, 없으면 기기 언어 → 영어). 문구는 iOS `Strings.swift`, Android `WidgetStrings.kt`. 위젯 선택 화면 이름은 iOS `WidgetLanguage.current`, Android `res/values`(영어 기본)·`values-ko`·`values-ja`·`values-zh`. 앱 언어가 바뀌면 `syncWidgetSnapshot()`이 다시 보낸다.
 
 
 ---

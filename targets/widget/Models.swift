@@ -10,6 +10,8 @@ struct WidgetSnapshot: Codable {
     var items: [WidgetItem]
     var history: [String: Bool]
     var streakBefore: Int
+    /// 앱이 해석한 표시 언어 ('ko'·'en'·'ja'·'zh'). 예전 스냅샷에는 없다 → WidgetLanguage.resolve가 기기 언어로 대체
+    var language: String? = nil
 }
 
 struct WidgetItem: Codable, Identifiable, Hashable {
@@ -113,19 +115,24 @@ struct WidgetStats {
 }
 
 extension WidgetItem {
-    static let samples: [WidgetItem] = [
-        WidgetItem(id: "1", name: "칫솔", iconName: "brush", category: "욕실", cycleDays: 30,
-                   lastReplacedDate: "2026-10-12", nextReplaceDate: "2026-11-11"),
-        WidgetItem(id: "2", name: "샤워기 필터", iconName: "shower", category: "욕실", cycleDays: 60,
-                   lastReplacedDate: "2026-09-13", nextReplaceDate: "2026-11-12"),
-        WidgetItem(id: "3", name: "정수기 필터", iconName: "water", category: "주방", cycleDays: 90,
-                   lastReplacedDate: "2026-08-17", nextReplaceDate: "2026-11-15"),
-    ]
+    /// 위젯 갤러리 미리보기 샘플 (현재 언어 이름)
+    static func samples(_ language: WidgetLanguage) -> [WidgetItem] {
+        let names = language.strings.sampleNames
+        return [
+            WidgetItem(id: "1", name: names[0], iconName: "brush", category: "욕실", cycleDays: 30,
+                       lastReplacedDate: "2026-10-12", nextReplaceDate: "2026-11-11"),
+            WidgetItem(id: "2", name: names[1], iconName: "shower", category: "욕실", cycleDays: 60,
+                       lastReplacedDate: "2026-09-13", nextReplaceDate: "2026-11-12"),
+            WidgetItem(id: "3", name: names[2], iconName: "water", category: "주방", cycleDays: 90,
+                       lastReplacedDate: "2026-08-17", nextReplaceDate: "2026-11-15"),
+        ]
+    }
 }
 
 extension WidgetSnapshot {
     static func sample(today: String) -> WidgetSnapshot {
-        WidgetSnapshot(version: supportedVersion, baseDate: today, generatedAt: "", items: WidgetItem.samples,
-                       history: [:], streakBefore: 11)
+        let language = WidgetLanguage.device
+        return WidgetSnapshot(version: supportedVersion, baseDate: today, generatedAt: "", items: WidgetItem.samples(language),
+                              history: [:], streakBefore: 11, language: language.rawValue)
     }
 }

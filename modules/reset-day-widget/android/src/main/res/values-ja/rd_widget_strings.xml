@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="rd_widget_control_label">一日をリセット</string>
+  <string name="rd_widget_control_description">今日交換する消耗品を確認して、すぐに完了にできます。</string>
+  <string name="rd_widget_achievement_label">今日の達成</string>
+  <string name="rd_widget_achievement_description">管理良好率と「遅れなし」の連続記録を表示します。</string>
+</resources>

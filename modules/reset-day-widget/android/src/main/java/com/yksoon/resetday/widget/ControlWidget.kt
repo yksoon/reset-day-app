@@ -52,7 +52,8 @@ class ControlWidget : GlanceAppWidget() {
     val today = LocalDay.today()
     val stats = snapshot?.let { WidgetStats(it, today) }
     val ring = RingBitmap.render(stats?.healthyRatio ?: 0.0, sizePx = 180)
-    provideContent { ControlContent(snapshot, stats, today, ring) }
+    val strings = WidgetStrings.of(snapshot?.language)
+    provideContent { ControlContent(snapshot, stats, today, ring, strings) }
   }
 }
 
@@ -66,7 +67,13 @@ class ControlWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun ControlContent(snapshot: WidgetSnapshot?, stats: WidgetStats?, today: Long, ring: android.graphics.Bitmap) {
+private fun ControlContent(
+  snapshot: WidgetSnapshot?,
+  stats: WidgetStats?,
+  today: Long,
+  ring: android.graphics.Bitmap,
+  strings: WidgetStrings,
+) {
   val context = LocalContext.current
   val prefs = currentState<Preferences>()
   val lastDone = prefs[LastDoneNameKey]?.takeIf { prefs[LastDoneDayKey] == today }
@@ -84,7 +91,7 @@ private fun ControlContent(snapshot: WidgetSnapshot?, stats: WidgetStats?, today
       .clickable(openAppAction(context)),
   ) {
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      Text("하루를 리셋하다", style = WidgetStyle.text(16, FontWeight.Bold))
+      Text(strings.controlTitle, style = WidgetStyle.text(16, FontWeight.Bold))
       Spacer(GlanceModifier.defaultWeight())
       Box(
         modifier = GlanceModifier.cornerRadius(12.dp).background(WidgetStyle.glass)
@@ -95,21 +102,21 @@ private fun ControlContent(snapshot: WidgetSnapshot?, stats: WidgetStats?, today
 
     if (snapshot == null) {
       Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
-        Text("앱을 한 번 열면 교체할 품목이 보여요", style = WidgetStyle.text(13, color = WidgetStyle.muted))
+        Text(strings.openAppOnce, style = WidgetStyle.text(13, color = WidgetStyle.muted))
       }
     } else {
       Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
         Box(GlanceModifier.size(72.dp), contentAlignment = Alignment.Center) {
-          Image(ImageProvider(ring), contentDescription = "관리 양호율", modifier = GlanceModifier.fillMaxSize())
+          Image(ImageProvider(ring), contentDescription = strings.healthyRatio, modifier = GlanceModifier.fillMaxSize())
           Text("${(ratio * 100).roundToInt()}%", style = WidgetStyle.text(17, FontWeight.Bold))
         }
         Spacer(GlanceModifier.width(12.dp))
         Column(GlanceModifier.defaultWeight()) {
           Text(
             when {
-              lastDone != null && due.isEmpty() -> "✓ $lastDone 교체 완료"
-              due.isEmpty() -> "오늘 교체할 품목이 없어요"
-              else -> "오늘 교체 ${due.size}개 · ${due.first().name}"
+              lastDone != null && due.isEmpty() -> strings.lastDone(lastDone)
+              due.isEmpty() -> strings.noneToday
+              else -> strings.dueSummary(due.size, due.first().name)
             },
             style = WidgetStyle.text(14, FontWeight.Bold),
             maxLines = 1,
@@ -125,10 +132,10 @@ private fun ControlContent(snapshot: WidgetSnapshot?, stats: WidgetStats?, today
           Row(verticalAlignment = Alignment.CenterVertically) {
             Image(ImageProvider(R.drawable.rd_ic_flame), contentDescription = null, modifier = GlanceModifier.size(14.dp))
             Spacer(GlanceModifier.width(3.dp))
-            Text("${stats?.streakDays ?: 0}일 연속", style = WidgetStyle.text(12, FontWeight.Bold, WidgetStyle.orange))
+            Text(strings.streak(stats?.streakDays ?: 0), style = WidgetStyle.text(12, FontWeight.Bold, WidgetStyle.orange))
             if (next != null) {
               Text(
-                "  ·  다음 ${next.name} ${WidgetStyle.ddayLabel(next.dDay(today))}",
+                strings.next(next.name, WidgetStyle.ddayLabel(next.dDay(today))),
                 style = WidgetStyle.text(12, color = WidgetStyle.muted),
                 maxLines = 1,
               )
@@ -140,16 +147,16 @@ private fun ControlContent(snapshot: WidgetSnapshot?, stats: WidgetStats?, today
 
     Spacer(GlanceModifier.height(8.dp))
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      ControlButton(R.drawable.rd_ic_plus, "품목 추가", openAppAction(context, "?action=add"), GlanceModifier.defaultWeight())
+      ControlButton(R.drawable.rd_ic_plus, strings.addItem, openAppAction(context, "?action=add"), GlanceModifier.defaultWeight())
       Spacer(GlanceModifier.width(8.dp))
       ControlButton(
-        R.drawable.rd_ic_check, "교체 완료",
+        R.drawable.rd_ic_check, strings.markReplaced,
         actionRunCallback<CompleteItemAction>(actionParametersOf(ItemIdKey to (due.firstOrNull()?.id ?: ""))),
         GlanceModifier.defaultWeight(),
         highlighted = due.isNotEmpty(),
       )
       Spacer(GlanceModifier.width(8.dp))
-      ControlButton(R.drawable.rd_ic_refresh, "새로고침", actionRunCallback<RefreshAction>(), GlanceModifier.defaultWeight())
+      ControlButton(R.drawable.rd_ic_refresh, strings.refresh, actionRunCallback<RefreshAction>(), GlanceModifier.defaultWeight())
     }
   }
 }

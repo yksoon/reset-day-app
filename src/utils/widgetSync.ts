@@ -2,14 +2,17 @@ import { AppState } from 'react-native';
 
 import ResetDayWidget from '../../modules/reset-day-widget';
 
+import { resolveLanguage } from '@/i18n';
 import { useConsumableStore } from '@/store/useConsumableStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 
 import { buildWidgetSnapshot, parsePendingActions } from './widgetSnapshot';
 
 /**
  * 앱 ↔ 홈 화면 위젯 동기화 (설계: docs/widgets/ARCHITECTURE.md §1).
  *
- * - 앱 → 위젯: 품목이 바뀔 때마다 스냅샷 JSON을 공유 저장소에 쓰고 위젯을 다시 그린다.
+ * - 앱 → 위젯: 품목·언어가 바뀔 때마다 스냅샷 JSON을 공유 저장소에 쓰고 위젯을 다시 그린다.
+ *   (위젯 고정 문구는 스냅샷의 language로 현지화된다. 'system' 설정은 기기 언어로 풀어서 보낸다)
  * - 위젯 → 앱: 앱 실행·복귀 때 위젯 액션 큐를 비우며 store 액션으로 반영한다 (→ 알림 전체 재예약).
  * - Expo Go·웹(네이티브 모듈 없음)에서는 dailyLog 기록만 하고 나머지는 아무것도 하지 않는다.
  *
@@ -18,11 +21,12 @@ import { buildWidgetSnapshot, parsePendingActions } from './widgetSnapshot';
 export function startWidgetSync(): () => void {
   let disposed = false;
 
-  const push = async () => {
+  const syncWidgetSnapshot = async () => {
     const { items, dailyLog } = useConsumableStore.getState();
     if (!ResetDayWidget) return;
+    const language = resolveLanguage(useSettingsStore.getState().language);
     try {
-      await ResetDayWidget.setSnapshot(JSON.stringify(buildWidgetSnapshot(items, dailyLog)));
+      await ResetDayWidget.setSnapshot(JSON.stringify(buildWidgetSnapshot(items, dailyLog, language)));
       await ResetDayWidget.reloadAll();
     } catch (error) {
       console.warn('[widget] 스냅샷 전송 실패', error);
@@ -41,13 +45,17 @@ export function startWidgetSync(): () => void {
       }
     }
     useConsumableStore.getState().recordDailyLog();
-    await push();
+    await syncWidgetSnapshot();
   };
 
   const unsubscribeStore = useConsumableStore.subscribe((state, prev) => {
     if (state.items === prev.items) return;
     useConsumableStore.getState().recordDailyLog();
-    void push();
+    void syncWidgetSnapshot();
+  });
+  // 설정 > 언어 변경 → 위젯 문구도 새 언어로 (기기 언어 변경은 앱 복귀 시 sync가 반영)
+  const unsubscribeSettings = useSettingsStore.subscribe((state, prev) => {
+    if (state.language !== prev.language) void syncWidgetSnapshot();
   });
   const appStateSubscription = AppState.addEventListener('change', (state) => {
     if (state === 'active') void sync();
@@ -57,6 +65,7 @@ export function startWidgetSync(): () => void {
   return () => {
     disposed = true;
     unsubscribeStore();
+    unsubscribeSettings();
     appStateSubscription.remove();
   };
 }

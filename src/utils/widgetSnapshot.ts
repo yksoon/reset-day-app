@@ -1,3 +1,4 @@
+import type { AppLanguage } from '@/i18n/types';
 import type { ConsumableItem } from '@/types/consumable';
 import {
   WIDGET_SNAPSHOT_VERSION,
@@ -83,6 +84,7 @@ export function updateDailyLog(
 export function buildWidgetSnapshot(
   items: ConsumableItem[],
   dailyLog: Record<string, boolean>,
+  language: AppLanguage,
   baseDate = todayString(),
 ): WidgetSnapshot {
   const sorted = [...items].sort((a, b) => a.nextReplaceDate.localeCompare(b.nextReplaceDate));
@@ -108,6 +110,7 @@ export function buildWidgetSnapshot(
     ),
     history,
     streakBefore: streakEndingBefore(items, dailyLog, baseDate),
+    language,
   };
 }
 

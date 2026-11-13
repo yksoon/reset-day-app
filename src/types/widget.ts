@@ -1,3 +1,5 @@
+import type { AppLanguage } from '@/i18n/types';
+
 import type { ConsumableCategory } from './consumable';
 
 /**
@@ -29,6 +31,11 @@ export interface WidgetSnapshot {
   history: Record<string, boolean>;
   /** baseDate 전날까지 이어진 연속 '지연 0' 일수 */
   streakBefore: number;
+  /**
+   * 위젯 고정 문구 언어 (앱 설정을 해석한 값 — 'system'은 기기 언어로 풀어서 보낸다).
+   * 추가 필드라 버전은 그대로 1: 예전 위젯·스냅샷은 없을 수 있고, 그때 위젯은 기기 언어를 쓴다.
+   */
+  language: AppLanguage;
 }
 
 export interface WidgetPendingAction {

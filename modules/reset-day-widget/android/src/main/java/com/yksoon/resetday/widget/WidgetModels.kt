@@ -45,6 +45,8 @@ data class WidgetSnapshot(
   val items: List<WidgetItem>,
   val history: Map<String, Boolean>,
   val streakBefore: Int,
+  /** 앱이 해석한 표시 언어 ('ko'·'en'·'ja'·'zh'). 예전 스냅샷에는 없을 수 있다 → WidgetStrings가 기기 언어로 대체 */
+  val language: String? = null,
 ) {
   fun toJson(): String = JSONObject()
     .put("version", SUPPORTED_VERSION)
@@ -53,6 +55,7 @@ data class WidgetSnapshot(
     .put("items", JSONArray(items.map { it.toJson() }))
     .put("history", JSONObject(history))
     .put("streakBefore", streakBefore)
+    .apply { if (language != null) put("language", language) }
     .toString()
 
   companion object {
@@ -65,7 +68,14 @@ data class WidgetSnapshot(
       val items = json.getJSONArray("items").let { array -> (0 until array.length()).map { WidgetItem.fromJson(array.getJSONObject(it)) } }
       val historyJson = json.optJSONObject("history") ?: JSONObject()
       val history = historyJson.keys().asSequence().associateWith { historyJson.getBoolean(it) }
-      WidgetSnapshot(json.getString("baseDate"), json.optString("generatedAt"), items, history, json.optInt("streakBefore"))
+      WidgetSnapshot(
+        json.getString("baseDate"),
+        json.optString("generatedAt"),
+        items,
+        history,
+        json.optInt("streakBefore"),
+        json.optString("language").takeIf { it.isNotEmpty() },
+      )
     }.getOrNull()
   }
 }

@@ -38,7 +38,8 @@ class AchievementWidget : GlanceAppWidget() {
     val snapshot = WidgetRepository.snapshot(context)
     val stats = snapshot?.let { WidgetStats(it, LocalDay.today()) }
     val ring = RingBitmap.render(stats?.healthyRatio ?: 0.0, sizePx = 240)
-    provideContent { AchievementContent(stats, ring) }
+    val strings = WidgetStrings.of(snapshot?.language)
+    provideContent { AchievementContent(stats, ring, strings) }
   }
 }
 
@@ -52,7 +53,7 @@ class AchievementWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun AchievementContent(stats: WidgetStats?, ring: Bitmap) {
+private fun AchievementContent(stats: WidgetStats?, ring: Bitmap, strings: WidgetStrings) {
   val context = LocalContext.current
   Column(
     modifier = GlanceModifier.fillMaxSize().cornerRadius(24.dp)
@@ -62,20 +63,20 @@ private fun AchievementContent(stats: WidgetStats?, ring: Bitmap) {
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text("오늘의 달성", style = WidgetStyle.text(12, FontWeight.Medium, WidgetStyle.muted))
+    Text(strings.achievementTitle, style = WidgetStyle.text(12, FontWeight.Medium, WidgetStyle.muted))
     Spacer(GlanceModifier.height(6.dp))
     if (stats == null) {
-      Text("앱을 열어 주세요", style = WidgetStyle.text(12, color = WidgetStyle.muted))
+      Text(strings.openApp, style = WidgetStyle.text(12, color = WidgetStyle.muted))
     } else {
       Box(GlanceModifier.size(84.dp), contentAlignment = Alignment.Center) {
-        Image(ImageProvider(ring), contentDescription = "관리 양호율", modifier = GlanceModifier.fillMaxSize())
+        Image(ImageProvider(ring), contentDescription = strings.healthyRatio, modifier = GlanceModifier.fillMaxSize())
         Text("${(stats.healthyRatio * 100).roundToInt()}%", style = WidgetStyle.text(20, FontWeight.Bold))
       }
       Spacer(GlanceModifier.height(8.dp))
       Row(verticalAlignment = Alignment.CenterVertically) {
         Image(ImageProvider(R.drawable.rd_ic_flame), contentDescription = null, modifier = GlanceModifier.size(16.dp))
         Spacer(GlanceModifier.width(4.dp))
-        Text("${stats.streakDays}일 연속", style = WidgetStyle.text(13, FontWeight.Bold, WidgetStyle.orange))
+        Text(strings.streak(stats.streakDays), style = WidgetStyle.text(13, FontWeight.Bold, WidgetStyle.orange))
       }
     }
   }

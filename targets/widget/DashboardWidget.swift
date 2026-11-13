@@ -8,6 +8,7 @@ struct DashboardEntry: TimelineEntry {
     let today: String
     let stats: WidgetStats?
     let upcoming: [WidgetItem]
+    let language: WidgetLanguage
 }
 
 struct DashboardProvider: TimelineProvider {
@@ -37,7 +38,8 @@ struct DashboardProvider: TimelineProvider {
         return DashboardEntry(
             date: date, today: today,
             stats: snapshot.map { WidgetStats(snapshot: $0, today: today) },
-            upcoming: Array(upcoming))
+            upcoming: Array(upcoming),
+            language: WidgetLanguage.resolve(snapshot?.language))
     }
 }
 
@@ -46,13 +48,14 @@ struct DashboardProvider: TimelineProvider {
 struct DashboardWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: DashboardEntry
+    private var strings: WidgetStrings { entry.language.strings }
 
     var body: some View {
         Group {
             if let stats = entry.stats {
                 if family == .systemSmall { small(stats) } else { medium(stats) }
             } else {
-                Text("앱을 한 번 열면\n관리 현황이 보여요")
+                Text(strings.dashboardOpenAppOnce)
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.7))
                     .multilineTextAlignment(.center)
             }
@@ -71,11 +74,11 @@ struct DashboardWidgetView: View {
                 .overlay {
                     VStack(spacing: 0) {
                         Text(percent(stats)).font(.system(size: 22, weight: .heavy).monospacedDigit())
-                        Text("관리 양호").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                        Text(strings.healthy).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.6))
                     }
                 }
                 .frame(width: 96, height: 96)
-            Label("\(stats.streakDays)일 연속", systemImage: "flame.fill")
+            Label(strings.streak(stats.streakDays), systemImage: "flame.fill")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(WidgetTheme.orange)
         }
@@ -88,20 +91,20 @@ struct DashboardWidgetView: View {
                 .overlay {
                     VStack(spacing: 0) {
                         Text(percent(stats)).font(.system(size: 24, weight: .heavy).monospacedDigit())
-                        Text("관리 양호").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                        Text(strings.healthy).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.6))
                     }
                 }
                 .frame(width: 108, height: 108)
 
             VStack(alignment: .leading, spacing: 7) {
-                Label("\(stats.streakDays)일 연속 지연 0", systemImage: "flame.fill")
+                Label(strings.streakNoOverdue(stats.streakDays), systemImage: "flame.fill")
                     .font(.system(size: 13, weight: .heavy))
                     .foregroundStyle(WidgetTheme.soonOrange)
                     .lineLimit(1)
-                StreakDots(days: stats.last7)
+                StreakDots(days: stats.last7, weekday: entry.language.weekdayFormatter)
                 VStack(alignment: .leading, spacing: 4) {
                     if entry.upcoming.isEmpty {
-                        Text(stats.overdue > 0 ? "교체일이 지난 품목 \(stats.overdue)개" : "다가오는 교체가 없어요")
+                        Text(stats.overdue > 0 ? strings.overdueCount(stats.overdue) : strings.noUpcoming)
                             .font(.system(size: 12, weight: .medium))
                     }
                     ForEach(entry.upcoming) { item in
@@ -125,12 +128,7 @@ struct DashboardWidgetView: View {
 
 private struct StreakDots: View {
     let days: [DayMark]
-    private static let weekday: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "ko_KR")
-        formatter.dateFormat = "E"
-        return formatter
-    }()
+    let weekday: DateFormatter
 
     var body: some View {
         HStack(spacing: 6) {
@@ -145,7 +143,7 @@ private struct StreakDots: View {
                                 .foregroundStyle(Color(red: 0.23, green: 0.09, blue: 0))
                         }
                     }
-                    Text(LocalDay.parse(entry.day).map { Self.weekday.string(from: $0) } ?? "")
+                    Text(LocalDay.parse(entry.day).map { weekday.string(from: $0) } ?? "")
                         .font(.system(size: 8, weight: .medium)).foregroundStyle(.white.opacity(0.55))
                 }
             }
@@ -158,8 +156,8 @@ struct DashboardWidget: Widget {
         StaticConfiguration(kind: "DashboardWidget", provider: DashboardProvider()) { entry in
             DashboardWidgetView(entry: entry)
         }
-        .configurationDisplayName("관리 대시보드")
-        .description("관리 양호율과 연속 '지연 0' 기록을 보여줘요.")
+        .configurationDisplayName(WidgetLanguage.current.strings.dashboardName)
+        .description(WidgetLanguage.current.strings.dashboardDescription)
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

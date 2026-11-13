@@ -26,7 +26,7 @@ import {
   useAppTheme,
 } from '@/constants/theme';
 import { useToday } from '@/hooks/useToday';
-import { localizePreset } from '@/i18n';
+import { isPresetRegistered, localizePreset } from '@/i18n';
 import { useI18n } from '@/i18n/useI18n';
 import { useConsumableStore } from '@/store/useConsumableStore';
 import {
@@ -180,7 +180,7 @@ export default function HomeScreen() {
   };
 
   const handlePreset = (preset: ConsumablePreset) => {
-    if (registeredNames.has(normalizeName(preset.name))) {
+    if (isPresetRegistered(preset.id, registeredNames)) {
       Alert.alert(t.home.duplicateTitle, t.home.duplicateBody(preset.name), [
         { text: t.common.cancel, style: 'cancel' },
         { text: t.common.add, onPress: () => void addFromPreset(preset) },
@@ -293,7 +293,7 @@ export default function HomeScreen() {
         contentContainerStyle={[styles.presetRow, bleedContent]}
         style={bleedStyle}>
         {presets.map((preset) => {
-          const added = registeredNames.has(normalizeName(preset.name));
+          const added = isPresetRegistered(preset.id, registeredNames);
           return (
             <Pressable
               key={preset.id}

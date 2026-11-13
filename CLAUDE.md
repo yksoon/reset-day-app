@@ -241,6 +241,12 @@ export interface ConsumableItem {
 - **위젯 → 앱:** 위젯 체크는 스냅샷을 낙관적으로 고치고 `pendingActions` 큐에 쌓는다. 앱이 실행·복귀(`AppState active`)할 때 큐를 비우며 `applyWidgetActions` → 알림 전체 재예약. 이미 그날 교체된 품목은 건너뛴다(멱등).
 - **통계는 위젯이 직접 계산한다** (D-Day·양호율·스트릭). 앱은 `history`(기준일 이전 14일)·`streakBefore`만 넘긴다. JS(`widgetSnapshot.ts`)·Swift(`Models.swift`)·Kotlin(`WidgetModels.kt`)의 규칙을 **항상 함께** 바꾼다.
   - '지연 0'인 날 = 그날 `lastReplacedDate ≤ 날짜 && nextReplaceDate < 날짜`인 품목이 없음. 앱이 관찰한 날은 `dailyLog` 값이 우선. 기록 시작일 이전은 세지 않는다.
+- **위젯 다국어 (2026-11-13):** 스냅샷에 `language`(`'ko'|'en'|'ja'|'zh'`, 앱 설정을 `resolveLanguage`로 푼 값)를 싣는다. 언어 설정이 바뀌면 `widgetSync`가 `useSettingsStore` 구독으로 `syncWidgetSnapshot()`을 다시 부르고, 기기 언어 변경('system')은 앱 복귀 시 sync가 반영한다.
+  - 추가 필드라 스냅샷 `version`은 1 그대로다. Swift `language: String?`·Kotlin `language: String? = null`로 받고, 없거나 모르는 값이면 **기기 언어 → 없으면 영어**(앱과 같은 규칙).
+  - 위젯이 스스로 스냅샷을 다시 쓸 때(체크 낙관적 갱신)도 `language`를 보존한다 (Swift Codable · Kotlin `copy`).
+  - 문구 위치: iOS `targets/widget/Strings.swift`(`WidgetLanguage`·`WidgetStrings`, 요일 라벨·갤러리 샘플 품목명 포함) / Android `WidgetStrings.kt`. 새 문구는 **4개 언어를 함께** 넣는다.
+  - 위젯 선택 화면 이름·설명: iOS는 `configurationDisplayName(WidgetLanguage.current…)`(저장된 스냅샷 언어 → 없으면 기기 언어), Android는 OS 리소스 `res/values`(**기본 영어**)·`values-ko`·`values-ja`·`values-zh`가 기기 언어로 고른다.
+  - 번역하지 않는 것: 품목명(사용자 입력), D-Day 배지, `ToggleRoutineIntent`의 title·description(`isDiscoverable = false`라 사용자에게 보이지 않음), 확장 `displayName`.
 - **Expo Go:** 브리지 모듈(`modules/reset-day-widget`)은 `requireOptionalNativeModule`이라 null → 동기화는 `dailyLog` 기록만 한다. 위젯 확인은 development 빌드에서.
 - **CNG 유지:** iOS 위젯 코드는 `targets/widget/`(`@bacons/apple-targets`), Android 위젯은 로컬 모듈의 `android/` 안(매니페스트·`res/` 병합)에 둔다. `ios/`·`android/`를 직접 고치지 않는다.
 - Android 위젯 코드는 minSdk 24 때문에 `java.time`을 쓰지 않는다 (`LocalDay.kt`).
@@ -257,10 +263,11 @@ export interface ConsumableItem {
   - 순환 import 금지: `src/utils/*`·store는 `useI18n.ts`를 import하지 않는다 (`@/i18n` index·`resolve`만).
 - **데이터 호환성:** `ConsumableCategory` 값(`'욕실' | '주방' | '생활/가전' | '자동차' | '기타'`)·필터 키 `'전체'`는 저장·로직용 내부 키로 그대로 두고, 화면에만 `t.categories[category]`·`t.allCategories`를 쓴다. 저장 데이터·백업 JSON 형식은 바뀌지 않았다.
 - **프리셋:** `ConsumablePreset.id`(`PresetId` 8종)를 추가했다. 칩 이름과 탭해서 만들어지는 품목명은 `localizePreset(preset, lang)` → `t.presets[id]`(현재 언어). `presets.ts`의 `name`은 한국어 원본.
+  - **중복 판정은 4개 언어 이름 모두로 한다** (`isPresetRegistered(id, registeredNames)` / `presetNameVariants(id)`, `normalizeName` 기준). 한국어로 '칫솔'을 추가한 뒤 영어로 바꿔도 'Toothbrush'는 '추가됨'이다. 저장 데이터에는 프리셋 ID를 남기지 않는다(스키마 변경 없음).
 - **날짜 표시:** `formatDisplayDate`·`formatFullDate`·`formatMonthLabel`·`formatTimeOfDay`는 `language`가 **필수 인자**다 (date-fns `ko`·`enUS`·`ja`·`zhCN`).
   - 예) `11월 23일 (월)` / `Nov 23 (Mon)` / `11月23日(月)` / `11月23日 周一`, 시각 `오전 09:00` / `9:00 AM` / `午前9:00` / `上午9:00`. 저장 형식은 항상 `YYYY-MM-DD`. D-Day 배지(`D-3`·`D-Day`·`D+2`)는 모든 언어 공통.
 - **법적 문서:** 전문은 한국어 원본(정본)만 있다. 다른 언어에서는 제목·버튼만 번역하고 문서 위에 '한국어가 정본' 안내(`t.legal.koreanOnlyNote`)를 띄운다. 번역본을 만들면 `docs/legal/` 원본과 빌드 스크립트를 함께 고친다.
-- **번역하지 않는 것:** 품목명(사용자 입력), 콘솔 로그, 쿠팡 전용 한국어 상수(`AFFILIATE_DISCLOSURE`·`PRIVATE_RELAY_TIP` — ko에서만 노출), 홈 화면 위젯 네이티브 문구(Swift·Kotlin은 아직 한국어).
+- **번역하지 않는 것:** 품목명(사용자 입력), 콘솔 로그, 쿠팡 전용 한국어 상수(`AFFILIATE_DISCLOSURE`·`PRIVATE_RELAY_TIP` — ko에서만 노출). 홈 화면 위젯 문구는 §3.8 '위젯 다국어'.
 - **구매 링크 분기:** §4.2 맨 위 "언어별 분기" 참고 (ko = 쿠팡 파트너스 / en·ja·zh = 구글 쇼핑).
 
 ---
@@ -630,7 +637,8 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 - [ ] App Privacy(iOS) / 데이터 보안(Android) 양식을 개인정보처리방침과 일치시키기 (AdMob: 기기 ID·진단·광고 데이터)
 - [ ] 위젯: iOS 오늘의 리셋 체크 → 앱 종료 상태에서 반영 → 앱 실행 시 store·알림 반영 / Android ✓·+·↻ / 자정 경계에서 D-Day·카운트다운·스트릭 / EAS 빌드에서 App Group 서명(위젯 확장 프로비저닝) 확인
 - [ ] 다국어: 기기 언어 ko·en·ja·zh·그 외(→ en)에서 '시스템' 해석 / 설정에서 언어 변경 시 화면·날짜·알림 문구(`getAllScheduledNotificationsAsync`의 title)가 즉시 바뀌는지 / en·ja·zh에서 구매 버튼이 구글 쇼핑을 열고 대가성 문구가 숨는지 / ko는 쿠팡 경로 그대로인지
-- [ ] 다국어 출시 시: 개인정보처리방침에 '구글 쇼핑 검색으로 품목명이 Google에 전달됨'을 반영할지 검토, 스토어 메타데이터(설명·스크린샷) 언어별 준비, 위젯 네이티브 문구 번역 여부 결정
+- [ ] 다국어 출시 시: 스토어 메타데이터(설명·스크린샷) 언어별 준비 (개인정보처리방침은 외부 브라우저 링크 열기라 현행 유지로 결정, 2026-11-13)
+- [ ] 위젯 다국어: 앱 언어 변경 → 홈 화면 위젯 문구가 바뀌는지(iOS·Android) / 기기 언어별 위젯 선택 화면 이름 / 언어 변경 후 위젯 체크해도 언어가 유지되는지
 - [ ] 새 기기 복원 시나리오에서 `rescheduleAllNotifications`로 알림이 재예약되는지 확인
 - [ ] 알림 시점 4개 + 품목 다수일 때 예약 수가 60개를 넘지 않는지 (`getAllScheduledNotificationsAsync`) 확인
 

@@ -1,4 +1,5 @@
-import type { ConsumablePreset } from '@/types/consumable';
+import type { ConsumablePreset, PresetId } from '@/types/consumable';
+import { normalizeName } from '@/utils/consumable';
 
 import { en } from './messages/en';
 import { ja } from './messages/ja';
@@ -20,4 +21,18 @@ export function getMessages(language: AppLanguage): Messages {
 /** 프리셋 표시 이름 = 탭해서 만들어지는 품목명 (현재 언어) */
 export function localizePreset(preset: ConsumablePreset, language: AppLanguage): ConsumablePreset {
   return { ...preset, name: MESSAGES[language].presets[preset.id] };
+}
+
+/** 프리셋의 4개 언어 이름 (정규화: 공백 제거 + 소문자) */
+export function presetNameVariants(id: PresetId): string[] {
+  return [...new Set(Object.values(MESSAGES).map((messages) => normalizeName(messages.presets[id])))];
+}
+
+/**
+ * 프리셋이 이미 등록됐는지 — 현재 언어 이름뿐 아니라 ko·en·ja·zh 어느 이름과 같아도 등록된 것으로 본다.
+ * (예: 한국어로 '칫솔'을 추가한 뒤 영어로 바꿔도 'Toothbrush'는 '추가됨')
+ * @param registeredNames 등록된 품목명을 normalizeName으로 정규화한 집합
+ */
+export function isPresetRegistered(id: PresetId, registeredNames: ReadonlySet<string>): boolean {
+  return presetNameVariants(id).some((name) => registeredNames.has(name));
 }

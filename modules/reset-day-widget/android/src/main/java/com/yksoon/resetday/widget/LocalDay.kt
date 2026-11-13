@@ -47,13 +47,6 @@ object LocalDay {
     return midnight.timeInMillis - now.timeInMillis
   }
 
-  /** 요일 한 글자 (월~일) */
-  fun weekdayLabel(epochDay: Long): String {
-    // 1970-01-01은 목요일
-    val index = Math.floorMod(epochDay + 3, 7L).toInt() // 0 = 월요일
-    return listOf("월", "화", "수", "목", "금", "토", "일")[index]
-  }
-
   fun isoNow(): String =
     SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = utc }.format(System.currentTimeMillis())
 }
