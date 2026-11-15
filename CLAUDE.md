@@ -196,6 +196,17 @@ export interface ConsumableItem {
   - 프리뷰 전용 토큰: `fontSize.micro`(9)·`fontSize.tiny`(10), 위젯 색 `colors.widgetPreview*`(실제 위젯처럼 라이트/다크 모두 딥 그린). 프리뷰는 `pointerEvents="none"` + 접근성 숨김(장식).
   - 화면 디자인(카드·버튼·위젯)을 바꾸면 프리뷰도 함께 맞춘다.
 
+### 3.5.0-1 설정 가이드(알림·위젯) — `src/components/SetupGuideModal.tsx` + `SetupGuidePreviews.tsx` (2026-11-15)
+
+- **진입:** 설정 > 앱 정보 > `[알림 설정 가이드]`·`[홈 화면 위젯 가이드]` + 푸시 알림 섹션 아래 링크 `알림이 오지 않나요?`(하위 옵션 비활성과 무관하게 항상 누를 수 있음). 온보딩처럼 설정 시트 위에 겹쳐 연다.
+- **구성:** `SheetModal` + `[iPhone | Android]` 세그먼트(기본값은 현재 기기 OS) + 4단계 카드 + '알아두면 좋아요' 팁. 문구는 `t.setupGuide.*`(4개 언어).
+  - 알림 iOS: 앱 스위치 → 설정 > 앱 > 앱 > 알림 → 알림 허용·배너 스타일 → 집중 모드·예약된 요약 / Android: 앱 스위치 → 권한 팝업 → 알림 카테고리(`t.notifications.channelName`) → 배터리 '제한 없음'.
+  - 위젯 iOS: 편집 > 위젯 추가 → 검색 → 위젯 선택 → 체크 / Android: 홈 길게 누르기 > 위젯 → 앱 찾기 → 끌어다 놓기 → `+ ✓ ↻` 버튼.
+  - 하단 버튼: 알림 가이드 + 현재 기기 OS 탭이면 `Linking.openSettings()`(기기 설정 열기), 그 외는 닫기.
+- **이미지:** 온보딩 프리뷰와 같이 정적 스크린샷 대신 OS 화면을 축소해 컴포넌트로 그린다(언어·테마 실시간 반영, `PreviewFrame` 재사용). 앱 아이콘만 `assets/images/icon.png`.
+- **앱 이름:** 기기에 보이는 이름은 `getAppDisplayName()`(app.json `name` = '리셋데이', 현지화 표시 이름 없음). ko 외 언어에서는 `t.setupGuide.appLabelNote`로 "기기에서는 '리셋데이'로 보인다"고 안내한다.
+- 위젯 이름 `t.setupGuide.widgetNames`는 네이티브(`Strings.swift`·`res/values-*`)와 같은 값이어야 한다. 위젯·OS 메뉴 구성이 바뀌면 일러스트와 문구를 함께 고친다.
+
 ### 3.5.1 개인정보처리방침 · 서비스 이용약관 — `docs/legal/` + `scripts/build-legal-docs.mjs`
 
 - **원본은 한 곳:** `docs/legal/config.json`(앱명·개발자·문의 이메일·시행일·공개 URL) + `docs/legal/*.template.md`(`{{CONTACT_EMAIL}}` 등 자리표시자).
@@ -499,6 +510,8 @@ reset-day-app/
 │       ├── SettingsModal.tsx         # 설정: 화면 테마 / 언어 / 푸시 알림 / JSON 백업·복원 / 앱 정보(버전·가이드) / 약관 및 정책
 │       ├── OnboardingModal.tsx       # 최초 실행 가이드 (4스텝 카드 + 시작하기)
 │       ├── OnboardingPreviews.tsx    # 가이드용 미니 앱 화면 프리뷰 (언어·테마 실시간 반영)
+│       ├── SetupGuideModal.tsx       # 설정 가이드: 알림 설정·홈 화면 위젯 추가 (iPhone/Android 탭, 4단계)
+│       ├── SetupGuidePreviews.tsx    # 설정 가이드용 OS 화면 일러스트 (언어·테마 실시간 반영)
 │       ├── LegalDocumentModal.tsx    # 개인정보처리방침·이용약관 인앱 전문 (legal.generated.ts)
 │       ├── TimePicker.tsx            # 인라인 알림 시간 선택기 (프리셋·오전/오후·시/분 스테퍼)
 │       ├── SegmentedControl.tsx      # iOS 스타일 세그먼트 스위치
@@ -661,6 +674,7 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 - [ ] 다국어: 기기 언어 ko·en·ja·zh·그 외(→ en)에서 '시스템' 해석 / 설정에서 언어 변경 시 화면·날짜·알림 문구(`getAllScheduledNotificationsAsync`의 title)가 즉시 바뀌는지 / en·ja·zh에서 구매 버튼이 구글 쇼핑을 열고 대가성 문구가 숨는지 / ko는 쿠팡 경로 그대로인지
 - [ ] 다국어 출시 시: 스토어 메타데이터(설명·스크린샷) 언어별 준비 (개인정보처리방침은 외부 브라우저 링크 열기라 현행 유지로 결정, 2026-11-13)
 - [ ] 위젯 다국어: 앱 언어 변경 → 홈 화면 위젯 문구가 바뀌는지(iOS·Android) / 기기 언어별 위젯 선택 화면 이름 / 언어 변경 후 위젯 체크해도 언어가 유지되는지
+- [ ] 설정 가이드: 설정 > 앱 정보에서 알림·위젯 가이드가 열리고 iPhone/Android 탭 전환, '기기 설정 열기'가 앱 설정 화면으로 이동하는지 / 4개 언어·다크 모드에서 일러스트 글자가 잘리지 않는지
 - [ ] 온보딩: 새로 설치하면 가이드가 자동으로 뜨고 알림 권한 팝업은 가이드를 닫은 뒤에 뜨는지 / 다시 실행하면 안 뜨는지 / 설정 > 앱 사용 가이드 보기
 - [ ] 버전: production 빌드 설정 화면 버전이 App Store Connect·Play Console의 `버전 (빌드)`와 같은지
 - [ ] 새 기기 복원 시나리오에서 `rescheduleAllNotifications`로 알림이 재예약되는지 확인

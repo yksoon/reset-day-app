@@ -202,6 +202,9 @@ export const zh: Messages = {
     appInfoNote: (max) =>
       `ResetDay 不使用服务器，只在设备上运行。提醒是直接预约在本设备上的本地通知，没有网络也能收到；但如果在设备设置中关闭了通知，就无法收到。重新打开应用时，所有物品的提醒会自动重新预约。由于设备限制，会从最近的提醒开始最多预先预约${max}条，其余的在打开应用时继续预约。`,
     guideButton: '查看使用指南',
+    notifyGuideButton: '通知设置指南',
+    widgetGuideButton: '主屏幕小组件指南',
+    notifyGuideLink: '收不到提醒？查看设备设置方法',
     legalTitle: '条款与政策',
     contact: (email) => `联系方式 ${email}`,
   },
@@ -239,6 +242,160 @@ export const zh: Messages = {
       onDevice: '只保存在本设备',
       noServer: '不会发送到服务器',
       copied: '已复制',
+    },
+  },
+  setupGuide: {
+    eyebrow: '设置指南',
+    titles: { notifications: '如何设置通知', widgets: '如何添加主屏幕小组件' },
+    intros: {
+      notifications: '依次检查应用和设备设置，就不会错过更换提醒。',
+      widgets: '无需打开应用，就能在主屏幕上查看并勾选今天要更换的物品。',
+    },
+    appLabelNote: (label) => `在设备上，本应用显示为“${label}”。`,
+    platformA11y: '设备类型',
+    platforms: { ios: 'iPhone', android: 'Android' },
+    tipTitle: '小提示',
+    openDeviceSettings: '打开设备设置',
+    done: '知道了',
+    notifications: {
+      ios: {
+        steps: {
+          appSwitch: {
+            title: '在应用中开启提醒',
+            desc: () =>
+              '在“设置 > 推送通知”中开启“接收提醒”，并选择提醒时间点和时间。首次开启时弹出权限窗口，请点按“允许”。',
+          },
+          openSettings: {
+            title: '在 iPhone 设置中找到应用',
+            desc: (app) =>
+              `如果收不到提醒，请前往 iPhone“设置 > App > ${app} > 通知”。点按下方“打开设备设置”可直接跳转。`,
+          },
+          allow: {
+            title: '开启“允许通知”',
+            desc: () =>
+              '开启“允许通知”，并勾选锁定屏幕、通知中心和横幅。将横幅风格设为“持续”，就不会错过提醒。',
+          },
+          focus: {
+            title: '检查专注模式和定时推送摘要',
+            desc: (app) =>
+              `开启勿扰、睡眠等专注模式时，提醒会静默送达。请在“设置 > 专注模式”中将 ${app} 添加到允许的 App；如果它在“定时推送摘要”中，请将其移除。`,
+          },
+        },
+        tip: '提醒直接预约在本设备上，没有网络也会响。打开一次应用，所有物品的提醒都会自动重新预约。',
+      },
+      android: {
+        steps: {
+          appSwitch: {
+            title: '在应用中开启提醒',
+            desc: () => '在“设置 > 推送通知”中开启“接收提醒”，并选择提醒时间点和时间。',
+          },
+          permission: {
+            title: '允许通知权限',
+            desc: () =>
+              'Android 13 及以上版本首次开启通知时会弹出权限窗口，请点按“允许”。如果选了“不允许”，可通过下方“打开设备设置”重新开启。',
+          },
+          channel: {
+            title: '开启通知类别',
+            desc: (app, channel) =>
+              `在“设置 > 应用 > ${app} > 通知”中，同时开启“显示通知”和“${channel}”类别。声音和弹出方式也可以在这里设置。`,
+          },
+          battery: {
+            title: '关闭电池优化',
+            desc: (app) =>
+              `部分设备会延迟或拦截长时间未打开的应用的通知。请在“设置 > 应用 > ${app} > 电池”中选择“无限制”。三星 Galaxy 还需将其从“休眠应用”中移除。`,
+          },
+        },
+        tip: '菜单名称可能因厂商和系统版本略有不同。打开一次应用，所有物品的提醒都会自动重新预约。',
+      },
+    },
+    widgets: {
+      ios: {
+        steps: {
+          editMode: {
+            title: '进入主屏幕编辑模式',
+            desc: () =>
+              '按住主屏幕空白处，直到图标开始晃动。点按左上角“编辑” > “添加小组件”。（iOS 17 及更早版本点按左上角“+”）',
+          },
+          search: {
+            title: '在小组件列表中找到应用',
+            desc: (app) => `在小组件搜索栏输入“${app}”，或在列表中找到 ${app} 并点按。`,
+          },
+          choose: {
+            title: '选择并添加小组件',
+            desc: (routine, dashboard) =>
+              `左右滑动选择“${routine}”（小）或“${dashboard}”（小 · 中），然后点按“添加小组件”。移动到想要的位置后点按“完成”即可。`,
+          },
+          use: {
+            title: '在小组件上直接勾选',
+            desc: (routine) =>
+              `点按“${routine}”小组件上的圆圈，无需打开应用即可记录为已更换。下次打开应用时，下次更换日期和提醒会自动同步。`,
+          },
+        },
+        tip: '如果小组件为空或内容过旧，请打开一次应用，小组件会更新为最新状态。',
+      },
+      android: {
+        steps: {
+          longPress: {
+            title: '长按主屏幕',
+            desc: () => '长按主屏幕空白处，然后在底部菜单中点按“小部件”。',
+          },
+          find: {
+            title: '在小部件列表中找到应用',
+            desc: (app) => `滚动列表或在搜索栏输入“${app}”并点按，即可展开 2 个小部件。`,
+          },
+          place: {
+            title: '拖动小部件到主屏幕',
+            desc: (control, achievement) =>
+              `长按“${control}”（4×2）或“${achievement}”（2×2），拖到主屏幕上想要的位置。三星 Galaxy 也可以点按小部件后再点“添加”。`,
+          },
+          use: {
+            title: '使用小部件按钮',
+            desc: () =>
+              '“+”用于添加新物品，“✓”将最紧急的物品标记为已更换，“↻”用于刷新。勾选的内容会在下次打开应用时与提醒一起同步。',
+          },
+        },
+        tip: '如果小部件为空或内容过旧，请打开一次应用。菜单名称可能因厂商略有不同。',
+      },
+    },
+    mock: {
+      settings: '设置',
+      apps: 'App',
+      notifications: '通知',
+      notificationsValue: '横幅、声音',
+      allowNotifications: '允许通知',
+      lockScreen: '锁定屏幕',
+      notificationCenter: '通知中心',
+      banners: '横幅',
+      bannerStyle: '横幅风格',
+      persistent: '持续',
+      focus: '专注模式',
+      scheduledSummary: '定时推送摘要',
+      permissionPrompt: (app) => `要允许“${app}”向您发送通知吗？`,
+      allow: '允许',
+      dontAllow: '不允许',
+      showNotifications: '显示通知',
+      categories: '通知类别',
+      battery: '电池',
+      unrestricted: '无限制',
+      optimized: '已优化',
+      restricted: '受限',
+      edit: '编辑',
+      done: '完成',
+      addWidget: '添加小组件',
+      searchWidgets: '搜索小组件',
+      wallpaper: '壁纸',
+      widgets: '小部件',
+      homeSettings: '设置',
+      sizeSmall: '小',
+      sizeMedium: '中',
+      todayCount: (count) => `今日更换 ${count}`,
+      holdAndDrag: '长按拖放',
+    },
+    widgetNames: {
+      iosRoutine: '今日重置',
+      iosDashboard: '管理面板',
+      androidControl: '重置一天',
+      androidAchievement: '今日达成',
     },
   },
   backupErrors: {

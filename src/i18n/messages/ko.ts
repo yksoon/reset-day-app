@@ -223,6 +223,9 @@ export const ko = {
     appInfoNote: (max: number) =>
       `리셋데이는 서버 없이 기기 안에서만 동작해요. 알림은 이 기기에 직접 예약되는 로컬 알림이라 인터넷이 없어도 울리지만, 기기 설정에서 알림을 꺼두면 받을 수 없어요. 앱을 다시 열면 모든 품목의 알림이 자동으로 다시 예약돼요. 기기 제한 때문에 가장 가까운 알림부터 최대 ${max}개까지 미리 예약해 두고, 나머지는 앱을 열 때 이어서 예약해요.`,
     guideButton: '앱 사용 가이드 보기',
+    notifyGuideButton: '알림 설정 가이드',
+    widgetGuideButton: '홈 화면 위젯 가이드',
+    notifyGuideLink: '알림이 오지 않나요? 기기 설정 방법 보기',
     legalTitle: '약관 및 정책',
     contact: (email: string) => `문의 ${email}`,
   },
@@ -260,6 +263,166 @@ export const ko = {
       onDevice: '이 기기에만 저장',
       noServer: '서버로 보내지 않아요',
       copied: '복사됨',
+    },
+  },
+  setupGuide: {
+    eyebrow: '설정 가이드',
+    titles: { notifications: '알림 설정 방법', widgets: '홈 화면 위젯 추가 방법' },
+    intros: {
+      notifications: '교체 알림을 놓치지 않도록 앱과 기기 설정을 차례대로 확인해 보세요.',
+      widgets: '앱을 열지 않아도 홈 화면에서 오늘 교체할 품목을 확인하고 체크할 수 있어요.',
+    },
+    /** 기기에 표시되는 앱 이름이 현재 언어의 앱 이름과 다를 때 띄우는 안내 (한국어는 같으므로 빈 값) */
+    appLabelNote: (_label: string) => '',
+    platformA11y: '기기 종류',
+    platforms: { ios: 'iPhone', android: 'Android' },
+    tipTitle: '알아두면 좋아요',
+    openDeviceSettings: '기기 설정 열기',
+    done: '확인했어요',
+    notifications: {
+      ios: {
+        steps: {
+          appSwitch: {
+            title: '앱에서 알림 켜기',
+            desc: () =>
+              "설정 > 푸시 알림 설정에서 '알림 받기'를 켜고 알림 시점과 시간을 고르세요. 처음 켤 때 뜨는 권한 팝업에서는 '허용'을 눌러주세요.",
+          },
+          openSettings: {
+            title: 'iPhone 설정에서 앱 찾기',
+            desc: (app: string) =>
+              `알림이 오지 않는다면 iPhone 설정 > 앱 > ${app} > 알림으로 들어가세요. 아래 '기기 설정 열기'를 누르면 바로 이동해요.`,
+          },
+          allow: {
+            title: "'알림 허용' 켜기",
+            desc: () =>
+              "'알림 허용'을 켜고 잠금 화면·알림 센터·배너를 모두 선택하세요. 배너 스타일을 '지속적'으로 바꾸면 알림을 놓치지 않아요.",
+          },
+          focus: {
+            title: '집중 모드·예약된 요약 확인',
+            desc: (app: string) =>
+              `방해금지·수면 같은 집중 모드가 켜져 있으면 알림이 조용히 쌓여요. 설정 > 집중 모드에서 ${app}를 허용된 앱에 추가하고, '예약된 요약'에 들어가 있다면 빼주세요.`,
+          },
+        },
+        tip: '알림은 이 기기에 직접 예약돼서 인터넷이 없어도 울려요. 앱을 한 번 열면 모든 품목의 알림이 자동으로 다시 예약돼요.',
+      },
+      android: {
+        steps: {
+          appSwitch: {
+            title: '앱에서 알림 켜기',
+            desc: () =>
+              "설정 > 푸시 알림 설정에서 '알림 받기'를 켜고 알림 시점과 시간을 고르세요.",
+          },
+          permission: {
+            title: '알림 권한 허용',
+            desc: () =>
+              "Android 13 이상에서는 처음 알림을 켤 때 권한 팝업이 떠요. '허용'을 눌러주세요. '허용 안 함'을 눌렀다면 아래 '기기 설정 열기'에서 다시 켤 수 있어요.",
+          },
+          channel: {
+            title: '알림 카테고리 켜기',
+            desc: (app: string, channel: string) =>
+              `설정 > 애플리케이션 > ${app} > 알림에서 '알림 표시'와 '${channel}' 카테고리를 모두 켜주세요. 소리·팝업 방식도 여기서 정할 수 있어요.`,
+          },
+          battery: {
+            title: '배터리 최적화 해제',
+            desc: (app: string) =>
+              `일부 기기는 오래 열지 않은 앱의 알림을 늦추거나 막아요. 설정 > 애플리케이션 > ${app} > 배터리에서 '제한 없음'을 고르세요. 삼성 갤럭시는 '사용하지 않는 앱 절전' 목록에서도 빼주세요.`,
+          },
+        },
+        tip: '제조사·OS 버전에 따라 메뉴 이름이 조금 다를 수 있어요. 앱을 한 번 열면 모든 품목의 알림이 자동으로 다시 예약돼요.',
+      },
+    },
+    widgets: {
+      ios: {
+        steps: {
+          editMode: {
+            title: '홈 화면 편집 모드 열기',
+            desc: () =>
+              "홈 화면의 빈 곳을 앱 아이콘이 흔들릴 때까지 길게 누르세요. 왼쪽 위 '편집' > '위젯 추가'를 누르세요. (iOS 17 이하는 왼쪽 위 '+' 버튼)",
+          },
+          search: {
+            title: '위젯 목록에서 앱 찾기',
+            desc: (app: string) =>
+              `위젯 검색창에 '${app}'를 입력하거나 목록에서 ${app}를 찾아 누르세요.`,
+          },
+          choose: {
+            title: '위젯 고르고 추가하기',
+            desc: (routine: string, dashboard: string) =>
+              `좌우로 넘겨 '${routine}'(작게) 또는 '${dashboard}'(작게·중간)를 고른 뒤 '위젯 추가'를 누르세요. 원하는 곳으로 옮기고 '완료'를 누르면 끝이에요.`,
+          },
+          use: {
+            title: '위젯에서 바로 체크',
+            desc: (routine: string) =>
+              `'${routine}' 위젯에서 동그라미를 누르면 앱을 열지 않아도 교체 완료로 기록돼요. 다음에 앱을 열면 다음 교체일과 알림이 자동으로 맞춰져요.`,
+          },
+        },
+        tip: '위젯이 비어 있거나 예전 내용이면 앱을 한 번 열어주세요. 앱을 열 때 위젯이 최신 상태로 바뀌어요.',
+      },
+      android: {
+        steps: {
+          longPress: {
+            title: '홈 화면 길게 누르기',
+            desc: () => "홈 화면의 빈 곳을 길게 누른 뒤 아래쪽 메뉴에서 '위젯'을 누르세요.",
+          },
+          find: {
+            title: '위젯 목록에서 앱 찾기',
+            desc: (app: string) =>
+              `목록을 내리거나 검색창에 '${app}'를 입력해 누르면 위젯 2개가 펼쳐져요.`,
+          },
+          place: {
+            title: '위젯 끌어다 놓기',
+            desc: (control: string, achievement: string) =>
+              `'${control}'(4×2) 또는 '${achievement}'(2×2)를 길게 눌러 홈 화면 원하는 곳에 놓으세요. 삼성 갤럭시는 위젯을 누른 뒤 '추가'를 눌러도 돼요.`,
+          },
+          use: {
+            title: '위젯 버튼 사용하기',
+            desc: () =>
+              "'+'는 새 소모품 추가, '✓'는 가장 임박한 품목 교체 완료, '↻'는 새로고침이에요. 체크한 내용은 다음에 앱을 열 때 알림과 함께 반영돼요.",
+          },
+        },
+        tip: '위젯이 비어 있거나 예전 내용이면 앱을 한 번 열어주세요. 제조사에 따라 메뉴 이름이 조금 다를 수 있어요.',
+      },
+    },
+    /** 가이드 일러스트 속 OS 화면 문구 (각 언어의 iOS·Android 실제 메뉴 이름) */
+    mock: {
+      settings: '설정',
+      apps: '앱',
+      notifications: '알림',
+      notificationsValue: '배너, 사운드',
+      allowNotifications: '알림 허용',
+      lockScreen: '잠금 화면',
+      notificationCenter: '알림 센터',
+      banners: '배너',
+      bannerStyle: '배너 스타일',
+      persistent: '지속적',
+      focus: '집중 모드',
+      scheduledSummary: '예약된 요약',
+      permissionPrompt: (app: string) => `${app}에서 알림을 보내도록 허용하시겠습니까?`,
+      allow: '허용',
+      dontAllow: '허용 안 함',
+      showNotifications: '알림 표시',
+      categories: '알림 카테고리',
+      battery: '배터리',
+      unrestricted: '제한 없음',
+      optimized: '최적화됨',
+      restricted: '제한됨',
+      edit: '편집',
+      done: '완료',
+      addWidget: '위젯 추가',
+      searchWidgets: '위젯 검색',
+      wallpaper: '배경화면',
+      widgets: '위젯',
+      homeSettings: '설정',
+      sizeSmall: '작게',
+      sizeMedium: '중간',
+      todayCount: (count: number) => `오늘 교체 ${count}`,
+      holdAndDrag: '길게 눌러 놓기',
+    },
+    /** 홈 화면 위젯 이름 — 네이티브(Strings.swift · res/values-*)와 같은 값 */
+    widgetNames: {
+      iosRoutine: '오늘의 리셋',
+      iosDashboard: '관리 대시보드',
+      androidControl: '하루를 리셋하다',
+      androidAchievement: '오늘의 달성',
     },
   },
   backupErrors: {

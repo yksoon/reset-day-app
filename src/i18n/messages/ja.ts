@@ -201,6 +201,9 @@ export const ja: Messages = {
     appInfoNote: (max) =>
       `ResetDayはサーバーを使わず、端末内だけで動作します。通知はこの端末に直接予約されるローカル通知なのでオフラインでも届きますが、端末の設定で通知をオフにすると受け取れません。アプリを開き直すと、すべてのアイテムの通知が自動で予約し直されます。端末の制限により、近い通知から最大${max}件まで先に予約し、残りはアプリを開いたときに続けて予約します。`,
     guideButton: 'アプリの使い方を見る',
+    notifyGuideButton: '通知設定ガイド',
+    widgetGuideButton: 'ホーム画面ウィジェットガイド',
+    notifyGuideLink: '通知が届かない場合は？端末の設定方法を見る',
     legalTitle: '規約とポリシー',
     contact: (email) => `お問い合わせ ${email}`,
   },
@@ -238,6 +241,160 @@ export const ja: Messages = {
       onDevice: 'この端末にだけ保存',
       noServer: 'サーバーに送信しません',
       copied: 'コピー済み',
+    },
+  },
+  setupGuide: {
+    eyebrow: '設定ガイド',
+    titles: { notifications: '通知の設定方法', widgets: 'ホーム画面ウィジェットの追加方法' },
+    intros: {
+      notifications: '交換の通知を見逃さないよう、アプリと端末の設定を順番に確認しましょう。',
+      widgets: 'アプリを開かなくても、ホーム画面で今日交換するものを確認してチェックできます。',
+    },
+    appLabelNote: (label) => `端末上ではアプリ名が「${label}」と表示されます。`,
+    platformA11y: '端末の種類',
+    platforms: { ios: 'iPhone', android: 'Android' },
+    tipTitle: 'ヒント',
+    openDeviceSettings: '端末の設定を開く',
+    done: 'わかりました',
+    notifications: {
+      ios: {
+        steps: {
+          appSwitch: {
+            title: 'アプリで通知をオンにする',
+            desc: () =>
+              '設定 > プッシュ通知で「通知を受け取る」をオンにし、通知のタイミングと時刻を選びます。初回に表示される許可のポップアップでは「許可」をタップしてください。',
+          },
+          openSettings: {
+            title: 'iPhoneの設定でアプリを探す',
+            desc: (app) =>
+              `通知が届かない場合は、iPhoneの設定 > アプリ > ${app} > 通知 を開きます。下の「端末の設定を開く」からすぐに移動できます。`,
+          },
+          allow: {
+            title: '「通知を許可」をオンにする',
+            desc: () =>
+              '「通知を許可」をオンにし、ロック画面・通知センター・バナーをすべて選択します。バナースタイルを「持続的」にすると見逃しません。',
+          },
+          focus: {
+            title: '集中モードと時刻指定要約を確認',
+            desc: (app) =>
+              `おやすみモードや睡眠などの集中モードがオンだと、通知は静かに届きます。設定 > 集中モードで ${app} を許可されたアプリに追加し、「時刻指定要約」に入っている場合は外してください。`,
+          },
+        },
+        tip: '通知はこの端末に直接予約されるため、オフラインでも届きます。アプリを一度開くと、すべての通知が自動で再予約されます。',
+      },
+      android: {
+        steps: {
+          appSwitch: {
+            title: 'アプリで通知をオンにする',
+            desc: () => '設定 > プッシュ通知で「通知を受け取る」をオンにし、通知のタイミングと時刻を選びます。',
+          },
+          permission: {
+            title: '通知の権限を許可する',
+            desc: () =>
+              'Android 13以降では、初めて通知をオンにすると許可のポップアップが表示されます。「許可」をタップしてください。「許可しない」を選んだ場合は、下の「端末の設定を開く」から再度オンにできます。',
+          },
+          channel: {
+            title: '通知カテゴリをオンにする',
+            desc: (app, channel) =>
+              `設定 > アプリ > ${app} > 通知 で「通知の表示」と「${channel}」カテゴリを両方オンにします。音やポップアップの表示方法もここで設定できます。`,
+          },
+          battery: {
+            title: 'バッテリーの最適化を解除する',
+            desc: (app) =>
+              `一部の端末は、しばらく開いていないアプリの通知を遅らせたりブロックしたりします。設定 > アプリ > ${app} > バッテリー で「制限なし」を選んでください。Samsung Galaxyでは「スリープ中のアプリ」からも外してください。`,
+          },
+        },
+        tip: 'メーカーやOSのバージョンによってメニュー名が少し異なる場合があります。アプリを一度開くと、すべての通知が自動で再予約されます。',
+      },
+    },
+    widgets: {
+      ios: {
+        steps: {
+          editMode: {
+            title: 'ホーム画面の編集モードを開く',
+            desc: () =>
+              'ホーム画面の空いている場所を、アイコンが揺れ始めるまで長押しします。左上の「編集」>「ウィジェットを追加」をタップします。（iOS 17以前は左上の「+」）',
+          },
+          search: {
+            title: 'ウィジェット一覧でアプリを探す',
+            desc: (app) => `ウィジェットの検索欄に「${app}」と入力するか、一覧から${app}を探してタップします。`,
+          },
+          choose: {
+            title: 'ウィジェットを選んで追加',
+            desc: (routine, dashboard) =>
+              `左右にスワイプして「${routine}」（小）または「${dashboard}」（小・中）を選び、「ウィジェットを追加」をタップします。好きな場所に移動して「完了」をタップすれば完了です。`,
+          },
+          use: {
+            title: 'ウィジェットからすぐにチェック',
+            desc: (routine) =>
+              `「${routine}」ウィジェットの丸をタップすると、アプリを開かなくても交換済みとして記録されます。次にアプリを開くと、次の交換日と通知が自動で更新されます。`,
+          },
+        },
+        tip: 'ウィジェットが空だったり古い内容の場合は、アプリを一度開いてください。アプリを開くとウィジェットが最新の状態になります。',
+      },
+      android: {
+        steps: {
+          longPress: {
+            title: 'ホーム画面を長押しする',
+            desc: () => 'ホーム画面の空いている場所を長押しし、下のメニューから「ウィジェット」をタップします。',
+          },
+          find: {
+            title: 'ウィジェット一覧でアプリを探す',
+            desc: (app) => `一覧をスクロールするか検索欄に「${app}」と入力してタップすると、2つのウィジェットが表示されます。`,
+          },
+          place: {
+            title: 'ウィジェットをドラッグして配置',
+            desc: (control, achievement) =>
+              `「${control}」（4×2）または「${achievement}」（2×2）を長押しして、ホーム画面の好きな場所に置きます。Samsung Galaxyではウィジェットをタップして「追加」でもOKです。`,
+          },
+          use: {
+            title: 'ウィジェットのボタンを使う',
+            desc: () =>
+              '「+」は新しい消耗品の追加、「✓」は最も期限の近いものを交換済みに、「↻」は更新です。チェックした内容は、次にアプリを開いたときに通知と一緒に反映されます。',
+          },
+        },
+        tip: 'ウィジェットが空だったり古い内容の場合は、アプリを一度開いてください。メーカーによってメニュー名が少し異なる場合があります。',
+      },
+    },
+    mock: {
+      settings: '設定',
+      apps: 'アプリ',
+      notifications: '通知',
+      notificationsValue: 'バナー、サウンド',
+      allowNotifications: '通知を許可',
+      lockScreen: 'ロック画面',
+      notificationCenter: '通知センター',
+      banners: 'バナー',
+      bannerStyle: 'バナースタイル',
+      persistent: '持続的',
+      focus: '集中モード',
+      scheduledSummary: '時刻指定要約',
+      permissionPrompt: (app) => `${app} に通知の送信を許可しますか？`,
+      allow: '許可',
+      dontAllow: '許可しない',
+      showNotifications: '通知の表示',
+      categories: '通知カテゴリ',
+      battery: 'バッテリー',
+      unrestricted: '制限なし',
+      optimized: '最適化',
+      restricted: '制限',
+      edit: '編集',
+      done: '完了',
+      addWidget: 'ウィジェットを追加',
+      searchWidgets: 'ウィジェットを検索',
+      wallpaper: '壁紙',
+      widgets: 'ウィジェット',
+      homeSettings: '設定',
+      sizeSmall: '小',
+      sizeMedium: '中',
+      todayCount: (count) => `今日の交換 ${count}`,
+      holdAndDrag: '長押しで配置',
+    },
+    widgetNames: {
+      iosRoutine: '今日のリセット',
+      iosDashboard: '管理ダッシュボード',
+      androidControl: '一日をリセット',
+      androidAchievement: '今日の達成',
     },
   },
   backupErrors: {

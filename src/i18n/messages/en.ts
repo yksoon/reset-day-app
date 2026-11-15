@@ -206,6 +206,9 @@ export const en: Messages = {
     appInfoNote: (max) =>
       `ResetDay works entirely on your device, with no server. Reminders are local notifications scheduled on this device, so they work offline — but you won’t get them if notifications are turned off in device settings. Reopening the app reschedules every item’s reminders. Because of device limits, up to ${max} of the nearest reminders are scheduled ahead, and the rest are scheduled as you open the app.`,
     guideButton: 'View App Guide',
+    notifyGuideButton: 'Notification Setup Guide',
+    widgetGuideButton: 'Home Screen Widget Guide',
+    notifyGuideLink: 'Not getting reminders? See device settings',
     legalTitle: 'Terms & Policies',
     contact: (email) => `Contact ${email}`,
   },
@@ -243,6 +246,160 @@ export const en: Messages = {
       onDevice: 'Stored on this device',
       noServer: 'Nothing sent to a server',
       copied: 'Copied',
+    },
+  },
+  setupGuide: {
+    eyebrow: 'Setup Guide',
+    titles: { notifications: 'Set Up Notifications', widgets: 'Add a Home Screen Widget' },
+    intros: {
+      notifications: 'Check the app and device settings in order so you never miss a reminder.',
+      widgets: 'See and check off today’s replacements right from your Home Screen — no need to open the app.',
+    },
+    appLabelNote: (label) => `On your device, ResetDay appears as “${label}”.`,
+    platformA11y: 'Device type',
+    platforms: { ios: 'iPhone', android: 'Android' },
+    tipTitle: 'Good to know',
+    openDeviceSettings: 'Open Device Settings',
+    done: 'Got It',
+    notifications: {
+      ios: {
+        steps: {
+          appSwitch: {
+            title: 'Turn on reminders in the app',
+            desc: () =>
+              'In Settings > Notifications, turn on “Allow Reminders” and pick when and what time. Tap “Allow” on the permission pop-up the first time.',
+          },
+          openSettings: {
+            title: 'Find the app in iPhone Settings',
+            desc: (app) =>
+              `If reminders don’t arrive, go to iPhone Settings > Apps > ${app} > Notifications. Tap “Open Device Settings” below to jump straight there.`,
+          },
+          allow: {
+            title: 'Turn on “Allow Notifications”',
+            desc: () =>
+              'Turn on “Allow Notifications” and select Lock Screen, Notification Center and Banners. Set Banner Style to “Persistent” so you won’t miss one.',
+          },
+          focus: {
+            title: 'Check Focus and Scheduled Summary',
+            desc: (app) =>
+              `With a Focus such as Do Not Disturb or Sleep on, reminders arrive silently. In Settings > Focus, add ${app} to allowed apps, and remove it from Scheduled Summary if it’s there.`,
+          },
+        },
+        tip: 'Reminders are scheduled on this device, so they work offline. Opening the app once reschedules reminders for every item.',
+      },
+      android: {
+        steps: {
+          appSwitch: {
+            title: 'Turn on reminders in the app',
+            desc: () => 'In Settings > Notifications, turn on “Allow Reminders” and pick when and what time.',
+          },
+          permission: {
+            title: 'Allow the notification permission',
+            desc: () =>
+              'On Android 13 and later, a permission pop-up appears the first time. Tap “Allow”. If you tapped “Don’t allow”, turn it back on with “Open Device Settings” below.',
+          },
+          channel: {
+            title: 'Turn on the notification category',
+            desc: (app, channel) =>
+              `In Settings > Apps > ${app} > Notifications, turn on both “Show notifications” and the “${channel}” category. You can also set sound and pop-up style here.`,
+          },
+          battery: {
+            title: 'Turn off battery optimization',
+            desc: (app) =>
+              `Some devices delay or block notifications from apps you haven’t opened in a while. In Settings > Apps > ${app} > Battery, choose “Unrestricted”. On Samsung Galaxy, also remove it from “Sleeping apps”.`,
+          },
+        },
+        tip: 'Menu names may vary slightly by manufacturer and OS version. Opening the app once reschedules reminders for every item.',
+      },
+    },
+    widgets: {
+      ios: {
+        steps: {
+          editMode: {
+            title: 'Enter Home Screen edit mode',
+            desc: () =>
+              'Touch and hold an empty area of the Home Screen until the icons jiggle. Tap “Edit” at the top left > “Add Widget”. (On iOS 17 or earlier, tap “+” at the top left.)',
+          },
+          search: {
+            title: 'Find the app in the widget list',
+            desc: (app) => `Type “${app}” in the widget search field, or find ${app} in the list and tap it.`,
+          },
+          choose: {
+            title: 'Pick a widget and add it',
+            desc: (routine, dashboard) =>
+              `Swipe to choose “${routine}” (Small) or “${dashboard}” (Small · Medium), then tap “Add Widget”. Move it where you like and tap “Done”.`,
+          },
+          use: {
+            title: 'Check off right from the widget',
+            desc: (routine) =>
+              `Tap a circle on the “${routine}” widget to mark it replaced without opening the app. The next date and reminders sync when you next open the app.`,
+          },
+        },
+        tip: 'If the widget looks empty or out of date, open the app once — the widget refreshes when the app opens.',
+      },
+      android: {
+        steps: {
+          longPress: {
+            title: 'Touch and hold the Home screen',
+            desc: () => 'Touch and hold an empty area of the Home screen, then tap “Widgets” in the menu at the bottom.',
+          },
+          find: {
+            title: 'Find the app in the widget list',
+            desc: (app) => `Scroll the list or search for “${app}” and tap it to reveal two widgets.`,
+          },
+          place: {
+            title: 'Drag a widget into place',
+            desc: (control, achievement) =>
+              `Touch and hold “${control}” (4×2) or “${achievement}” (2×2) and drop it on your Home screen. On Samsung Galaxy, you can also tap the widget and then “Add”.`,
+          },
+          use: {
+            title: 'Use the widget buttons',
+            desc: () =>
+              '“+” adds a new item, “✓” marks the most urgent item as replaced, and “↻” refreshes. Your check-offs sync with reminders the next time you open the app.',
+          },
+        },
+        tip: 'If the widget looks empty or out of date, open the app once. Menu names may vary slightly by manufacturer.',
+      },
+    },
+    mock: {
+      settings: 'Settings',
+      apps: 'Apps',
+      notifications: 'Notifications',
+      notificationsValue: 'Banners, Sounds',
+      allowNotifications: 'Allow Notifications',
+      lockScreen: 'Lock Screen',
+      notificationCenter: 'Notification Center',
+      banners: 'Banners',
+      bannerStyle: 'Banner Style',
+      persistent: 'Persistent',
+      focus: 'Focus',
+      scheduledSummary: 'Scheduled Summary',
+      permissionPrompt: (app) => `Allow ${app} to send you notifications?`,
+      allow: 'Allow',
+      dontAllow: 'Don’t allow',
+      showNotifications: 'Show notifications',
+      categories: 'Notification categories',
+      battery: 'Battery',
+      unrestricted: 'Unrestricted',
+      optimized: 'Optimized',
+      restricted: 'Restricted',
+      edit: 'Edit',
+      done: 'Done',
+      addWidget: 'Add Widget',
+      searchWidgets: 'Search Widgets',
+      wallpaper: 'Wallpaper',
+      widgets: 'Widgets',
+      homeSettings: 'Settings',
+      sizeSmall: 'Small',
+      sizeMedium: 'Medium',
+      todayCount: (count) => `${count} due today`,
+      holdAndDrag: 'Hold & drag',
+    },
+    widgetNames: {
+      iosRoutine: 'Today’s Reset',
+      iosDashboard: 'Care Dashboard',
+      androidControl: 'Reset Your Day',
+      androidAchievement: 'Today’s Progress',
     },
   },
   backupErrors: {

@@ -164,7 +164,7 @@ export function RemindPreview() {
 }
 
 // ── Step 3: 최저가 구매 & 홈 화면 위젯 ──────────────────────
-function MiniRing() {
+export function MiniRing() {
   const { colors } = useAppTheme();
   const r = (RING_SIZE - RING_STROKE) / 2;
   const circumference = 2 * Math.PI * r;

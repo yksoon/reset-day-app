@@ -22,3 +22,11 @@ export function getAppVersionLabel(): string {
   if (!version) return configVersion;
   return build ? `${version} (${build})` : version;
 }
+
+/**
+ * 홈 화면·OS 설정·위젯 목록에 보이는 앱 이름 (app.json `name`).
+ * 현지화된 표시 이름이 없어 기기 언어와 관계없이 같은 값이 보인다 → 설정 가이드가 이 이름으로 안내한다.
+ */
+export function getAppDisplayName(fallback: string): string {
+  return Constants.expoConfig?.name ?? fallback;
+}

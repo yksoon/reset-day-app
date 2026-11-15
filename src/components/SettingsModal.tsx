@@ -11,6 +11,8 @@ import {
   FileText,
   Globe,
   Info,
+  LayoutGrid,
+  BellRing,
   Moon,
   Share2,
   ShieldCheck,
@@ -51,6 +53,7 @@ import { GlassSurface } from './GlassSurface';
 import { LegalDocumentModal } from './LegalDocumentModal';
 import { OnboardingModal } from './OnboardingModal';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
+import { SetupGuideModal, type SetupGuideTopic } from './SetupGuideModal';
 import { SheetModal } from './SheetModal';
 import { TimePicker } from './TimePicker';
 
@@ -71,7 +74,7 @@ const THEME_ICONS: Record<ThemeMode, (color: string) => ReactNode> = {
 const LEGAL_LINK_IDS: readonly LegalDocumentId[] = ['terms', 'privacy'];
 
 /**
- * 설정 모달: ① 화면 테마 ② 언어 ③ 푸시 알림 설정 ④ 데이터 백업 및 복원 ⑤ 앱 정보 ⑥ 약관 및 정책
+ * 설정 모달: ① 화면 테마 ② 언어 ③ 푸시 알림 설정 ④ 데이터 백업 및 복원 ⑤ 앱 정보(버전·가이드·알림/위젯 설정 가이드) ⑥ 약관 및 정책
  * 백업/복원은 아이폰 ↔ 갤럭시처럼 OS 백업이 동작하지 않는 기기 변경을 위한 1초 JSON 백업.
  * 알림 설정·언어를 바꾸면 루트 레이아웃의 구독이 전체 품목 알림을 즉시 재예약한다 (문구도 새 언어로).
  */
@@ -100,6 +103,13 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
   const [legalDoc, setLegalDoc] = useState<LegalDocumentId>('terms');
   const [legalOpen, setLegalOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [setupGuide, setSetupGuide] = useState<SetupGuideTopic>('notifications');
+  const [setupGuideOpen, setSetupGuideOpen] = useState(false);
+
+  const openSetupGuide = (topic: SetupGuideTopic) => {
+    setSetupGuide(topic);
+    setSetupGuideOpen(true);
+  };
 
   const openLegal = (id: LegalDocumentId) => {
     setLegalDoc(id);
@@ -335,6 +345,17 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
               <TimePicker hour={notifyHour} minute={notifyMinute} onChange={setNotifyTime} />
             ) : null}
           </View>
+
+          {/* 하위 옵션 비활성화와 무관하게 항상 누를 수 있게 subOptions 밖에 둔다 */}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => openSetupGuide('notifications')}
+            style={({ pressed }) => [styles.guideLink, { opacity: pressed ? 0.6 : 1 }]}>
+            <Text style={[styles.guideLinkText, { color: colors.primary }]}>
+              {t.settings.notifyGuideLink}
+            </Text>
+            <ChevronRight size={14} color={colors.primary} />
+          </Pressable>
         </GlassSurface>
       </View>
 
@@ -452,6 +473,30 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
             <ChevronRight size={18} color={colors.textTertiary} />
           </Pressable>
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.settings.notifyGuideButton}
+            onPress={() => openSetupGuide('notifications')}
+            style={({ pressed }) => [styles.timeRow, { opacity: pressed ? 0.6 : 1 }]}>
+            <BellRing size={18} color={colors.textSecondary} />
+            <Text style={[styles.infoLabel, { color: colors.text }]}>
+              {t.settings.notifyGuideButton}
+            </Text>
+            <ChevronRight size={18} color={colors.textTertiary} />
+          </Pressable>
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.settings.widgetGuideButton}
+            onPress={() => openSetupGuide('widgets')}
+            style={({ pressed }) => [styles.timeRow, { opacity: pressed ? 0.6 : 1 }]}>
+            <LayoutGrid size={18} color={colors.textSecondary} />
+            <Text style={[styles.infoLabel, { color: colors.text }]}>
+              {t.settings.widgetGuideButton}
+            </Text>
+            <ChevronRight size={18} color={colors.textTertiary} />
+          </Pressable>
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
           <Text style={[styles.infoNote, { color: colors.textSecondary }]}>
             {t.settings.appInfoNote(MAX_SCHEDULED_NOTIFICATIONS)}
           </Text>
@@ -503,6 +548,11 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
 
       {/* 가이드 다시 보기 — 약관 모달처럼 설정 시트 위에 겹쳐 연다 */}
       <OnboardingModal visible={guideOpen} onClose={() => setGuideOpen(false)} />
+      <SetupGuideModal
+        visible={setupGuideOpen}
+        topic={setupGuide}
+        onClose={() => setSetupGuideOpen(false)}
+      />
       <LegalDocumentModal
         visible={legalOpen}
         documentId={legalDoc}
@@ -600,6 +650,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     minHeight: layout.touchTarget,
+  },
+  guideLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xxs,
+    minHeight: layout.touchTarget,
+  },
+  guideLinkText: {
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.semibold,
   },
   timeValue: {
     fontSize: fontSize.md,
