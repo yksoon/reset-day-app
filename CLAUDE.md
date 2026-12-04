@@ -261,7 +261,7 @@ export interface ConsumableItem {
 
 | 위젯 | 크기 | 내용 |
 | --- | --- | --- |
-| iOS `RoutineWidget` '오늘의 리셋' | systemSmall | 오늘 교체할 품목(D-Day ≤ 0) 최대 3개 + 체크박스(`ToggleRoutineIntent`) + 자정 카운트다운 |
+| iOS `RoutineWidget` '오늘의 리셋' | systemSmall | 오늘 교체할 품목(D-Day ≤ 0) 최대 3개 + 체크박스(`ToggleRoutineIntent`) (자정 카운트다운은 2026-12-04 제거 — 설명 없는 숫자라 의미가 전달되지 않음) |
 | iOS `DashboardWidget` '관리 대시보드' | systemSmall · systemMedium | 관리 양호율 링 + 연속 '지연 0' 일수 + 최근 7일 + 다음 교체 품목 |
 | Android `ControlWidget` '하루를 리셋하다' | 4x2 | 양호율 게이지 + 오늘 교체 요약 + `+`(앱 추가 모달) / `✓`(가장 임박한 품목 교체 완료) / `↻` |
 | Android `AchievementWidget` '오늘의 달성' | 2x2 | 양호율 링 + 불꽃 연속 일수 |
@@ -672,7 +672,7 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 - [ ] 대가성 문구가 메인 푸터·상세 모달에 노출되는지 확인
 - [ ] App Store Connect·Play Console에 개인정보처리방침·지원·마케팅 URL 입력 (§3.5.2), 설정 > 약관 및 정책에서 두 문서가 열리는지 확인
 - [ ] App Privacy(iOS) / 데이터 보안(Android) 양식을 개인정보처리방침과 일치시키기 (AdMob: 기기 ID·진단·광고 데이터)
-- [ ] 위젯: iOS 오늘의 리셋 체크 → 앱 종료 상태에서 반영 → 앱 실행 시 store·알림 반영 / Android ✓·+·↻ / 자정 경계에서 D-Day·카운트다운·스트릭 / EAS 빌드에서 App Group 서명(위젯 확장 프로비저닝) 확인
+- [ ] 위젯: iOS 오늘의 리셋 체크 → 앱 종료 상태에서 반영 → 앱 실행 시 store·알림 반영 / Android ✓·+·↻ / 자정 경계에서 D-Day·오늘 목록·스트릭 / EAS 빌드에서 App Group 서명(위젯 확장 프로비저닝) 확인
 - [ ] 다국어: 기기 언어 ko·en·ja·zh·그 외(→ en)에서 '시스템' 해석 / 설정에서 언어 변경 시 화면·날짜·알림 문구(`getAllScheduledNotificationsAsync`의 title)가 즉시 바뀌는지 / en·ja·zh에서 구매 버튼이 구글 쇼핑을 열고 대가성 문구가 숨는지 / ko는 쿠팡 경로 그대로인지
 - [ ] 다국어 출시 시: 스토어 메타데이터(설명·스크린샷) 언어별 준비 (개인정보처리방침은 외부 브라우저 링크 열기라 현행 유지로 결정, 2026-11-13)
 - [ ] 위젯 다국어: 앱 언어 변경 → 홈 화면 위젯 문구가 바뀌는지(iOS·Android) / 기기 언어별 위젯 선택 화면 이름 / 언어 변경 후 위젯 체크해도 언어가 유지되는지

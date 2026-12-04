@@ -1,8 +1,6 @@
 package com.yksoon.resetday.widget
 
 import android.content.Context
-import android.os.SystemClock
-import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -15,7 +13,6 @@ import androidx.glance.LocalContext
 import androidx.glance.action.Action
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
-import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.LinearProgressIndicator
@@ -90,14 +87,7 @@ private fun ControlContent(
       .padding(horizontal = 16.dp, vertical = 12.dp)
       .clickable(openAppAction(context)),
   ) {
-    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      Text(strings.controlTitle, style = WidgetStyle.text(16, FontWeight.Bold))
-      Spacer(GlanceModifier.defaultWeight())
-      Box(
-        modifier = GlanceModifier.cornerRadius(12.dp).background(WidgetStyle.glass)
-          .padding(horizontal = 10.dp, vertical = 3.dp),
-      ) { AndroidRemoteViews(countdownViews(context)) }
-    }
+    Text(strings.controlTitle, style = WidgetStyle.text(16, FontWeight.Bold))
     Spacer(GlanceModifier.height(8.dp))
 
     if (snapshot == null) {
@@ -173,9 +163,3 @@ private fun ControlButton(icon: Int, label: String, action: Action, modifier: Gl
   }
 }
 
-/** 자정까지 카운트다운 (Glance에 타이머 텍스트가 없어 RemoteViews Chronometer 사용) */
-private fun countdownViews(context: Context) =
-  RemoteViews(context.packageName, R.layout.rd_widget_countdown).apply {
-    setChronometer(R.id.rd_countdown, SystemClock.elapsedRealtime() + LocalDay.millisToNextMidnight(), null, true)
-    setChronometerCountDown(R.id.rd_countdown, true)
-  }

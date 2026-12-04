@@ -37,7 +37,7 @@
 | 위젯 → 앱 | 위젯 액션은 **스냅샷을 낙관적으로 갱신 + `pendingActions` 큐에 적재**. 앱이 실행·복귀할 때 큐를 비우며 store 액션으로 반영 |
 | iOS 공유 저장소 | App Group `group.com.yksoon.resetday`의 `UserDefaults(suiteName:)` |
 | Android 공유 저장소 | 앱 프로세스 공용 Preferences DataStore `reset_day_widget` (+ 인스턴스별 Glance 상태) |
-| 자정 처리 | iOS: Timeline 엔트리를 다음 자정에 하나 더 둔다 + `Text(_, style: .timer)` / Android: 자정 WorkManager 1회성 작업 + RemoteViews `Chronometer` 카운트다운 |
+| 자정 처리 | iOS: Timeline 엔트리를 다음 자정에 하나 더 둔다 / Android: 자정 WorkManager 1회성 작업 (자정 카운트다운 표시는 2026-12-04 제거) |
 | 네이티브 코드 위치 (CNG) | iOS: `targets/widget/` (`@bacons/apple-targets`) / Android: 로컬 Expo 모듈 `modules/reset-day-widget/` |
 
 ### 0.1 요청서 개념 → 리셋데이 데이터 대응
@@ -50,7 +50,6 @@
 | 체크박스 완료 | `오늘 교체 완료` (`markReplacedToday`) → 다음 주기 재계산 | store 액션 |
 | 원형 프로그레스 | **관리 양호율** = 지연되지 않은 품목 수 / 전체 품목 수 | 스냅샷 `stats` |
 | 7일 연속 스트릭 | **연속 '지연 0' 일수** + 최근 7일 달성 여부 | 신규 `dailyLog` (§1.4) |
-| 자정까지 남은 시간 | 오늘 교체 마감까지 남은 시간 (자정에 D-Day가 하루씩 줄어듦) | 기기 로컬 시각 |
 | `+` 버튼 | 앱을 열어 **품목 추가 모달** (딥링크 `resetdayapp://add`) | 위젯에서 폼 입력 불가 |
 | `✓` 버튼 | 가장 임박한 품목 **교체 완료** (앱 열지 않음) | 액션 큐 |
 | `↻` 버튼 | 스냅샷 기준일 재계산·새로고침 (자정 지난 뒤 등) | 위젯 자체 처리 |
@@ -400,7 +399,7 @@ extension Date {
 }
 ```
 
-**자정 카운트다운 팁**
+**자정 카운트다운 팁** — ⚠️ 2026-12-04 위젯에서 카운트다운을 제거했다 (라벨 없는 `HH:MM:SS`가 무슨 숫자인지 전달되지 않음). 아래와 이 문서의 `.timer`·`Chronometer` 예시는 다시 넣을 때를 위한 참고용이다. 자정 엔트리·자정 Worker는 목록·D-Day 갱신에 계속 쓴다.
 - `Text(entry.nextMidnight, style: .timer)` → 시스템이 매초 `HH:MM:SS`를 갱신한다. 타임라인 엔트리를 1초·1분마다 만들 필요가 없다 (위젯 리로드 예산은 하루 약 40~70회).
 - 자정이 지나면 `.timer`는 **0에서 다시 올라가는 경과 시간**이 된다. 그래서 반드시 자정 엔트리를 하나 더 넣어 새 목표(`다음날 자정`)로 교체한다.
 - 남은 시간을 진행 바로도 보이려면 `ProgressView(timerInterval: startOfDay...nextMidnight, countsDown: true)`를 쓴다 — 역시 시스템이 그린다.

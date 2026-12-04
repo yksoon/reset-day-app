@@ -10,7 +10,6 @@ struct SimpleWidgetEntry: TimelineEntry {
     /// 오늘 교체할 품목 (D-Day ≤ 0) + 오늘 위젯에서 완료한 품목 — 최대 3개
     let rows: [WidgetItem]
     let hasSnapshot: Bool
-    let nextMidnight: Date
     let strings: WidgetStrings
 }
 
@@ -24,7 +23,7 @@ struct RoutineProvider: TimelineProvider {
         completion(makeEntry(at: .now, snapshot: snapshot))
     }
 
-    /// 엔트리 = [지금, 다음 자정]. 카운트다운 숫자는 Text(.timer)가 매초 그리므로 분·초 단위 엔트리를 만들지 않는다.
+    /// 엔트리 = [지금, 다음 자정] — 자정에 오늘 목록을 다시 계산한다.
     func getTimeline(in context: Context, completion: @escaping (Timeline<SimpleWidgetEntry>) -> Void) {
         let now = Date.now
         let midnight = now.nextMidnight
@@ -41,7 +40,7 @@ struct RoutineProvider: TimelineProvider {
         let doneToday = items.filter { $0.lastReplacedDate == today }
         return SimpleWidgetEntry(
             date: date, today: today, rows: Array((doneToday + due).prefix(3)),
-            hasSnapshot: snapshot != nil, nextMidnight: date.nextMidnight,
+            hasSnapshot: snapshot != nil,
             strings: WidgetLanguage.resolve(snapshot?.language).strings)
     }
 }
@@ -53,15 +52,7 @@ struct RoutineWidgetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(entry.strings.routineName).font(.system(size: 14, weight: .heavy))
-                Spacer(minLength: 4)
-                Text(entry.nextMidnight, style: .timer)
-                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                    .multilineTextAlignment(.trailing)
-                    .foregroundStyle(.white.opacity(0.6))
-                    .frame(maxWidth: 60, alignment: .trailing)
-            }
+            Text(entry.strings.routineName).font(.system(size: 14, weight: .heavy))
 
             if !entry.hasSnapshot {
                 Spacer(minLength: 0)
