@@ -626,6 +626,8 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 - iOS 내부 배포(ad hoc)에는 유료 Apple Developer 계정이 필요하다. 설치할 아이폰은 `device:create`로 먼저 등록하고 빌드해야 한다 (등록 후 추가한 기기는 재빌드 필요).
 - `ios.bundleIdentifier` / `android.package` = **`com.yksoon.resetday`** (2026-11-09 확정). **스토어 출시 후에는 바꿀 수 없으니** 절대 바꾸지 않는다.
 - `ios.config.usesNonExemptEncryption: false` → 수출 규정 질문 자동 처리 (HTTPS만 사용).
+- iOS 식별값 (2026-12-04): `appleTeamId: JJ2PDB3Q6S`(`app.json` `ios.appleTeamId`, 위젯 확장 서명) · `ascAppId: 6842860281`(`eas.json` `submit.production.ios`, App Store Connect 앱 ID).
+  푸시 알림 설정 프롬프트는 끈다(`cli.promptToConfigurePushNotifications: false`) — 로컬 알림만 쓰므로 APNs 키가 필요 없다.
 - Android 권한: `android.permissions: []` + `blockedPermissions`(저장소 읽기/쓰기·`SYSTEM_ALERT_WINDOW`·카메라·마이크·위치)로 템플릿 기본 권한을 제거한다. 남는 권한은 `INTERNET`·`VIBRATE` + 라이브러리 병합분(알림 `POST_NOTIFICATIONS`·`RECEIVE_BOOT_COMPLETED`, AdMob `AD_ID`·`ACCESS_NETWORK_STATE`). 새 기능이 권한을 요구하면 여기서 확인하고 개인정보처리방침도 고친다.
 - **Android 15 Edge-to-Edge (2026-11-12 점검):** SDK 58(RN 0.88, targetSdk 36)은 edge-to-edge가 항상 켜져 있어 `react-native-edge-to-edge`·`edgeToEdgeEnabled`·`expo-navigation-bar`가 필요 없다.
   `<StatusBar style>`만 쓰고 `backgroundColor`·`translucent`, Modal `statusBarTranslucent`·`navigationBarTranslucent`는 넘기지 않는다. 여백은 `useResponsiveLayout()` insets로 준다.
