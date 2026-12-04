@@ -12,6 +12,7 @@
       "icon": "./assets/expo.icon",
       "supportsTablet": true,
       "bundleIdentifier": "com.yksoon.resetday",
+      "appleTeamId": "JJ2PDB3Q6S",
       "config": {
         "usesNonExemptEncryption": false
       },
