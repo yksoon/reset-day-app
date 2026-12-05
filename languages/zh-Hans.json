@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "重置日"
+  },
+  "android": {
+    "app_name": "重置日"
+  }
+}

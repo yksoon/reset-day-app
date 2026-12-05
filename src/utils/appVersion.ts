@@ -3,6 +3,14 @@ import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+import { deviceLanguage } from '@/i18n/resolve';
+import type { AppLanguage } from '@/i18n/types';
+
+import en from '../../languages/en.json';
+import ja from '../../languages/ja.json';
+import ko from '../../languages/ko.json';
+import zhHans from '../../languages/zh-Hans.json';
+
 /**
  * 설정 > 앱 정보의 버전 표시 — 스토어(App Store Connect / Play Console)에 올라간 값과 같게.
  *
@@ -23,10 +31,19 @@ export function getAppVersionLabel(): string {
   return build ? `${version} (${build})` : version;
 }
 
+/** 기기 언어별 홈 화면 이름 — app.json `locales`(languages/*.json)와 같은 파일을 읽는다 */
+const DEVICE_APP_NAMES: Record<AppLanguage, string> = {
+  ko: ko.ios.CFBundleDisplayName,
+  en: en.ios.CFBundleDisplayName,
+  ja: ja.ios.CFBundleDisplayName,
+  zh: zhHans.ios.CFBundleDisplayName,
+};
+
 /**
- * 홈 화면·OS 설정·위젯 목록에 보이는 앱 이름 (app.json `name`).
- * 현지화된 표시 이름이 없어 기기 언어와 관계없이 같은 값이 보인다 → 설정 가이드가 이 이름으로 안내한다.
+ * 홈 화면·OS 설정·위젯 목록에 보이는 앱 이름.
+ * 앱 언어 설정이 아니라 **기기 언어**를 따른다 (OS가 InfoPlist.strings / values-b+xx로 고른다)
+ * → 설정 가이드가 이 이름으로 안내한다. ko·en·ja·zh 외 기기는 iOS 기준 영어 이름.
  */
 export function getAppDisplayName(fallback: string): string {
-  return Constants.expoConfig?.name ?? fallback;
+  return DEVICE_APP_NAMES[deviceLanguage()] ?? Constants.expoConfig?.name ?? fallback;
 }

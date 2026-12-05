@@ -8,6 +8,18 @@ enum WidgetTheme {
     static let overdueRed = Color(red: 0.988, green: 0.647, blue: 0.647) // #FCA5A5
 }
 
+/// 위젯 공통 간격 — 시스템 기본 여백(약 16pt) 대신 `.contentMarginsDisabled()` + 이 값을 쓴다
+enum WidgetMetrics {
+    /// 위젯 가장자리 ↔ 콘텐츠
+    static let margin: CGFloat = 12
+    /// 유리 카드(행·다음 교체 박스) 안쪽 여백·모서리
+    static let cardHPadding: CGFloat = 8
+    static let cardVPadding: CGFloat = 6
+    static let cardRadius: CGFloat = 10
+    /// 제목 ↔ 첫 행, 행 ↔ 행
+    static let stackSpacing: CGFloat = 5
+}
+
 /// 다크 그린 그라데이션 — 그 위 카드에 .ultraThinMaterial을 얹어 유리 질감을 낸다
 struct WidgetBackground: View {
     var body: some View {

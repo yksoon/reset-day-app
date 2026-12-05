@@ -51,8 +51,12 @@ struct RoutineWidgetView: View {
     let entry: SimpleWidgetEntry
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(entry.strings.routineName).font(.system(size: 14, weight: .heavy))
+        VStack(alignment: .leading, spacing: WidgetMetrics.stackSpacing) {
+            Text(entry.strings.routineName)
+                .font(.system(size: 14, weight: .heavy))
+                .lineLimit(1)
+                .padding(.leading, 2)
+                .padding(.bottom, 1)
 
             if !entry.hasSnapshot {
                 Spacer(minLength: 0)
@@ -71,6 +75,8 @@ struct RoutineWidgetView: View {
                 Spacer(minLength: 0)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(WidgetMetrics.margin)
         .foregroundStyle(.white)
         .containerBackground(for: .widget) { WidgetBackground() }
         .widgetURL(URL(string: "resetdayapp://"))
@@ -86,26 +92,33 @@ private struct RoutineRow: View {
         let done = item.lastReplacedDate == today
         let dday = item.dDay(on: today)
         Button(intent: ToggleRoutineIntent(itemId: item.id)) {
-            HStack(spacing: 7) {
+            // 완료 행은 '완료' 글자 대신 민트 체크 + 흐린 이름으로 표시 → 이름에 폭을 더 준다
+            HStack(spacing: 5) {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(done ? WidgetTheme.mint : .white.opacity(0.6))
                     .contentTransition(.symbolEffect(.replace))
                 Text(item.name)
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                     .opacity(done ? 0.55 : 1)
-                Spacer(minLength: 2)
-                Text(done ? doneLabel : ddayLabel(dday))
-                    .font(.system(size: 11, weight: .heavy).monospacedDigit())
-                    .foregroundStyle(done ? WidgetTheme.mint : ddayColor(dday))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if !done {
+                    Text(ddayLabel(dday))
+                        .font(.system(size: 11, weight: .heavy).monospacedDigit())
+                        .foregroundStyle(ddayColor(dday))
+                        .fixedSize()
+                }
             }
-            .padding(.vertical, 6)
-            .padding(.horizontal, 8)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .padding(.vertical, WidgetMetrics.cardVPadding)
+            .padding(.horizontal, WidgetMetrics.cardHPadding)
+            .background(.ultraThinMaterial,
+                        in: RoundedRectangle(cornerRadius: WidgetMetrics.cardRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(done)
+        .accessibilityLabel(done ? "\(item.name), \(doneLabel)" : "\(item.name), \(ddayLabel(dday))")
     }
 }
 
@@ -118,5 +131,6 @@ struct RoutineWidget: Widget {
         .configurationDisplayName(WidgetLanguage.current.strings.routineName)
         .description(WidgetLanguage.current.strings.routineDescription)
         .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
     }
 }

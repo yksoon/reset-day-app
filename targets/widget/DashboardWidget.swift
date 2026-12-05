@@ -60,6 +60,8 @@ struct DashboardWidgetView: View {
                     .multilineTextAlignment(.center)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(WidgetMetrics.margin)
         .foregroundStyle(.white)
         .containerBackground(for: .widget) { WidgetBackground() }
         .widgetURL(URL(string: "resetdayapp://"))
@@ -81,6 +83,8 @@ struct DashboardWidgetView: View {
             Label(strings.streak(stats.streakDays), systemImage: "flame.fill")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(WidgetTheme.orange)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
         }
     }
 
@@ -110,6 +114,7 @@ struct DashboardWidgetView: View {
                     ForEach(entry.upcoming) { item in
                         HStack {
                             Text(item.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                                .minimumScaleFactor(0.85)
                             Spacer(minLength: 4)
                             Text(ddayLabel(item.dDay(on: entry.today)))
                                 .font(.system(size: 11, weight: .heavy).monospacedDigit())
@@ -117,10 +122,11 @@ struct DashboardWidgetView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
+                .padding(.horizontal, WidgetMetrics.cardHPadding + 2)
+                .padding(.vertical, WidgetMetrics.cardVPadding + 1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(.ultraThinMaterial,
+                            in: RoundedRectangle(cornerRadius: WidgetMetrics.cardRadius, style: .continuous))
             }
         }
     }
@@ -159,5 +165,6 @@ struct DashboardWidget: Widget {
         .configurationDisplayName(WidgetLanguage.current.strings.dashboardName)
         .description(WidgetLanguage.current.strings.dashboardDescription)
         .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
     }
 }

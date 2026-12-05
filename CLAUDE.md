@@ -204,7 +204,7 @@ export interface ConsumableItem {
   - 위젯 iOS: 편집 > 위젯 추가 → 검색 → 위젯 선택 → 체크 / Android: 홈 길게 누르기 > 위젯 → 앱 찾기 → 끌어다 놓기 → `+ ✓ ↻` 버튼.
   - 하단 버튼: 알림 가이드 + 현재 기기 OS 탭이면 `Linking.openSettings()`(기기 설정 열기), 그 외는 닫기.
 - **이미지:** 온보딩 프리뷰와 같이 정적 스크린샷 대신 OS 화면을 축소해 컴포넌트로 그린다(언어·테마 실시간 반영, `PreviewFrame` 재사용). 앱 아이콘만 `assets/images/icon.png`.
-- **앱 이름:** 기기에 보이는 이름은 `getAppDisplayName()`(app.json `name` = '리셋데이', 현지화 표시 이름 없음). ko 외 언어에서는 `t.setupGuide.appLabelNote`로 "기기에서는 '리셋데이'로 보인다"고 안내한다.
+- **앱 이름:** 기기에 보이는 이름은 `getAppDisplayName()` — **기기 언어**별 홈 화면 이름(§3.9 '앱 표시 이름'). 앱 언어의 `t.appName`과 다르면 `t.setupGuide.appLabelNote`로 "기기에서는 '<이름>'으로 보인다"고 안내한다.
 - 위젯 이름 `t.setupGuide.widgetNames`는 네이티브(`Strings.swift`·`res/values-*`)와 같은 값이어야 한다. 위젯·OS 메뉴 구성이 바뀌면 일러스트와 문구를 함께 고친다.
 
 ### 3.5.1 개인정보처리방침 · 서비스 이용약관 — `docs/legal/` + `scripts/build-legal-docs.mjs`
@@ -284,6 +284,8 @@ export interface ConsumableItem {
   - 위젯 선택 화면 이름·설명: iOS는 `configurationDisplayName(WidgetLanguage.current…)`(저장된 스냅샷 언어 → 없으면 기기 언어), Android는 OS 리소스 `res/values`(**기본 영어**)·`values-ko`·`values-ja`·`values-zh`가 기기 언어로 고른다.
   - 번역하지 않는 것: 품목명(사용자 입력), D-Day 배지, `ToggleRoutineIntent`의 title·description(`isDiscoverable = false`라 사용자에게 보이지 않음), 확장 `displayName`.
 - **Expo Go:** 브리지 모듈(`modules/reset-day-widget`)은 `requireOptionalNativeModule`이라 null → 동기화는 `dailyLog` 기록만 한다. 위젯 확인은 development 빌드에서.
+- **iOS 위젯 간격 (2026-12-05):** 모든 위젯에 `.contentMarginsDisabled()` + `WidgetMetrics`(`Theme.swift`: 가장자리 12 · 카드 안쪽 8×6 · 카드 모서리 10 · 행 간격 5)를 쓴다. 숫자를 뷰에 직접 쓰지 않는다.
+  - '오늘의 리셋' 완료 행은 '완료' 글자 없이 민트 체크 + 흐린 이름(이름 폭 확보, 접근성 라벨에는 '완료' 포함). 미완료 행만 D-Day 배지.
 - **CNG 유지:** iOS 위젯 코드는 `targets/widget/`(`@bacons/apple-targets`), Android 위젯은 로컬 모듈의 `android/` 안(매니페스트·`res/` 병합)에 둔다. `ios/`·`android/`를 직접 고치지 않는다.
 - Android 위젯 코드는 minSdk 24 때문에 `java.time`을 쓰지 않는다 (`LocalDay.kt`).
 - ⚠️ 한계: Android는 위젯 ✓ 후 앱을 열기 전까지 해당 품목의 예정 알림을 지울 수 없다 (expo-notifications 내부 예약). iOS는 `userInfo["body"]["itemId"]`로 지운다.
@@ -304,6 +306,10 @@ export interface ConsumableItem {
   - 예) `11월 23일 (월)` / `Nov 23 (Mon)` / `11月23日(月)` / `11月23日 周一`, 시각 `오전 09:00` / `9:00 AM` / `午前9:00` / `上午9:00`. 저장 형식은 항상 `YYYY-MM-DD`. D-Day 배지(`D-3`·`D-Day`·`D+2`)는 모든 언어 공통.
 - **법적 문서:** 전문은 한국어 원본(정본)만 있다. 다른 언어에서는 제목·버튼만 번역하고 문서 위에 '한국어가 정본' 안내(`t.legal.koreanOnlyNote`)를 띄운다. 번역본을 만들면 `docs/legal/` 원본과 빌드 스크립트를 함께 고친다.
 - **번역하지 않는 것:** 품목명(사용자 입력), 콘솔 로그, 쿠팡 전용 한국어 상수(`AFFILIATE_DISCLOSURE`·`PRIVATE_RELAY_TIP` — ko에서만 노출). 홈 화면 위젯 문구는 §3.8 '위젯 다국어'.
+- **앱 표시 이름·지원 언어 (2026-12-05, 네이티브 → 새 빌드 필요):** app.json `locales` → `languages/{ko,en,ja,zh-Hans}.json`(`ios.CFBundleDisplayName`·`android.app_name`) = 리셋데이 / ResetDay / リセットデイ / 重置日. 기본값(app.json `name`)은 '리셋데이'.
+  - iOS: `ios.infoPlist.CFBundleAllowMixedLocalizations: true` + `expo-localization` 플러그인 `supportedLocales.ios: [ko, en, ja, zh-Hans]` → `CFBundleLocalizations` (App Store '언어' 목록이 이것으로 정해진다). 그 외 기기 언어는 개발 지역(en) 이름 'ResetDay'.
+  - Android: `supportedLocales.android`는 **넣지 않는다** — 플러그인이 `resourceConfigurations`로 나머지 언어 리소스를 걸러 내 위젯 `values-zh` 등이 빠질 수 있다. 앱 이름만 `values-b+xx/strings.xml`로 현지화된다 (그 외 언어는 기본값 '리셋데이').
+  - 이름을 바꾸면 `languages/*.json`만 고친다 (`getAppDisplayName`이 같은 파일을 읽는다).
 - **구매 링크 분기:** §4.2 맨 위 "언어별 분기" 참고 (ko = 쿠팡 파트너스 / en·ja·zh = 구글 쇼핑).
 
 ---

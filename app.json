@@ -20,6 +20,9 @@
         "com.apple.security.application-groups": [
           "group.com.yksoon.resetday"
         ]
+      },
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true
       }
     },
     "android": {
@@ -123,7 +126,19 @@
       "@bacons/apple-targets",
       "expo-status-bar",
       "expo-web-browser",
-      "expo-localization",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": [
+              "ko",
+              "en",
+              "ja",
+              "zh-Hans"
+            ]
+          }
+        }
+      ],
       "expo-image"
     ],
     "experiments": {
@@ -145,6 +160,12 @@
     },
     "updates": {
       "url": "https://u.expo.dev/2a2cbdac-c657-4637-a59f-3715b0043f75"
+    },
+    "locales": {
+      "ko": "./languages/ko.json",
+      "en": "./languages/en.json",
+      "ja": "./languages/ja.json",
+      "zh-Hans": "./languages/zh-Hans.json"
     }
   }
 }

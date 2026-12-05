@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "리셋데이"
+  },
+  "android": {
+    "app_name": "리셋데이"
+  }
+}
