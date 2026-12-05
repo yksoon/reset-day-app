@@ -241,6 +241,12 @@ export interface ConsumableItem {
 - 수정 모드에서는 `SheetModal`의 `eyebrow`('소모품 수정') + `titleIcon`(품목 아이콘·카테고리 색) + `title`(**원래 품목명 `item.name`**, 한 줄 말줄임).
 - 헤더 이름은 prop `item`에서 읽는다 — 입력창의 `name` 상태를 쓰지 않으므로 타이핑 중에도 원래 이름이 유지된다.
 
+### 3.6.1-1 카드 교체 버튼 ↔ 경과일 표시 — `ConsumableCard` (2026-12-05)
+
+- **D-3 이하(임박·지남, `level !== 'normal'`)**: 구매 강조 버튼 + `[오늘 교체 완료]` 버튼 (확인 Alert → `markReplacedToday`).
+- **D-4 이상(여유)**: 교체 버튼 대신 **교체 후 지난 일수** 칩(누를 수 없음, `successSoft`): 0일 `오늘 교체했어요` / 1일 이상 `교체한 지 N일`(`t.card.replacedDaysAgo`, 계산은 `getDaysSinceReplaced`).
+  - 앞당겨 교체한 경우에는 카드를 눌러 수정 모달에서 마지막 교체일을 고친다.
+
 ### 3.6.2 '내 소모품' 보기 방식 — `[임박순 | 카테고리별]` (`GlassToggle`)
 
 - `useSettingsStore`의 `listViewMode`('urgency' 기본 | 'category')와 `collapsedCategories`에 영구 저장 (settings v2).

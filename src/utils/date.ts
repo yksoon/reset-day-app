@@ -107,6 +107,11 @@ export function formatFullDate(value: string, language: AppLanguage): string {
   return formatIn(parseISO(value), 'full', language);
 }
 
+/** 마지막 교체일로부터 지난 일수 (0 = 오늘 교체, 미래 날짜는 0) */
+export function getDaysSinceReplaced(lastReplacedDate: string, baseDate?: string): number {
+  return Math.max(0, differenceInCalendarDays(resolveBase(baseDate), parseISO(lastReplacedDate)));
+}
+
 /** 주기 경과율 (0~1) */
 export function getCycleProgress(
   lastReplacedDate: string,

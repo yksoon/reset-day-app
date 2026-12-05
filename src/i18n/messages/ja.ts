@@ -67,6 +67,7 @@ export const ja: Messages = {
     replaceA11y: (name) => `${name}を今日交換済みにする`,
     replacedToday: '今日交換しました',
     replaceToday: '今日交換した',
+    replacedDaysAgo: (days) => `交換から${days}日`,
     buyA11y: (name) => `${name}を購入`,
     buyUrgent: '⚡ 今すぐ購入',
     buyNormal: '最安値をチェック',

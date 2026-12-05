@@ -1,4 +1,4 @@
-import { Check, ShoppingCart } from 'lucide-react-native';
+import { Check, History, ShoppingCart } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -12,7 +12,13 @@ import {
 import { useI18n } from '@/i18n/useI18n';
 import type { ConsumableItem } from '@/types/consumable';
 import { getUrgencyLevel, type UrgencyLevel } from '@/utils/consumable';
-import { formatDDay, formatDisplayDate, getCycleProgress, getDDay } from '@/utils/date';
+import {
+  formatDDay,
+  formatDisplayDate,
+  getCycleProgress,
+  getDDay,
+  getDaysSinceReplaced,
+} from '@/utils/date';
 
 import { GlassSurface } from './GlassSurface';
 import { ItemIcon } from './ItemIcon';
@@ -53,6 +59,27 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
   const progress = getCycleProgress(item.lastReplacedDate, item.cycleDays, today);
   const isUrgentPurchase = level !== 'normal';
   const replacedToday = item.lastReplacedDate === today;
+  const daysSinceReplaced = getDaysSinceReplaced(item.lastReplacedDate, today);
+
+  // 교체일이 넉넉하면(D-4 이상) 버튼 대신 교체 후 지난 일수만 보여준다.
+  // 앞당겨 교체했다면 카드를 눌러 마지막 교체일을 고친다.
+  const elapsedLabel =
+    daysSinceReplaced === 0 ? t.card.replacedToday : t.card.replacedDaysAgo(daysSinceReplaced);
+  const elapsedChip = (
+    <View
+      accessible
+      accessibilityLabel={`${item.name} ${elapsedLabel}`}
+      style={[styles.button, styles.flex, { backgroundColor: colors.successSoft }]}>
+      {daysSinceReplaced === 0 ? (
+        <Check size={16} color={colors.success} strokeWidth={2.6} />
+      ) : (
+        <History size={16} color={colors.success} strokeWidth={2.4} />
+      )}
+      <Text style={[styles.buttonText, { color: colors.success }]} numberOfLines={1}>
+        {elapsedLabel}
+      </Text>
+    </View>
+  );
 
   const replaceButton = (
     <Pressable
@@ -147,7 +174,7 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
             </View>
           ) : (
             <View style={styles.buttonRow}>
-              {replaceButton}
+              {elapsedChip}
               {purchaseButton}
             </View>
           )}

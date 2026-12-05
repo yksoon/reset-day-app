@@ -70,6 +70,7 @@ export const en: Messages = {
     replaceA11y: (name) => `Mark ${name} as replaced today`,
     replacedToday: 'Replaced today',
     replaceToday: 'Replaced Today',
+    replacedDaysAgo: (days) => `Replaced ${days} ${plural(days, 'day', 'days')} ago`,
     buyA11y: (name) => `Buy ${name}`,
     buyUrgent: '⚡ Buy Now',
     buyNormal: 'Find Best Price',

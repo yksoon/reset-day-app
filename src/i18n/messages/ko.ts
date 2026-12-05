@@ -77,6 +77,8 @@ export const ko = {
     replaceA11y: (name: string) => `${name} 오늘 교체 완료`,
     replacedToday: '오늘 교체했어요',
     replaceToday: '오늘 교체 완료',
+    /** 교체일이 넉넉한 품목: 버튼 대신 교체 후 지난 일수 */
+    replacedDaysAgo: (days: number) => `교체한 지 ${days}일`,
     buyA11y: (name: string) => `${name} 구매하기`,
     /** D-3 이하 강조 버튼 */
     buyUrgent: '⚡ 최저가로 로켓배송 받기',

@@ -68,6 +68,7 @@ export const zh: Messages = {
     replaceA11y: (name) => `将${name}标记为今天已更换`,
     replacedToday: '今天已更换',
     replaceToday: '今天已更换',
+    replacedDaysAgo: (days) => `已更换 ${days} 天`,
     buyA11y: (name) => `购买${name}`,
     buyUrgent: '⚡ 立即购买',
     buyNormal: '查看最低价',
