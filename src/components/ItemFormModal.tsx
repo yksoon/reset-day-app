@@ -1,6 +1,6 @@
 import { CalendarDays } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ICON_NAMES } from '@/constants/icons';
 import { QUICK_CYCLE_DAYS } from '@/constants/presets';
@@ -37,10 +37,12 @@ import {
 
 import { AffiliateDisclosure } from './AffiliateDisclosure';
 import { AppIcon } from './AppIcon';
+import { Button } from './Button';
 import { Chip } from './Chip';
 import { ItemIcon } from './ItemIcon';
 import { MiniCalendar } from './MiniCalendar';
 import { SheetModal } from './SheetModal';
+import { TextField } from './TextField';
 
 interface ItemFormModalProps {
   visible: boolean;
@@ -96,8 +98,6 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
           ? t.form.dateFuture
           : null;
 
-  const inputStyle = [styles.input, { backgroundColor: colors.input, color: colors.text }];
-
   const handleSubmit = async () => {
     if (submitting) return;
     const draft: ConsumableDraft = {
@@ -132,23 +132,18 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
 
   const footer = (
     <>
-      {error ? <Text style={[styles.error, { color: colors.danger }]}>{error}</Text> : null}
-      <Pressable
-        accessibilityRole="button"
-        disabled={submitting}
-        onPress={handleSubmit}
-        style={({ pressed }) => [
-          styles.primaryButton,
-          { backgroundColor: colors.primary, opacity: pressed || submitting ? 0.7 : 1 },
-        ]}>
-        <Text style={[styles.primaryButtonText, { color: colors.onPrimary }]}>
-          {isEdit ? t.form.save : t.form.submitAdd}
+      {error ? (
+        <Text accessibilityRole="alert" style={[styles.error, { color: colors.dangerStrong }]}>
+          {error}
         </Text>
-      </Pressable>
+      ) : null}
+      <Button
+        label={isEdit ? t.form.save : t.form.submitAdd}
+        loading={submitting}
+        onPress={handleSubmit}
+      />
       {isEdit && onDelete ? (
-        <Pressable accessibilityRole="button" onPress={handleDelete} style={styles.deleteButton}>
-          <Text style={[styles.deleteText, { color: colors.danger }]}>{t.form.deleteItem}</Text>
-        </Pressable>
+        <Button tone="danger" compact label={t.form.deleteItem} onPress={handleDelete} />
       ) : null}
     </>
   );
@@ -173,14 +168,13 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
       footer={footer}>
       <View style={styles.section}>
         <Text style={[styles.label, { color: colors.textSecondary }]}>{t.form.nameLabel}</Text>
-        <TextInput
+        <TextField
+          accessibilityLabel={t.form.nameLabel}
           value={name}
           onChangeText={setName}
           placeholder={t.form.namePlaceholder}
-          placeholderTextColor={colors.textTertiary}
           maxLength={MAX_NAME_LENGTH}
           returnKeyType="done"
-          style={inputStyle}
         />
       </View>
 
@@ -231,14 +225,13 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
 
       <View style={styles.section}>
         <Text style={[styles.label, { color: colors.textSecondary }]}>{t.form.cycleLabel}</Text>
-        <TextInput
+        <TextField
+          accessibilityLabel={t.form.cycleLabel}
           value={cycleText}
           onChangeText={(text) => setCycleText(text.replace(/[^0-9]/g, ''))}
           keyboardType="number-pad"
           placeholder="30"
-          placeholderTextColor={colors.textTertiary}
           maxLength={4}
-          style={inputStyle}
         />
         <View style={styles.wrapRow}>
           {QUICK_CYCLE_DAYS.map((days) => (
@@ -256,15 +249,15 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
         <Text style={[styles.label, { color: colors.textSecondary }]}>{t.form.lastReplacedLabel}</Text>
         <View style={styles.dateRow}>
           {/* 숫자 8자리만 쳐도 'YYYY-MM-DD'로 하이픈이 자동 삽입된다 */}
-          <TextInput
+          <TextField
+            accessibilityLabel={t.form.lastReplacedLabel}
             value={lastReplacedDate}
             onChangeText={(text) => setLastReplacedDate(formatDateInput(text))}
             placeholder="YYYY-MM-DD"
-            placeholderTextColor={colors.textTertiary}
             keyboardType="number-pad"
             autoCorrect={false}
             maxLength={10}
-            style={[inputStyle, styles.flex]}
+            containerStyle={styles.flex}
           />
           <Pressable
             accessibilityRole="button"
@@ -326,15 +319,14 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
 
       <View style={styles.section}>
         <Text style={[styles.label, { color: colors.textSecondary }]}>{t.form.purchaseLabel}</Text>
-        <TextInput
+        <TextField
+          accessibilityLabel={t.form.purchaseLabel}
           value={purchaseUrl}
           onChangeText={setPurchaseUrl}
           placeholder="https://"
-          placeholderTextColor={colors.textTertiary}
           keyboardType="url"
           autoCapitalize="none"
           autoCorrect={false}
-          style={inputStyle}
         />
         <Text style={[styles.helper, { color: colors.textTertiary }]}>
           {t.form.purchaseHint}
@@ -353,12 +345,6 @@ const styles = StyleSheet.create({
   label: {
     fontSize: fontSize.sm,
     fontWeight: fontWeight.semibold,
-  },
-  input: {
-    fontSize: fontSize.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radius.md,
   },
   flex: {
     flex: 1,
@@ -413,22 +399,5 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     fontWeight: fontWeight.medium,
     textAlign: 'center',
-  },
-  primaryButton: {
-    paddingVertical: spacing.lg,
-    borderRadius: radius.lg,
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    fontSize: fontSize.lg,
-    fontWeight: fontWeight.bold,
-  },
-  deleteButton: {
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-  },
-  deleteText: {
-    fontSize: fontSize.sm,
-    fontWeight: fontWeight.semibold,
   },
 });

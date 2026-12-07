@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Plus, Settings } from 'lucide-react-native';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AdBannerPlaceholder } from '@/components/AdComponents';
@@ -9,6 +9,8 @@ import { AmbientBackground } from '@/components/AmbientBackground';
 import { CategorySectionHeader } from '@/components/CategorySectionHeader';
 import { Chip } from '@/components/Chip';
 import { ConsumableCard } from '@/components/ConsumableCard';
+import { EmptyState } from '@/components/EmptyState';
+import { FadeIn } from '@/components/FadeIn';
 import { GlassSurface } from '@/components/GlassSurface';
 import { GlassToggle, type GlassToggleOption } from '@/components/GlassToggle';
 import { ItemFormModal } from '@/components/ItemFormModal';
@@ -16,6 +18,8 @@ import { ItemIcon } from '@/components/ItemIcon';
 import { LiquidGlassButton } from '@/components/LiquidGlassButton';
 import { OnboardingModal } from '@/components/OnboardingModal';
 import { SettingsModal } from '@/components/SettingsModal';
+import { Toast } from '@/components/Toast';
+import { H1, H2, Caption, Soft } from '@/components/Typography';
 import { CONSUMABLE_PRESETS } from '@/constants/presets';
 import {
   fontSize,
@@ -24,6 +28,8 @@ import {
   layout,
   radius,
   spacing,
+  touch,
+  type,
   useAppTheme,
 } from '@/constants/theme';
 import { useToday } from '@/hooks/useToday';
@@ -88,6 +94,8 @@ export default function HomeScreen() {
   const [formVisible, setFormVisible] = useState(false);
   const [formTarget, setFormTarget] = useState<ConsumableItem | null>(null);
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
+  const hideToast = useCallback(() => setToast(null), []);
 
   // 위젯 '+' 버튼 딥링크(resetdayapp://?action=add) → 추가 모달. 닫을 때 파라미터를 지운다.
   const { action } = useLocalSearchParams<{ action?: string }>();
@@ -205,7 +213,13 @@ export default function HomeScreen() {
         { text: t.common.cancel, style: 'cancel' },
         {
           text: t.home.replaceConfirm,
-          onPress: () => void markReplacedToday(item.id),
+          onPress: () => {
+            void markReplacedToday(item.id);
+            setToast({
+              id: Date.now(),
+              message: t.home.replacedToast(item.name, formatDisplayDate(nextDate, lang)),
+            });
+          },
         },
       ],
     );
@@ -241,10 +255,8 @@ export default function HomeScreen() {
   const listHeader = (
     <View style={styles.headerArea}>
       <View style={styles.titleBox}>
-        <Text style={[styles.appTitle, { color: colors.text }]}>{t.appName}</Text>
-        <Text style={[styles.appSubtitle, { color: colors.textSecondary }]}>
-          {t.home.subtitle}
-        </Text>
+        <H1>{t.appName}</H1>
+        <Soft>{t.home.subtitle}</Soft>
         {/*
           설정: 아이콘 + '설정' 텍스트의 투명 유리 캡슐.
           아이폰 실기기(Expo Go)에서 오른쪽 위 구석은 터치가 앱에 전달되지 않아
@@ -263,7 +275,7 @@ export default function HomeScreen() {
               pressed={pressed}
               style={styles.settingsButton}>
               <Settings size={16} color={colors.onGlass} strokeWidth={2.2} />
-              <Text style={[styles.settingsButtonText, { color: colors.onGlass }]}>{t.home.settings}</Text>
+              <Text style={[type.buttonSmall, { color: colors.onGlass }]}>{t.home.settings}</Text>
             </GlassSurface>
           )}
         </Pressable>
@@ -271,9 +283,7 @@ export default function HomeScreen() {
 
       {items.length > 0 ? (
         <GlassSurface style={styles.summaryCard}>
-          <Text style={[styles.summaryLabel, { color: colors.textTertiary }]}>
-            {t.home.summaryLabel}
-          </Text>
+          <Caption style={styles.summaryLabel}>{t.home.summaryLabel}</Caption>
           <Text style={[styles.summaryText, { color: summaryColor }]}>{summaryText}</Text>
           <View style={styles.statRow}>
             {stats.map((stat) => (
@@ -288,10 +298,8 @@ export default function HomeScreen() {
       ) : null}
 
       <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>{t.home.presetsTitle}</Text>
-        <Text style={[styles.sectionHint, { color: colors.textTertiary }]}>
-          {t.home.presetsHint}
-        </Text>
+        <H2>{t.home.presetsTitle}</H2>
+        <Caption>{t.home.presetsHint}</Caption>
       </View>
       <ScrollView
         horizontal
@@ -340,7 +348,7 @@ export default function HomeScreen() {
       {items.length > 0 ? (
         <>
           <View style={[styles.sectionHeader, styles.sectionHeaderRow]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>{t.home.myItems}</Text>
+            <H2>{t.home.myItems}</H2>
             <GlassToggle
               accessibilityLabel={t.home.viewModeA11y}
               options={viewModeOptions}
@@ -369,17 +377,11 @@ export default function HomeScreen() {
   );
 
   const emptyState = (
-    <GlassSurface style={styles.empty}>
-      <Text style={styles.emptyEmoji}>{items.length === 0 ? '🧺' : '🔍'}</Text>
-      <Text style={[styles.emptyTitle, { color: colors.text }]}>
-        {items.length === 0 ? t.home.emptyTitle : t.home.emptyFilteredTitle}
-      </Text>
-      <Text style={[styles.emptyDesc, { color: colors.textSecondary }]}>
-        {items.length === 0
-          ? t.home.emptyDesc
-          : t.home.emptyFilteredDesc}
-      </Text>
-    </GlassSurface>
+    <EmptyState
+      emoji={items.length === 0 ? '🧺' : '🔍'}
+      title={items.length === 0 ? t.home.emptyTitle : t.home.emptyFilteredTitle}
+      description={items.length === 0 ? t.home.emptyDesc : t.home.emptyFilteredDesc}
+    />
   );
 
   // 리스트 맨 아래 푸터: 대가성 문구 → 배너 광고 (플로팅 없이 스크롤 콘텐츠 끝에 정박)
@@ -410,7 +412,7 @@ export default function HomeScreen() {
               />
             </View>
           ) : (
-            <View style={[styles.gridRow, { gap: columnGap }]}>
+            <FadeIn style={[styles.gridRow, { gap: columnGap }]}>
               {row.items.map((item) => (
                 <View key={item.id} style={{ width: itemWidth }}>
                   <ConsumableCard
@@ -422,7 +424,7 @@ export default function HomeScreen() {
                   />
                 </View>
               ))}
-            </View>
+            </FadeIn>
           )
         }
         extraData={`${today}-${columns}-${itemWidth}-${listViewMode}`}
@@ -456,6 +458,15 @@ export default function HomeScreen() {
         style={[styles.fab, { right: floatingRight, bottom: fabBottom }]}>
         <Plus size={28} color={colors.onGlass} strokeWidth={2.4} />
       </LiquidGlassButton>
+
+      <Toast
+        id={toast?.id ?? 0}
+        message={toast?.message ?? null}
+        onHide={hideToast}
+        bottom={fabBottom + layout.fabSize + spacing.md}
+        left={paddingLeft}
+        right={paddingRight}
+      />
 
       {/*
         모달은 열 때 마운트 / 닫을 때 언마운트한다.
@@ -502,14 +513,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: spacing.xs,
   },
-  appTitle: {
-    fontSize: fontSize.display,
-    fontWeight: fontWeight.heavy,
-    letterSpacing: -0.5,
-  },
-  appSubtitle: {
-    fontSize: fontSize.sm,
-  },
   settingsPressable: {
     marginTop: spacing.sm,
   },
@@ -517,19 +520,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    minHeight: layout.touchTarget,
+    minHeight: touch.min,
     paddingHorizontal: spacing.lg,
-  },
-  settingsButtonText: {
-    fontSize: fontSize.sm,
-    fontWeight: fontWeight.semibold,
   },
   summaryCard: {
     padding: spacing.xl,
     gap: spacing.sm,
   },
   summaryLabel: {
-    fontSize: fontSize.sm,
     fontWeight: fontWeight.semibold,
   },
   summaryText: {
@@ -571,13 +569,6 @@ const styles = StyleSheet.create({
   groupGap: {
     marginTop: spacing.md,
   },
-  sectionTitle: {
-    fontSize: fontSize.lg,
-    fontWeight: fontWeight.bold,
-  },
-  sectionHint: {
-    fontSize: fontSize.xs,
-  },
   presetRow: {
     paddingVertical: spacing.md,
     gap: spacing.sm,
@@ -612,24 +603,6 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: spacing.lg,
-  },
-  empty: {
-    alignItems: 'center',
-    paddingVertical: spacing.huge,
-    paddingHorizontal: spacing.xl,
-    gap: spacing.sm,
-  },
-  emptyEmoji: {
-    fontSize: 40,
-  },
-  emptyTitle: {
-    fontSize: fontSize.lg,
-    fontWeight: fontWeight.bold,
-  },
-  emptyDesc: {
-    fontSize: fontSize.sm,
-    lineHeight: 20,
-    textAlign: 'center',
   },
   footer: {
     marginTop: spacing.xxl,

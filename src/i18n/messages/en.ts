@@ -61,6 +61,8 @@ export const en: Messages = {
     replaceTitle: (name) => `Replaced ${name}`,
     replaceBody: (nextDate) => `Did you replace it today?\nThe next replacement is on ${nextDate}.`,
     replaceConfirm: 'Mark Replaced',
+    replacedToast: (name: string, nextDate: string) =>
+      `${name} reset! Next replacement: ${nextDate}.`,
   },
   card: {
     overdueBy: (days) => `${days} ${plural(days, 'day', 'days')} overdue`,

@@ -68,6 +68,8 @@ export const ko = {
     replaceBody: (nextDate: string) =>
       `오늘 새것으로 교체했나요?\n다음 교체일은 ${nextDate}이에요.`,
     replaceConfirm: '교체 완료',
+    replacedToast: (name: string, nextDate: string) =>
+      `${name} 리셋 완료! 다음 교체일은 ${nextDate}이에요.`,
   },
   card: {
     overdueBy: (days: number) => `교체일이 ${days}일 지났어요`,

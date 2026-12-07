@@ -58,6 +58,8 @@ export const ja: Messages = {
     replaceTitle: (name) => `${name}を交換済みにする`,
     replaceBody: (nextDate) => `今日新しいものに交換しましたか？\n次の交換日は${nextDate}です。`,
     replaceConfirm: '交換完了',
+    replacedToast: (name: string, nextDate: string) =>
+      `${name}をリセットしました！次回の交換日は${nextDate}です。`,
   },
   card: {
     overdueBy: (days) => `交換日を${days}日過ぎています`,

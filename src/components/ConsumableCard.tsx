@@ -6,6 +6,8 @@ import {
   fontWeight,
   radius,
   spacing,
+  touch,
+  type,
   useAppTheme,
   type ThemeColors,
 } from '@/constants/theme';
@@ -20,6 +22,8 @@ import {
   getDaysSinceReplaced,
 } from '@/utils/date';
 
+import { Badge, type BadgeTone } from './Badge';
+import { Button } from './Button';
 import { GlassSurface } from './GlassSurface';
 import { ItemIcon } from './ItemIcon';
 
@@ -38,10 +42,17 @@ function urgencyColor(level: UrgencyLevel, colors: ThemeColors): string {
   return colors.primary;
 }
 
-function urgencySoftColor(level: UrgencyLevel, colors: ThemeColors): string {
-  if (level === 'overdue') return colors.dangerSoft;
-  if (level === 'urgent') return colors.warningSoft;
-  return colors.primarySoft;
+/** 막대·강조 버튼 배경에는 기본색, 흰 배경 위 작은 글자에는 Strong 색(대비 AA) */
+function urgencyTextColor(level: UrgencyLevel, colors: ThemeColors): string {
+  if (level === 'overdue') return colors.dangerStrong;
+  if (level === 'urgent') return colors.warningStrong;
+  return colors.textSecondary;
+}
+
+function urgencyTone(level: UrgencyLevel): BadgeTone {
+  if (level === 'overdue') return 'danger';
+  if (level === 'urgent') return 'warning';
+  return 'primary';
 }
 
 export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: ConsumableCardProps) {
@@ -71,62 +82,52 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
       accessibilityLabel={`${item.name} ${elapsedLabel}`}
       style={[styles.button, styles.flex, { backgroundColor: colors.successSoft }]}>
       {daysSinceReplaced === 0 ? (
-        <Check size={16} color={colors.success} strokeWidth={2.6} />
+        <Check size={16} color={colors.successStrong} strokeWidth={2.6} />
       ) : (
-        <History size={16} color={colors.success} strokeWidth={2.4} />
+        <History size={16} color={colors.successStrong} strokeWidth={2.4} />
       )}
-      <Text style={[styles.buttonText, { color: colors.success }]} numberOfLines={1}>
+      <Text style={[type.buttonSmall, { color: colors.successStrong }]} numberOfLines={1}>
         {elapsedLabel}
       </Text>
     </View>
   );
 
   const replaceButton = (
-    <Pressable
-      accessibilityRole="button"
+    <Button
+      compact
+      tone={replacedToday ? 'neutral' : 'soft'}
+      label={replacedToday ? t.card.replacedToday : t.card.replaceToday}
       accessibilityLabel={t.card.replaceA11y(item.name)}
       disabled={replacedToday}
+      icon={(color) => <Check size={16} color={color} strokeWidth={2.6} />}
       onPress={() => onReplace(item)}
-      style={({ pressed }) => [
-        styles.button,
-        styles.flex,
-        {
-          backgroundColor: replacedToday ? colors.successSoft : colors.primarySoft,
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}>
-      <Check size={16} color={replacedToday ? colors.success : colors.primary} strokeWidth={2.6} />
-      <Text
-        style={[styles.buttonText, { color: replacedToday ? colors.success : colors.primary }]}>
-        {replacedToday ? t.card.replacedToday : t.card.replaceToday}
-      </Text>
-    </Pressable>
+      style={styles.flex}
+    />
   );
 
-  const purchaseButton = (
+  const purchaseButton = isUrgentPurchase ? (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={t.card.buyA11y(item.name)}
       onPress={() => onPurchase(item)}
       style={({ pressed }) => [
         styles.button,
-        isUrgentPurchase ? styles.fullWidth : styles.flex,
-        {
-          backgroundColor: isUrgentPurchase ? accent : colors.input,
-          opacity: pressed ? 0.75 : 1,
-        },
+        styles.fullWidth,
+        { backgroundColor: accent, opacity: pressed ? 0.75 : 1 },
       ]}>
-      {isUrgentPurchase ? (
-        <Text style={[styles.buttonText, styles.urgentText, { color: colors.onPrimary }]}>
-          {t.card.buyUrgent}
-        </Text>
-      ) : (
-        <>
-          <ShoppingCart size={16} color={colors.textSecondary} strokeWidth={2.2} />
-          <Text style={[styles.buttonText, { color: colors.textSecondary }]}>{t.card.buyNormal}</Text>
-        </>
-      )}
+      <Text style={[type.button, { color: colors.onPrimary }]}>{t.card.buyUrgent}</Text>
     </Pressable>
+  ) : (
+    <Button
+      compact
+      tone="neutral"
+      accessibilityRole="link"
+      accessibilityLabel={t.card.buyA11y(item.name)}
+      label={t.card.buyNormal}
+      icon={(color) => <ShoppingCart size={16} color={color} strokeWidth={2.2} />}
+      onPress={() => onPurchase(item)}
+      style={styles.flex}
+    />
   );
 
   return (
@@ -147,13 +148,15 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
                 {t.card.meta(t.categories[item.category], item.cycleDays)}
               </Text>
             </View>
-            <View style={[styles.ddayBadge, { backgroundColor: urgencySoftColor(level, colors) }]}>
-              <Text style={[styles.dday, { color: accent }]}>{formatDDay(dday)}</Text>
-            </View>
+            <Badge large tone={urgencyTone(level)} label={formatDDay(dday)} />
           </View>
 
           <View style={styles.progressBox}>
-            <View style={[styles.progressTrack, { backgroundColor: colors.input }]}>
+            <View
+              accessibilityRole="progressbar"
+              accessibilityLabel={status}
+              accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
+              style={[styles.progressTrack, { backgroundColor: colors.input }]}>
               <View
                 style={[
                   styles.progressFill,
@@ -161,10 +164,7 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
                 ]}
               />
             </View>
-            <Text
-              style={[styles.status, { color: level === 'normal' ? colors.textSecondary : accent }]}>
-              {status}
-            </Text>
+            <Text style={[styles.status, { color: urgencyTextColor(level, colors) }]}>{status}</Text>
           </View>
 
           {isUrgentPurchase ? (
@@ -205,16 +205,6 @@ const styles = StyleSheet.create({
   meta: {
     fontSize: fontSize.sm,
   },
-  ddayBadge: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
-  },
-  dday: {
-    fontSize: fontSize.xl,
-    fontWeight: fontWeight.heavy,
-    fontVariant: ['tabular-nums'],
-  },
   progressBox: {
     gap: spacing.sm,
   },
@@ -243,7 +233,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-    minHeight: 44,
+    minHeight: touch.comfy,
     paddingVertical: spacing.md,
     borderRadius: radius.md,
   },
@@ -252,12 +242,5 @@ const styles = StyleSheet.create({
   },
   fullWidth: {
     alignSelf: 'stretch',
-  },
-  buttonText: {
-    fontSize: fontSize.sm,
-    fontWeight: fontWeight.bold,
-  },
-  urgentText: {
-    fontSize: fontSize.md,
   },
 });

@@ -59,6 +59,8 @@ export const zh: Messages = {
     replaceTitle: (name) => `${name}已更换`,
     replaceBody: (nextDate) => `今天换新了吗？\n下次更换日是${nextDate}。`,
     replaceConfirm: '更换完成',
+    replacedToast: (name: string, nextDate: string) =>
+      `${name}已重置！下次更换日为${nextDate}。`,
   },
   card: {
     overdueBy: (days) => `已过更换日${days}天`,
