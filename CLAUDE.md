@@ -76,6 +76,10 @@
   - 타이틀 오른쪽에 둔 `⚙️` 버튼도 Expo Go 실기기에서 눌리지 않았다 (안전 영역 상단에서 약 38pt 아래였는데도). → `[⚙️ 설정]` 캡슐은 **타이틀·부제 아래 왼쪽**에 둔다.
 - **단일 화면(Single-Screen) 구조 유지:** 하단 탭 바를 두지 않는다. 부가 기능(테마·백업·앱 정보)은 `SettingsModal` 한 곳으로 모은다.
 
+### 공통 UI 프리미티브 (2026-12-07 개편, `docs/redesign-2026-12.md`)
+- 화면은 인라인 스타일을 늘리지 말고 `Button`·`Badge`·`IconButton`·`TextField`·`EmptyState`·`Toast`·`Typography`(H1·H2·Body·Soft·Caption)·`FadeIn`을 조립한다. 크기·굵기는 `theme.ts`의 `type`·`touch`·`motion` 토큰.
+- 흰 배경(카드) 위 작은 글자는 의미색 `*Strong`(`successStrong` 등), 막대·아이콘·solid 배경은 기본색. 모션은 `useReduceMotion()`을 존중한다. 햅틱(`expo-haptics`)은 네이티브라 새 빌드 때 검토.
+
 ### iPhone Duo · 폴더블 · 대화면 대응 — `src/utils/useResponsiveLayout.ts`
 > 기준 문서: [Expo — Supporting iPhone Duo](https://expo.dev/blog/supporting-iphone-duo) (SDK 58 / iOS 27.1 / Xcode 27.1)
 

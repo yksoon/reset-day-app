@@ -15,6 +15,9 @@ import type { ConsumableCategory } from '@/types/consumable';
 const light = {
   primary: '#2F7BF6',
   primarySoft: 'rgba(47, 123, 246, 0.12)',
+  /** 눌림 상태 · Soft 배경 위 글자(대비 AA 확보) */
+  primaryPress: '#1F63D8',
+  primaryStrong: '#1F5FD1',
   onPrimary: '#FFFFFF',
   /** 배경: 위는 거의 흰색, 아래로 갈수록 은은한 실버 */
   background: '#F4F5F7',
@@ -38,12 +41,16 @@ const light = {
   chipBadgeSelected: 'rgba(255, 255, 255, 0.2)',
   /** 세그먼트 컨트롤 선택 썸 (iOS UISegmentedControl 톤) */
   segmentThumb: '#FFFFFF',
+  /** 의미색: 기본(아이콘·막대) / Soft(틴트 배경) / Strong(Soft 배경 위 작은 글자, 대비 AA) */
   success: '#0FA874',
   successSoft: 'rgba(15, 168, 116, 0.14)',
+  successStrong: '#0A7D57',
   warning: '#F57F00',
   warningSoft: 'rgba(245, 127, 0, 0.14)',
+  warningStrong: '#A85400',
   danger: '#EE3F57',
   dangerSoft: 'rgba(238, 63, 87, 0.12)',
+  dangerStrong: '#C42A41',
   overlay: 'rgba(12, 18, 34, 0.32)',
   adBackground: 'rgba(110, 124, 150, 0.14)',
   adText: '#838EA1',
@@ -102,6 +109,8 @@ export type ThemeColors = typeof light;
 const dark: ThemeColors = {
   primary: '#4C93FF',
   primarySoft: 'rgba(76, 147, 255, 0.18)',
+  primaryPress: '#7DB0FF',
+  primaryStrong: '#7DB0FF',
   onPrimary: '#FFFFFF',
   background: '#0C0D10',
   backgroundTop: '#111216',
@@ -121,10 +130,13 @@ const dark: ThemeColors = {
   segmentThumb: '#636366',
   success: '#2FD08A',
   successSoft: 'rgba(47, 208, 138, 0.16)',
+  successStrong: '#2FD08A',
   warning: '#FF9F2E',
   warningSoft: 'rgba(255, 159, 46, 0.16)',
+  warningStrong: '#FFB257',
   danger: '#FF5C70',
   dangerSoft: 'rgba(255, 92, 112, 0.16)',
+  dangerStrong: '#FF8394',
   overlay: 'rgba(0, 0, 0, 0.5)',
   adBackground: 'rgba(255, 255, 255, 0.06)',
   adText: '#7C8696',
@@ -213,6 +225,26 @@ export const fontWeight = {
   heavy: '800',
 } as const;
 
+/**
+ * 타이포 스케일 — 굵은 위계(700~800)로 가독성을 확보한다. 화면은 fontSize를 직접 조합하지 말고
+ * 가능하면 `Typography.tsx`(H1·H2·Body·Soft·Caption)나 이 스케일을 쓴다.
+ */
+export const type = {
+  h1: { fontSize: fontSize.display, fontWeight: fontWeight.heavy, letterSpacing: -0.5 },
+  h2: { fontSize: fontSize.lg, fontWeight: fontWeight.bold },
+  title: { fontSize: fontSize.lg, fontWeight: fontWeight.bold },
+  body: { fontSize: fontSize.md, lineHeight: 22, fontWeight: fontWeight.regular },
+  soft: { fontSize: fontSize.sm, lineHeight: 19, fontWeight: fontWeight.regular },
+  caption: { fontSize: fontSize.xs, lineHeight: 16, fontWeight: fontWeight.medium },
+  button: { fontSize: fontSize.md, fontWeight: fontWeight.bold },
+  buttonSmall: { fontSize: fontSize.sm, fontWeight: fontWeight.bold },
+  badge: { fontSize: fontSize.xs, fontWeight: fontWeight.bold },
+  number: { fontWeight: fontWeight.heavy, fontVariant: ['tabular-nums'] },
+} as const;
+
+/** 터치 영역: 최소 44pt, 핵심 액션 48pt */
+export const touch = { min: 44, comfy: 48 } as const;
+
 export const layout = {
   /** 모바일 배너(320x50) 폭·높이 — 메인 화면 맨 아래 고정 광고 영역 */
   bannerWidth: 320,
@@ -246,6 +278,11 @@ export const glass = {
 } as const;
 
 export const motion = {
+  /** 절제된 모션: 짧게(≤ 400ms). '동작 줄이기'가 켜져 있으면 useReduceMotion()으로 건너뛴다 */
+  fadeInMs: 240,
+  sheetMs: 220,
+  toastMs: 3200,
+  pressScale: 0.97,
   /**
    * iOS는 Alert/모달이 닫히는 애니메이션 중에 새 모달·Alert를 띄우면 무시될 수 있어,
    * 연속으로 띄울 때 이만큼 기다린다.
