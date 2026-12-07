@@ -1,13 +1,14 @@
 import * as Linking from 'expo-linking';
 import { Lightbulb, Settings } from 'lucide-react-native';
 import { useState, type ComponentType, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { fontSize, fontWeight, radius, spacing, useAppTheme } from '@/constants/theme';
 import type { Messages } from '@/i18n/messages/ko';
 import { useI18n } from '@/i18n/useI18n';
 import { getAppDisplayName } from '@/utils/appVersion';
 
+import { Button } from './Button';
 import { GlassSurface } from './GlassSurface';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import {
@@ -73,18 +74,11 @@ export function SetupGuideModal({ visible, topic, onClose }: SetupGuideModalProp
   // 다른 OS 가이드를 보고 있을 때는 이 기기의 설정을 여는 버튼이 어색하므로 닫기로 둔다.
   const showOpenSettings = topic === 'notifications' && platform === currentPlatform();
   const footer: ReactNode = (
-    <Pressable
-      accessibilityRole="button"
+    <Button
+      label={showOpenSettings ? g.openDeviceSettings : g.done}
+      icon={showOpenSettings ? (color) => <Settings size={18} color={color} /> : undefined}
       onPress={showOpenSettings ? () => void Linking.openSettings() : onClose}
-      style={({ pressed }) => [
-        styles.footerButton,
-        { backgroundColor: colors.primary, opacity: pressed ? 0.75 : 1 },
-      ]}>
-      {showOpenSettings ? <Settings size={18} color={colors.onPrimary} /> : null}
-      <Text style={[styles.footerText, { color: colors.onPrimary }]}>
-        {showOpenSettings ? g.openDeviceSettings : g.done}
-      </Text>
-    </Pressable>
+    />
   );
 
   return (
@@ -247,18 +241,6 @@ const styles = StyleSheet.create({
   },
   tipTitle: {
     fontSize: fontSize.md,
-    fontWeight: fontWeight.bold,
-  },
-  footerButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.lg,
-    borderRadius: radius.lg,
-  },
-  footerText: {
-    fontSize: fontSize.lg,
     fontWeight: fontWeight.bold,
   },
 });

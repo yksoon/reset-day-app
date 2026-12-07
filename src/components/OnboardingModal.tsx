@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { fontSize, fontWeight, radius, spacing, useAppTheme } from '@/constants/theme';
 import { useI18n } from '@/i18n/useI18n';
 
+import { Button } from './Button';
 import { GlassSurface } from './GlassSurface';
 import { AddPreview, BackupPreview, BuyPreview, RemindPreview } from './OnboardingPreviews';
 import { SheetModal } from './SheetModal';
@@ -30,15 +31,7 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
   const { t } = useI18n();
 
   const footer = (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onClose}
-      style={({ pressed }) => [
-        styles.startButton,
-        { backgroundColor: colors.primary, opacity: pressed ? 0.75 : 1 },
-      ]}>
-      <Text style={[styles.startText, { color: colors.onPrimary }]}>{t.onboarding.start}</Text>
-    </Pressable>
+    <Button label={t.onboarding.start} onPress={onClose} />
   );
 
   return (
@@ -104,14 +97,5 @@ const styles = StyleSheet.create({
   stepDesc: {
     fontSize: fontSize.sm,
     lineHeight: 20,
-  },
-  startButton: {
-    paddingVertical: spacing.lg,
-    borderRadius: radius.lg,
-    alignItems: 'center',
-  },
-  startText: {
-    fontSize: fontSize.lg,
-    fontWeight: fontWeight.bold,
   },
 });

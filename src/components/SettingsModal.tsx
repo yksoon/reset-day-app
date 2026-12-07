@@ -20,7 +20,7 @@ import {
   Sun,
 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, Share, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { LEGAL_CONTACT_EMAIL } from '@/constants/legal.generated';
 import {
@@ -28,7 +28,6 @@ import {
   fontWeight,
   layout,
   motion,
-  radius,
   spacing,
   useAppTheme,
 } from '@/constants/theme';
@@ -48,6 +47,7 @@ import {
   type NotifyDaysBefore,
 } from '@/utils/notifications';
 
+import { Button } from './Button';
 import { Chip } from './Chip';
 import { GlassSurface } from './GlassSurface';
 import { LegalDocumentModal } from './LegalDocumentModal';
@@ -55,6 +55,7 @@ import { OnboardingModal } from './OnboardingModal';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { SetupGuideModal, type SetupGuideTopic } from './SetupGuideModal';
 import { SheetModal } from './SheetModal';
+import { TextField } from './TextField';
 import { TimePicker } from './TimePicker';
 
 interface SettingsModalProps {
@@ -374,28 +375,19 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
             {t.settings.exportDesc(items.length)}
           </Text>
           <View style={styles.row}>
-            <Pressable
-              accessibilityRole="button"
+            <Button
+              label={t.settings.copy}
+              icon={(color) => <Copy size={16} color={color} />}
               onPress={handleCopy}
-              style={({ pressed }) => [
-                styles.button,
-                styles.flex,
-                { backgroundColor: colors.primary, opacity: pressed ? 0.75 : 1 },
-              ]}>
-              <Copy size={16} color={colors.onPrimary} />
-              <Text style={[styles.buttonText, { color: colors.onPrimary }]}>{t.settings.copy}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
+              style={styles.flex}
+            />
+            <Button
+              tone="soft"
+              label={t.settings.share}
+              icon={(color) => <Share2 size={16} color={color} />}
               onPress={handleShare}
-              style={({ pressed }) => [
-                styles.button,
-                styles.flex,
-                { backgroundColor: colors.primarySoft, opacity: pressed ? 0.75 : 1 },
-              ]}>
-              <Share2 size={16} color={colors.primary} />
-              <Text style={[styles.buttonText, { color: colors.primary }]}>{t.settings.share}</Text>
-            </Pressable>
+              style={styles.flex}
+            />
           </View>
         </GlassSurface>
 
@@ -404,49 +396,35 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
           <Text style={[styles.sectionDesc, { color: colors.textSecondary }]}>
             {t.settings.importDesc}
           </Text>
-          <TextInput
+          <TextField
+            accessibilityLabel={t.settings.importTitle}
             value={importText}
             onChangeText={(text) => {
               setImportText(text);
               if (error) setError(null);
             }}
             placeholder='{"app":"reset-day", ...}'
-            placeholderTextColor={colors.textTertiary}
             multiline
             autoCapitalize="none"
             autoCorrect={false}
             textAlignVertical="top"
-            style={[styles.textArea, { backgroundColor: colors.input, color: colors.text }]}
+            error={error}
+            style={styles.textArea}
           />
-          {error ? <Text style={[styles.error, { color: colors.danger }]}>{error}</Text> : null}
           <View style={styles.row}>
-            <Pressable
-              accessibilityRole="button"
+            <Button
+              tone="neutral"
+              label={t.settings.paste}
+              icon={(color) => <ClipboardPaste size={16} color={color} />}
               onPress={handlePaste}
-              style={({ pressed }) => [
-                styles.button,
-                styles.flex,
-                { backgroundColor: colors.input, opacity: pressed ? 0.75 : 1 },
-              ]}>
-              <ClipboardPaste size={16} color={colors.textSecondary} />
-              <Text style={[styles.buttonText, { color: colors.textSecondary }]}>{t.settings.paste}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
+              style={styles.flex}
+            />
+            <Button
+              label={restoring ? t.settings.restoring : t.settings.restore}
               disabled={!canImport}
               onPress={handleImport}
-              style={({ pressed }) => [
-                styles.button,
-                styles.flex,
-                {
-                  backgroundColor: colors.primary,
-                  opacity: !canImport ? 0.4 : pressed ? 0.75 : 1,
-                },
-              ]}>
-              <Text style={[styles.buttonText, { color: colors.onPrimary }]}>
-                {restoring ? t.settings.restoring : t.settings.restore}
-              </Text>
-            </Pressable>
+              style={styles.flex}
+            />
           </View>
         </GlassSurface>
       </View>
@@ -596,29 +574,10 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    paddingVertical: spacing.md,
-    borderRadius: radius.md,
-  },
-  buttonText: {
-    fontSize: fontSize.md,
-    fontWeight: fontWeight.bold,
-  },
   textArea: {
     minHeight: 110,
     maxHeight: 200,
     fontSize: fontSize.xs,
-    padding: spacing.md,
-    borderRadius: radius.md,
-  },
-  error: {
-    fontSize: fontSize.sm,
-    fontWeight: fontWeight.medium,
-    lineHeight: 19,
   },
   switchRow: {
     flexDirection: 'row',

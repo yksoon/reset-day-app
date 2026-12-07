@@ -1,13 +1,14 @@
 import * as Linking from 'expo-linking';
 import { ExternalLink } from 'lucide-react-native';
 import { Fragment } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { LEGAL_DOCUMENTS } from '@/constants/legal.generated';
 import { fontSize, fontWeight, radius, spacing, useAppTheme } from '@/constants/theme';
 import { useI18n } from '@/i18n/useI18n';
 import type { LegalDocumentId, LegalInline } from '@/types/legal';
 
+import { Button } from './Button';
 import { GlassSurface } from './GlassSurface';
 import { SheetModal } from './SheetModal';
 
@@ -43,16 +44,13 @@ export function LegalDocumentModal({ visible, documentId, onClose }: LegalDocume
     ));
 
   const footer = doc.publicUrl ? (
-    <Pressable
+    <Button
+      tone="neutral"
       accessibilityRole="link"
+      label={t.legal.viewOnWeb}
+      icon={(color) => <ExternalLink size={16} color={color} />}
       onPress={() => void Linking.openURL(doc.publicUrl)}
-      style={({ pressed }) => [
-        styles.webButton,
-        { backgroundColor: colors.input, opacity: pressed ? 0.7 : 1 },
-      ]}>
-      <ExternalLink size={16} color={colors.textSecondary} />
-      <Text style={[styles.webButtonText, { color: colors.textSecondary }]}>{t.legal.viewOnWeb}</Text>
-    </Pressable>
+    />
   ) : undefined;
 
   return (
@@ -138,17 +136,5 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
-  },
-  webButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    paddingVertical: spacing.md,
-    borderRadius: radius.md,
-  },
-  webButtonText: {
-    fontSize: fontSize.md,
-    fontWeight: fontWeight.semibold,
   },
 });

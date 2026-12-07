@@ -24,12 +24,13 @@
 
 - `src/constants/theme.ts`: `type`·`touch`·`motion` 토큰, `primaryPress/primaryStrong/*Strong`
 - 신규: `Button`, `Badge`, `IconButton`, `TextField`, `EmptyState`, `Toast`, `Typography`(H1·H2·Body·Soft·Caption), `FadeIn`, `hooks/useReduceMotion`
+- 2차 적용: `SettingsModal`(백업 복사·공유·붙여넣기·복원 `Button`, 가져오기 `TextField`+오류 alert), `SetupGuideModal`·`OnboardingModal`·`LegalDocumentModal` 하단 버튼을 `Button`으로
 - 적용: 메인 화면(H1/H2/Caption, EmptyState, FadeIn, 교체 토스트), `ConsumableCard`(Badge·Button·progressbar·Strong 글자), `ItemFormModal`(TextField·Button)
 - i18n: `home.replacedToast` (ko·en·ja·zh)
 - 유지: 저장 형식·알림·위젯·AdMob 배치·Edge-to-Edge·단일 화면·`GlassSurface` 규칙, 기존 문자열 키
 
 ## 4. 남은 일 (후속)
 
-- `SettingsModal`·`SetupGuideModal`의 인라인 버튼/입력을 같은 프리미티브로 교체
+- 남은 인라인 UI는 행 단위 토글·스테퍼류(설정 링크 행, `TimePicker` 스테퍼, `MiniCalendar` 날짜 셀, `CategorySectionHeader`, 아이콘 선택 칸)로 의도적으로 유지
 - 햅틱(`expo-haptics`)은 네이티브 의존성 → 새 빌드가 필요해 이번에는 넣지 않음 (제안)
 - 스켈레톤 로딩: 데이터가 로컬이라 하이드레이션 전 빈 화면 한 프레임뿐이라 보류
