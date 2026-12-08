@@ -10,7 +10,7 @@
     "backgroundColor": "#F4F5F7",
     "ios": {
       "icon": "./assets/expo.icon",
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.yksoon.resetday",
       "appleTeamId": "JJ2PDB3Q6S",
       "config": {
