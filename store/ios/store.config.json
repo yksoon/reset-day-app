@@ -1,0 +1,108 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "categories": [
+      "UTILITIES",
+      "LIFESTYLE"
+    ],
+    "info": {
+      "ko": {
+        "title": "리셋데이 - 소모품 교체 알림",
+        "subtitle": "칫솔·필터 교체일 D-Day 알림",
+        "description": "리셋데이는 깜빡하기 쉬운 생활 소모품의 교체 주기를 한눈에 관리하고, 교체일에 알림으로 알려 주는 가벼운 유틸리티 앱입니다.\n\n■ 이런 분께 추천해요\n- 칫솔, 샤워기 필터, 정수기 필터를 언제 갈았는지 기억나지 않는 분\n- 에어컨 필터, 자동차 와이퍼, 엔진오일처럼 주기가 긴 소모품을 놓치기 쉬운 분\n- 복잡한 가입 없이 간단하게 쓰고 싶은 분\n\n■ 주요 기능\n- 원터치 추천 프리셋: 칫솔, 샤워기 필터, 주방 수세미, 정수기 필터, 에어컨 필터, 렌즈 세척액, 자동차 와이퍼, 엔진오일을 한 번의 탭으로 등록\n- 직접 추가: 품목 이름, 교체 주기, 마지막 교체일을 자유롭게 입력\n- D-Day 한눈에 보기: 임박·지난 품목을 색으로 구분하고, 임박순/카테고리별로 정렬\n- 맞춤 알림: 교체 7일 전·3일 전·1일 전·당일 중 원하는 시점과 시각을 선택 (기기 안에서 예약되는 로컬 알림)\n- 오늘 교체 완료: 버튼 한 번으로 교체 기록과 다음 교체일 자동 계산\n- 홈 화면 위젯: 오늘 교체할 품목을 앱을 열지 않고 체크하는 '오늘의 리셋', 관리 현황을 보여 주는 '관리 대시보드'\n- 구매 바로가기: 필요한 소모품을 구매 페이지로 바로 연결\n- 백업/복원: 1초 JSON 백업으로 기기를 바꿔도 안전하게 이전\n- 다크 모드, 한국어·English·日本語·中文 지원\n\n■ 개인정보는 기기 안에서만\n회원가입과 로그인이 없고, 입력한 소모품 정보는 서버로 전송되지 않고 기기에만 저장됩니다. 앱 하단에는 맞춤형이 아닌(비개인화) 배너 광고가 표시됩니다.\n\n■ 안내\n- 구매 링크 중 일부는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.\n- 문의: ksyong1990@gmail.com",
+        "keywords": [
+          "소모품",
+          "교체주기",
+          "알림",
+          "디데이",
+          "칫솔",
+          "필터",
+          "정수기",
+          "에어컨",
+          "와이퍼",
+          "엔진오일",
+          "위젯",
+          "리마인더",
+          "생활관리",
+          "체크리스트"
+        ],
+        "releaseNotes": "리셋데이 첫 출시! 소모품 교체 주기 관리, 교체일 알림, 홈 화면 위젯을 지금 만나보세요.",
+        "promoText": "칫솔부터 정수기 필터까지, 교체일을 D-Day로 확인하고 알림으로 놓치지 마세요. 로그인 없이 바로 시작!",
+        "supportUrl": "https://yksoon.github.io/",
+        "marketingUrl": "https://yksoon.github.io/",
+        "privacyPolicyUrl": "https://yksoon.github.io/privacy.html"
+      },
+      "en-US": {
+        "title": "ResetDay - Replace Reminder",
+        "subtitle": "Replacement D-Day reminders",
+        "description": "ResetDay is a lightweight utility that tracks how often you need to replace everyday household supplies and reminds you when the day arrives.\n\nWHO IT'S FOR\n- Anyone who can't remember when they last changed a toothbrush, shower filter or water filter\n- People who forget long-cycle items like air conditioner filters, car wipers and engine oil\n- Anyone who wants a simple tracker with no account\n\nKEY FEATURES\n- One-tap presets: toothbrush, shower filter, kitchen sponge, water filter, AC filter, lens solution, car wipers, engine oil\n- Add your own items with a name, replacement cycle and last replaced date\n- D-Day at a glance: upcoming and overdue items are color-coded; sort by urgency or by category\n- Custom reminders: choose 7 days, 3 days, 1 day before or on the day, at the time you like (local notifications scheduled on your device)\n- Mark as replaced with one tap; the next date is calculated for you\n- Home screen widgets: \"Today's Reset\" lets you check off items without opening the app, and \"Care Dashboard\" shows your status\n- Buy shortcut: jump to a shopping search for the item you need\n- Backup and restore with a quick JSON code when switching devices\n- Dark mode; English, Korean, Japanese and Simplified Chinese\n\nYOUR DATA STAYS ON YOUR DEVICE\nThere is no sign-up or login. The items you enter are stored only on your device and are never sent to a server. A non-personalized banner ad is shown at the bottom of the list.\n\nContact: ksyong1990@gmail.com",
+        "keywords": [
+          "reminder",
+          "replacement",
+          "household",
+          "filter",
+          "toothbrush",
+          "wiper",
+          "air filter",
+          "countdown",
+          "widget",
+          "checklist"
+        ],
+        "releaseNotes": "Welcome to ResetDay! Track replacement cycles, get timely reminders, and check items off from a home screen widget.",
+        "promoText": "From toothbrushes to water filters, see every replacement date as a D-Day countdown and never miss one. No sign-up needed!",
+        "supportUrl": "https://yksoon.github.io/",
+        "marketingUrl": "https://yksoon.github.io/",
+        "privacyPolicyUrl": "https://yksoon.github.io/privacy.html"
+      },
+      "ja": {
+        "title": "リセットデイ - 消耗品の交換通知",
+        "subtitle": "消耗品の交換日をD-Dayで管理",
+        "description": "リセットデイは、つい忘れがちな日用品・消耗品の交換サイクルを一目で管理し、交換日に通知でお知らせするシンプルなユーティリティアプリです。\n\n■ こんな方におすすめ\n- 歯ブラシやシャワーフィルター、浄水器フィルターをいつ替えたか思い出せない方\n- エアコンフィルター、車のワイパー、エンジンオイルなど周期の長いものを忘れがちな方\n- 会員登録なしで手軽に使いたい方\n\n■ 主な機能\n- ワンタップのおすすめプリセット:歯ブラシ、シャワーフィルター、キッチンスポンジ、浄水器フィルター、エアコンフィルター、レンズ洗浄液、ワイパー、エンジンオイル\n- 品名・交換周期・前回の交換日を自由に入力して追加\n- D-Dayで一目確認:期限が近い・過ぎた品目を色分けし、緊急度順/カテゴリ別に並べ替え\n- 通知設定:交換の7日前・3日前・1日前・当日から好きなタイミングと時刻を選択(端末内で予約されるローカル通知)\n- 「今日交換した」ボタンで記録し、次回の交換日を自動計算\n- ホーム画面ウィジェット:アプリを開かずにチェックできる「今日のリセット」と、状況がわかる「管理ダッシュボード」\n- 購入ショートカット:必要な消耗品のショッピング検索を開きます\n- 機種変更に便利なJSONバックアップ/復元\n- ダークモード対応、日本語・English・한국어・中文に対応\n\n■ データは端末の中だけ\n会員登録やログインはなく、入力した情報はサーバーに送信されず端末内にのみ保存されます。リスト下部にはパーソナライズされない(非パーソナライズ)バナー広告が表示されます。\n\nお問い合わせ:ksyong1990@gmail.com",
+        "keywords": [
+          "消耗品",
+          "交換",
+          "リマインダー",
+          "通知",
+          "歯ブラシ",
+          "フィルター",
+          "浄水器",
+          "エアコン",
+          "ワイパー",
+          "オイル",
+          "ウィジェット",
+          "日用品"
+        ],
+        "releaseNotes": "リセットデイが登場!消耗品の交換サイクル管理、交換日の通知、ホーム画面ウィジェットをお試しください。",
+        "promoText": "歯ブラシから浄水器フィルターまで、交換日をD-Dayで確認して通知でお知らせ。登録不要ですぐ使えます。",
+        "supportUrl": "https://yksoon.github.io/",
+        "marketingUrl": "https://yksoon.github.io/",
+        "privacyPolicyUrl": "https://yksoon.github.io/privacy.html"
+      },
+      "zh-Hans": {
+        "title": "重置日 - 耗材更换提醒",
+        "subtitle": "耗材更换日 D-Day 倒计时",
+        "description": "重置日是一款轻巧的实用工具,帮你一目了然地管理容易忘记的日常耗材更换周期,并在更换日通过通知提醒你。\n\n■ 适合这些人\n- 记不清上次什么时候换过牙刷、花洒滤芯、净水器滤芯的人\n- 容易忘记空调滤网、汽车雨刮器、机油等长周期耗材的人\n- 想要无需注册、简单好用的人\n\n■ 主要功能\n- 一键推荐预设:牙刷、花洒滤芯、厨房海绵、净水器滤芯、空调滤网、镜片护理液、汽车雨刮器、机油\n- 自定义添加:自由填写名称、更换周期和上次更换日期\n- D-Day 一目了然:临近和已过期的项目用颜色区分,可按紧急程度或分类排序\n- 自定义提醒:可选更换前 7 天、3 天、1 天或当天,并设置提醒时间(在设备本地安排的本地通知)\n- 一键\"今天已更换\",自动计算下次更换日期\n- 主屏幕小组件:无需打开应用即可勾选的\"今日重置\",以及显示管理状况的\"管理面板\"\n- 购买快捷入口:一键打开所需耗材的购物搜索\n- 换机时可用 JSON 快速备份与恢复\n- 支持深色模式,支持简体中文、English、日本語、한국어\n\n■ 数据只保存在你的设备上\n无需注册或登录,你输入的信息不会发送到服务器,仅保存在设备中。列表底部会显示非个性化的横幅广告。\n\n联系方式:ksyong1990@gmail.com",
+        "keywords": [
+          "耗材",
+          "更换",
+          "提醒",
+          "倒计时",
+          "牙刷",
+          "滤芯",
+          "净水器",
+          "空调",
+          "雨刮器",
+          "机油",
+          "小组件",
+          "日用品",
+          "清单"
+        ],
+        "releaseNotes": "重置日首次发布!管理耗材更换周期、接收更换提醒,还可使用主屏幕小组件。",
+        "promoText": "从牙刷到净水器滤芯,用 D-Day 倒计时查看更换日期,并通过通知提醒。无需注册,即刻上手。",
+        "supportUrl": "https://yksoon.github.io/",
+        "marketingUrl": "https://yksoon.github.io/",
+        "privacyPolicyUrl": "https://yksoon.github.io/privacy.html"
+      }
+    }
+  }
+}
