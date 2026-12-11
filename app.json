@@ -2,7 +2,7 @@
   "expo": {
     "name": "리셋데이",
     "slug": "reset-day-app",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "resetdayapp",
@@ -156,7 +156,7 @@
       }
     },
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
     "updates": {
       "url": "https://u.expo.dev/2a2cbdac-c657-4637-a59f-3715b0043f75"

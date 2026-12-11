@@ -637,6 +637,13 @@ graphify update .                # 코드 수정 후 갱신
 graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 ```
 
+### 버전·OTA 정책 (2026-12-11, 같이돌봄 방식)
+- `runtimeVersion: {policy: "fingerprint"}` — 네이티브 변경(패키지·플러그인·app.json 네이티브 필드)이 있으면 런타임이 바뀌어, 호환되지 않는 빌드에 OTA가 내려가지 않는다. 1.0.1부터 적용(1.0.0은 appVersion 정책 빌드라 `1.0.0` 런타임).
+- 스토어 버전은 `app.json` `version`, 빌드 번호는 EAS remote `autoIncrement`.
+- **OTA 지원 범위: 현재 스토어 버전(N) + 직전 스토어 버전(N-1).** 더 오래된 버전엔 OTA를 보내지 않는다. 새 기능은 N에만, N-1에는 버그·보안 수정만 백포트. 같은 번들을 다른 런타임에 보내지 않는다(없는 네이티브 모듈 호출 크래시).
+- **릴리스 태그:** 스토어 버전마다 `vX.Y.Z` 태그 = 그 런타임 계열에서 마지막으로 OTA로 나간 커밋. 현재 `v1.0.0`(d44f6d8, 로컬). 새 스토어 버전을 낼 때 태그를 추가하고 N-2 이하는 지원 종료.
+- N-1 백포트: N(main)에서 수정·검증·OTA → `git worktree add /tmp/rd-v<N-1> -b release/<N-1> v<N-1>` → cherry-pick → 검증 + fingerprint가 N-1 런타임과 정확히 같은지 확인 → 그 worktree에서 `eas update --channel production --environment production --non-interactive` → 태그 이동·worktree 제거.
+
 ### EAS 빌드 메모
 - `eas.json`의 preview 프로필은 `distribution: internal` + `channel: preview`이고, Android는 `buildType: apk`(바로 설치)다. production 프로필은 `autoIncrement` + `appVersionSource: remote`다.
 - iOS 내부 배포(ad hoc)에는 유료 Apple Developer 계정이 필요하다. 설치할 아이폰은 `device:create`로 먼저 등록하고 빌드해야 한다 (등록 후 추가한 기기는 재빌드 필요).
