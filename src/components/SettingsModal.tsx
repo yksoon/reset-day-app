@@ -52,6 +52,7 @@ import { Chip } from './Chip';
 import { GlassSurface } from './GlassSurface';
 import { LegalDocumentModal } from './LegalDocumentModal';
 import { OnboardingModal } from './OnboardingModal';
+import { InlineAdBanner } from './AdComponents';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { SetupGuideModal, type SetupGuideTopic } from './SetupGuideModal';
 import { SheetModal } from './SheetModal';
@@ -224,6 +225,8 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
 
   return (
     <SheetModal visible={visible} title={t.settings.title} onClose={onClose}>
+      <InlineAdBanner style={styles.adSlot} />
+
       {/* ① 화면 테마 */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textTertiary }]}>
@@ -541,6 +544,11 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
 }
 
 const styles = StyleSheet.create({
+  adSlot: {
+    // 시트 헤더(닫기 버튼)·테마 세그먼트와 분리. 투명 배경, 유리 카드 없음
+    marginTop: spacing.lg,
+    marginBottom: spacing.lg,
+  },
   group: {
     gap: spacing.sm,
   },

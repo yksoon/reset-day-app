@@ -35,6 +35,7 @@ import {
   todayString,
 } from '@/utils/date';
 
+import { InlineAdBanner } from './AdComponents';
 import { AffiliateDisclosure } from './AffiliateDisclosure';
 import { AppIcon } from './AppIcon';
 import { Button } from './Button';
@@ -334,11 +335,18 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
       </View>
 
       <AffiliateDisclosure />
+
+      {!isEdit ? <InlineAdBanner style={styles.adSlot} /> : null}
     </SheetModal>
   );
 }
 
 const styles = StyleSheet.create({
+  adSlot: {
+    // 대가성 문구와: 컨텐츠 gap(xxl) + lg, 하단 sticky 푸터 경계와: xl + 시트 하단 패딩
+    marginTop: spacing.lg,
+    marginBottom: spacing.xl,
+  },
   section: {
     gap: spacing.sm,
   },

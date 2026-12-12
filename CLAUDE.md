@@ -64,7 +64,7 @@
 - **Edge-to-Edge:** 메인 리스트는 상태바 뒤부터 하단 광고 영역 위까지 깔고, 여백은 `contentContainerStyle`로만 준다.
   - 상단 여백은 `Math.max(insets.top, 20) + spacing.lg` 이상 (insets가 0으로 보고되는 환경 대비).
   - **상단에 고정 블러/오버레이를 두지 않는다.** 고정 사각형 블러의 끝선이 스크롤되는 큰 타이틀을 칼로 자른 것처럼 보이게 만든다 (실기기 확인).
-  - **AdMob 배너는 플로팅하지 않는다.** 메인 리스트의 `ListFooterComponent`(대가성 문구 아래, 스크롤 콘텐츠 맨 끝)에 정박한다. 화면 위 고정 광고 레이어를 두지 않는다.
+  - **AdMob 배너는 플로팅하지 않는다.** 메인 리스트의 `ListFooterComponent`(대가성 문구 아래, 스크롤 콘텐츠 맨 끝), 추가 모달(`ItemFormModal` 추가 모드) 스크롤 맨 끝, 설정 모달 맨 위(`InlineAdBanner`, 테마 그룹 앞)에 정박한다. 추가 모달의 sticky 푸터(저장 버튼) 안에는 넣지 않는다. 화면 위 고정 광고 레이어를 두지 않는다.
   - FAB은 `bottom: insets.bottom + spacing.lg`(홈 인디케이터 바로 위). 리스트 `paddingBottom`은 끝까지 스크롤했을 때 배너가 FAB에 가리지 않도록 FAB 높이만큼 확보한다.
 - **터치 차단 금지:** 배경·장식용 절대 위치 레이어(`AmbientBackground`, `GlassSurface` 내부 블러/막/하이라이트/테두리)는 반드시 `pointerEvents="none"`. 화면 위에 터치를 받는 투명 레이어를 두지 않는다.
 - **루트 레이아웃은 `Slot`** (단일 화면). 네이티브 `Stack`은 `headerShown: false`여도 숨은 내비게이션 바가 iOS 상단 터치를 가로챌 수 있어 쓰지 않는다. 화면 이동이 필요해지면 `Stack` + `headerShown: false`로 전환하고 상단 터치를 실기기에서 재확인한다.
@@ -215,7 +215,7 @@ export interface ConsumableItem {
 
 - **원본은 한 곳:** `docs/legal/config.json`(앱명·개발자·문의 이메일·시행일·공개 URL) + `docs/legal/*.template.md`(`{{CONTACT_EMAIL}}` 등 자리표시자).
 - `node scripts/build-legal-docs.mjs` → `docs/privacy-policy.md`·`docs/terms-of-service.md`(저장소 열람용), `docs/index.html`·`docs/privacy.html`·`docs/terms.html`(Pages 배포용), `src/constants/legal.generated.ts`(인앱)를 생성한다. **생성 파일은 직접 수정하지 않는다.**
-- 문서 기준: 비맞춤형 배너 광고 1개(AdMob, ATT 요청 없음) · 기기 내부 저장(AsyncStorage) · 로컬 알림 · 쿠팡 파트너스 수수료 고지. 시행일 2026년 11월 9일.
+- 문서 기준: 비맞춤형 배너 광고 3위치(메인 목록 하단·소모품 추가 화면 하단·설정 화면 상단, AdMob, ATT 요청 없음) · 기기 내부 저장(AsyncStorage) · 로컬 알림 · 쿠팡 파트너스 수수료 고지. 시행일 2026년 11월 9일.
 
 ### 3.5.2 공개 사이트 — GitHub Pages `yksoon.github.io` (Public 저장소 `yksoon/yksoon.github.io`)
 
@@ -325,7 +325,7 @@ export interface ConsumableItem {
 ### 4.1 AdMob 광고 (런타임 자동 전환 어댑터) — `src/components/AdComponents.tsx` + `src/utils/admob.ts`
 
 - 화면 코드는 오직 `AdComponents.tsx`의 export만 사용한다 (Props 고정):
-  - `AdBannerPlaceholder` — 메인 리스트 푸터(스크롤 콘텐츠 맨 끝)의 배너 (320×50, 50pt 높이 점유). **광고는 이 배너 하나뿐이다.**
+  - `AdBannerPlaceholder` — 메인 리스트 푸터(스크롤 콘텐츠 맨 끝)의 배너 (320×50, 50pt 높이 점유). **광고 위치는 이 배너 계열 3곳뿐이다**: 메인 푸터 `AdBannerPlaceholder`, 추가 모달 하단·설정 모달 상단 `InlineAdBanner`(`AdComponents.tsx`, 가용 폭 < 320이면 미표시). 전면·보상형 광고는 없다.
   - ⛔ 전면·보상형 광고는 넣지 않는다 (2026-11-09 결정, `InterstitialAdModal`·교체 완료 카운터 제거). 다시 넣으려면 개인정보처리방침도 함께 고친다.
 - `src/utils/admob.ts`가 런타임 환경을 감지한다:
   - **Expo Go / 웹 / 패키지 미설치 / 네이티브 모듈 미링크** → `googleMobileAds === null` → Liquid Glass **Mock UI**.
@@ -611,6 +611,8 @@ graph TD
     Y --> F
 
     H --> Z[하단 AdBannerPlaceholder Mock<br/>+ 공정위 대가성 문구 11px 회색]
+    I --> Z2[추가 모달 맨 끝 InlineAdBanner<br/>sticky 푸터 밖, 추가 모드만]
+    W --> Z3[설정 모달 맨 위 InlineAdBanner<br/>테마 그룹 앞]
 ```
 
 ---

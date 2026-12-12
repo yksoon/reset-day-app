@@ -8,13 +8,13 @@ export const LEGAL_CONTACT_EMAIL = "ksyong1990@gmail.com";
 /** 개발자 웹사이트 (GitHub Pages) */
 export const LEGAL_SITE_URL = "https://yksoon.github.io/";
 
-export const LEGAL_EFFECTIVE_DATE = "2026년 11월 9일";
+export const LEGAL_EFFECTIVE_DATE = "2026년 12월 12일";
 
 export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
   "privacy": {
     "id": "privacy",
     "title": "개인정보처리방침",
-    "effectiveDate": "2026년 11월 9일",
+    "effectiveDate": "2026년 12월 12일",
     "publicUrl": "https://yksoon.github.io/privacy.html",
     "blocks": [
       {
@@ -29,7 +29,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "note",
         "inlines": [
           {
-            "text": "요약: 리셋데이는 회원가입이 없고, 이용자가 입력한 소모품 데이터를 개발자의 서버로 보내지 않습니다. 모든 데이터는 이용자의 기기 안에만 저장됩니다. 다만 화면 하단의 비맞춤형 배너 광고를 위해 Google AdMob이 일부 기기 정보를 자동으로 수집할 수 있습니다."
+            "text": "요약: 리셋데이는 회원가입이 없고, 이용자가 입력한 소모품 데이터를 개발자의 서버로 보내지 않습니다. 모든 데이터는 이용자의 기기 안에만 저장됩니다. 다만 메인 목록 하단·소모품 추가 화면·설정 화면의 비맞춤형 배너 광고를 위해 Google AdMob이 일부 기기 정보를 자동으로 수집할 수 있습니다."
           }
         ]
       },
@@ -153,10 +153,10 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "paragraph",
         "inlines": [
           {
-            "text": "앱은 무료로 제공되며, 메인 화면 목록 맨 아래에 "
+            "text": "앱은 무료로 제공되며, 메인 화면 목록 하단, 소모품 추가 화면 하단, 설정 화면 상단에 "
           },
           {
-            "text": "배너 광고 1개",
+            "text": "비맞춤형 배너 광고",
             "bold": true
           },
           {
@@ -573,7 +573,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "bullet",
         "inlines": [
           {
-            "text": "시행일: 2026년 11월 9일"
+            "text": "시행일: 2026년 12월 12일"
           }
         ]
       }
@@ -582,7 +582,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
   "terms": {
     "id": "terms",
     "title": "서비스 이용약관",
-    "effectiveDate": "2026년 11월 9일",
+    "effectiveDate": "2026년 12월 12일",
     "publicUrl": "https://yksoon.github.io/terms.html",
     "blocks": [
       {
@@ -754,7 +754,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "bullet",
         "inlines": [
           {
-            "text": "개발자는 서비스 운영을 위해 앱 화면 하단에 Google AdMob의 배너 광고(비맞춤형)를 게재합니다."
+            "text": "개발자는 서비스 운영을 위해 앱 화면 일부(메인 목록 하단, 소모품 추가 화면, 설정 화면)에 Google AdMob의 배너 광고(비맞춤형)를 게재합니다."
           }
         ]
       },
@@ -1011,7 +1011,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "bullet",
         "inlines": [
           {
-            "text": "이 약관은 2026년 11월 9일부터 시행합니다."
+            "text": "이 약관은 2026년 12월 12일부터 시행합니다."
           }
         ]
       }
