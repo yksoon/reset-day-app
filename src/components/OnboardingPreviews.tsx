@@ -24,6 +24,7 @@ const ISLAND_WIDTH = 44;
 const ISLAND_HEIGHT = 6;
 const PRESET_CARD_WIDTH = 76;
 const MINI_ICON = 24;
+const MINI_TAB_HEIGHT = 24;
 const MINI_TRACK_HEIGHT = 4;
 const WIDGET_SIZE = 96;
 const RING_SIZE = 50;
@@ -97,6 +98,23 @@ export function AddPreview() {
           </Text>
         </View>
       </View>
+      {/* 하단 탭 바: 소모품(선택) · 구독 · 설정 — 실제 탭 구조를 축소해 보여준다 */}
+      <GlassSurface variant="clear" radius={radius.pill} intensity={glass.chip} style={styles.miniTabBar}>
+        {[t.tabs.consumables, t.tabs.subscriptions, t.tabs.settings].map((label, index) => (
+          <View
+            key={label}
+            style={[styles.miniTab, index === 0 && { backgroundColor: colors.chipSelected }]}>
+            <Text
+              style={[
+                styles.microBold,
+                { color: index === 0 ? colors.onChipSelected : colors.onGlass },
+              ]}
+              numberOfLines={1}>
+              {label}
+            </Text>
+          </View>
+        ))}
+      </GlassSurface>
     </PreviewFrame>
   );
 }
@@ -361,10 +379,27 @@ const styles = StyleSheet.create({
   tapHint: {
     position: 'absolute',
     left: spacing.md + PRESET_CARD_WIDTH - spacing.xl,
-    bottom: spacing.md,
+    bottom: spacing.md + MINI_TAB_HEIGHT + spacing.xs,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.xs,
+  },
+  miniTabBar: {
+    position: 'absolute',
+    left: spacing.md,
+    right: spacing.md,
+    bottom: spacing.sm,
+    height: MINI_TAB_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: spacing.xxs,
+  },
+  miniTab: {
+    flex: 1,
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
   },
   bubble: {
     paddingHorizontal: spacing.sm,

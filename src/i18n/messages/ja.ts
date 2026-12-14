@@ -31,6 +31,22 @@ export const ja: Messages = {
     carWiper: '車のワイパー',
     engineOil: 'エンジンオイル',
   },
+  tabs: {
+    consumables: '消耗品',
+    subscriptions: 'サブスク',
+    settings: '設定',
+  },
+  subscriptionHome: {
+    title: 'サブスク',
+    subtitle: 'お支払い日の前にお知らせします',
+    dueThisMonth: (count: number, amount: string) => `今月の支払い予定 ${count}件 · ${amount}`,
+    dueThisMonthNoAmount: (count: number) => `今月の支払い予定 ${count}件`,
+    trialEnding: (count: number, name: string) => `無料体験の終了間近 ${count}件 · ${name}`,
+    myItems: 'マイサブスク',
+    emptyTitle: '登録されたサブスクはまだありません',
+    emptyDesc: '右下の + ボタンから\nよく使うサービスをすぐに選んで追加できます。',
+    addA11y: 'サブスクを追加',
+  },
   home: {
     subtitle: '忘れがちな消耗品、交換のタイミングをお知らせします',
     settings: '設定',
@@ -124,6 +140,8 @@ export const ja: Messages = {
     trialInvalid: '無料体験の終了日をYYYY-MM-DD形式で入力してください。',
   },
   subscription: {
+    newTitle: '新しいサブスク',
+    editEyebrow: 'サブスクを編集',
     presetsTitle: 'よく使うサービス',
     amountLabel: '金額（任意）',
     amountPlaceholder: '例：980',

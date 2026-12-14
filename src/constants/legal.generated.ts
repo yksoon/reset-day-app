@@ -29,7 +29,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "note",
         "inlines": [
           {
-            "text": "요약: 리셋데이는 회원가입이 없고, 이용자가 입력한 소모품 데이터를 개발자의 서버로 보내지 않습니다. 모든 데이터는 이용자의 기기 안에만 저장됩니다. 다만 메인 목록 하단·소모품 추가 화면·설정 화면의 비맞춤형 배너 광고를 위해 Google AdMob이 일부 기기 정보를 자동으로 수집할 수 있습니다."
+            "text": "요약: 리셋데이는 회원가입이 없고, 이용자가 입력한 소모품 데이터를 개발자의 서버로 보내지 않습니다. 모든 데이터는 이용자의 기기 안에만 저장됩니다. 다만 소모품 목록 하단·구독 목록 하단·소모품·구독 추가 화면 하단·설정 화면 상단의 비맞춤형 배너 광고를 위해 Google AdMob이 일부 기기 정보를 자동으로 수집할 수 있습니다."
           }
         ]
       },
@@ -169,7 +169,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "paragraph",
         "inlines": [
           {
-            "text": "앱은 무료로 제공되며, 메인 화면 목록 하단, 소모품 추가 화면 하단, 설정 화면 상단에 "
+            "text": "앱은 무료로 제공되며, 소모품 목록 하단, 구독 목록 하단, 소모품·구독 추가 화면 하단, 설정 화면 상단에 "
           },
           {
             "text": "비맞춤형 배너 광고",
@@ -786,7 +786,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "bullet",
         "inlines": [
           {
-            "text": "개발자는 서비스 운영을 위해 앱 화면 일부(메인 목록 하단, 소모품 추가 화면, 설정 화면)에 Google AdMob의 배너 광고(비맞춤형)를 게재합니다."
+            "text": "개발자는 서비스 운영을 위해 앱 화면 일부(소모품 목록 하단, 구독 목록 하단, 소모품·구독 추가 화면 하단, 설정 화면 상단)에 Google AdMob의 배너 광고(비맞춤형)를 게재합니다."
           }
         ]
       },

@@ -12,7 +12,7 @@ import { useResponsiveLayout } from '@/utils/useResponsiveLayout';
  * - Expo Go / 웹 / 패키지 미설치: Liquid Glass Mock UI (네이티브 모듈을 전혀 건드리지 않음)
  * - EAS Build + `react-native-google-mobile-ads` 설치: 실제 AdMob 배너 (비맞춤형)
  *
- * 광고는 메인 리스트 푸터 배너, 추가 모달 스크롤 끝, 설정 최상단 3곳의 배너뿐이다 (전면 광고 없음).
+ * 광고는 소모품 목록 푸터·구독 목록 푸터(항목 있을 때만)·추가 폼 스크롤 끝·설정 탭 최상단 4곳의 배너뿐이다 (전면 광고 없음).
  * 화면 코드는 이 파일의 export(`AdBannerPlaceholder`)만 사용하며,
  * Props 인터페이스는 Mock/실광고 모두 동일하게 고정한다.
  * 환경 감지·SDK 로드는 `src/utils/admob.ts`, 광고 ID는 `src/constants/monetization.ts`.

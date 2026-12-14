@@ -23,14 +23,7 @@ import { useState, type ReactNode } from 'react';
 import { Alert, Pressable, Share, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { LEGAL_CONTACT_EMAIL } from '@/constants/legal.generated';
-import {
-  fontSize,
-  fontWeight,
-  layout,
-  motion,
-  spacing,
-  useAppTheme,
-} from '@/constants/theme';
+import { fontSize, fontWeight, layout, spacing, useAppTheme } from '@/constants/theme';
 import { LANGUAGE_SETTINGS, deviceLanguage, formatBackupError } from '@/i18n';
 import { useI18n } from '@/i18n/useI18n';
 import { useConsumableStore } from '@/store/useConsumableStore';
@@ -52,17 +45,12 @@ import { Chip } from './Chip';
 import { GlassSurface } from './GlassSurface';
 import { LegalDocumentModal } from './LegalDocumentModal';
 import { OnboardingModal } from './OnboardingModal';
-import { InlineAdBanner } from './AdComponents';
+import { AdBannerPlaceholder } from './AdComponents';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { SetupGuideModal, type SetupGuideTopic } from './SetupGuideModal';
-import { SheetModal } from './SheetModal';
 import { TextField } from './TextField';
 import { TimePicker } from './TimePicker';
-
-interface SettingsModalProps {
-  visible: boolean;
-  onClose: () => void;
-}
+import { useResponsiveLayout } from '@/utils/useResponsiveLayout';
 
 /** 스토어 빌드와 같은 버전 `1.0.0 (2)` (Expo Go·웹은 expoConfig.version) — utils/appVersion.ts */
 const APP_VERSION = getAppVersionLabel();
@@ -76,14 +64,15 @@ const THEME_ICONS: Record<ThemeMode, (color: string) => ReactNode> = {
 const LEGAL_LINK_IDS: readonly LegalDocumentId[] = ['terms', 'privacy'];
 
 /**
- * 설정 모달: ① 화면 테마 ② 언어 ③ 푸시 알림 설정 ④ 데이터 백업 및 복원 ⑤ 앱 정보(버전·가이드·알림/위젯 설정 가이드) ⑥ 약관 및 정책
+ * 설정 탭 본문: ① 화면 테마 ② 언어 ③ 푸시 알림 설정 ④ 데이터 백업 및 복원 ⑤ 앱 정보(버전·가이드·알림/위젯 설정 가이드) ⑥ 약관 및 정책
  * 백업/복원은 아이폰 ↔ 갤럭시처럼 OS 백업이 동작하지 않는 기기 변경을 위한 1초 JSON 백업.
  * 알림 설정·언어를 바꾸면 루트 레이아웃의 구독이 전체 품목 알림을 즉시 재예약한다 (문구도 새 언어로).
  */
-export function SettingsModal({ visible, onClose }: SettingsModalProps) {
+export function SettingsContent() {
   const { colors } = useAppTheme();
   const { lang, t } = useI18n();
-  const items = useConsumableStore((state) => state.items);
+  const { columns, columnGap, itemWidth } = useResponsiveLayout();
+  const items =useConsumableStore((state) => state.items);
   const language = useSettingsStore((state) => state.language);
   const setLanguage = useSettingsStore((state) => state.setLanguage);
   const importItems = useConsumableStore((state) => state.importItems);
@@ -119,7 +108,11 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
   };
 
   const themeOptions: readonly SegmentOption<ThemeMode>[] = [
-    { value: 'system', label: t.settings.themeSystem, icon: THEME_ICONS.system },
+    {
+      value: 'system',
+      label: t.settings.themeSystem,
+      icon: THEME_ICONS.system,
+    },
     { value: 'light', label: t.settings.themeLight, icon: THEME_ICONS.light },
     { value: 'dark', label: t.settings.themeDark, icon: THEME_ICONS.dark },
   ];
@@ -144,7 +137,10 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     if (!granted) {
       Alert.alert(t.settings.permissionTitle, t.settings.permissionBody, [
         { text: t.settings.permissionLater, style: 'cancel' },
-        { text: t.settings.permissionOpen, onPress: () => void Linking.openSettings() },
+        {
+          text: t.settings.permissionOpen,
+          onPress: () => void Linking.openSettings(),
+        },
       ]);
     }
   };
@@ -165,7 +161,10 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
 
   const handleShare = async () => {
     try {
-      await Share.share({ message: serializeBackup(items), title: t.settings.shareTitle });
+      await Share.share({
+        message: serializeBackup(items),
+        title: t.settings.shareTitle,
+      });
     } catch {
       Alert.alert(t.settings.shareFailTitle, t.settings.shareFailBody);
     }
@@ -190,13 +189,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     try {
       await importItems(nextItems);
       setImportText('');
-      onClose();
-      // 모달이 닫힌 뒤 Alert 표시 (닫히는 모달 위에 띄우면 iOS에서 사라질 수 있음)
-      setTimeout(
-        () =>
-          Alert.alert(t.settings.restoreDoneTitle, t.settings.restoreDoneBody(nextItems.length)),
-        motion.modalTransitionMs,
-      );
+      Alert.alert(t.settings.restoreDoneTitle, t.settings.restoreDoneBody(nextItems.length));
     } catch {
       Alert.alert(t.settings.restoreFailTitle, t.settings.restoreFailBody);
     } finally {
@@ -216,16 +209,28 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
       t.settings.restoreConfirmBody(items.length, result.items.length),
       [
         { text: t.common.cancel, style: 'cancel' },
-        { text: t.settings.restore, style: 'destructive', onPress: () => void restore(result.items) },
+        {
+          text: t.settings.restore,
+          style: 'destructive',
+          onPress: () => void restore(result.items),
+        },
       ],
     );
   };
 
   const canImport = !restoring && Boolean(importText.trim());
 
+  // Expanded(Duo·폴더블·태블릿): 왼쪽 열(광고·테마·언어·알림) / 오른쪽 열(백업·앱 정보·약관) 50:50,
+  // 가운데 간격은 힌지 안전 간격(columnGap). Compact: 같은 트리를 1열로 쌓는다 (스타일만 바꿈).
+  const columnStyle = columns > 1 ? { width: itemWidth } : undefined;
+
   return (
-    <SheetModal visible={visible} title={t.settings.title} onClose={onClose}>
-      <InlineAdBanner style={styles.adSlot} />
+    <View style={[styles.root, columns > 1 && { flexDirection: 'row', gap: columnGap }]}>
+      <View style={[styles.column, columnStyle]}>
+      {/* 광고 ④: 설정 탭 맨 위, 스크롤 안에 정박 (큰 제목 아래·테마 그룹 앞) */}
+      <View style={styles.adSlot}>
+        <AdBannerPlaceholder />
+      </View>
 
       {/* ① 화면 테마 */}
       <View style={styles.group}>
@@ -286,7 +291,9 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
           <View style={styles.switchRow}>
             <Bell size={18} color={colors.textSecondary} />
             <View style={styles.flex}>
-              <Text style={[styles.infoLabel, { color: colors.text }]}>{t.settings.notificationsSwitch}</Text>
+              <Text style={[styles.infoLabel, { color: colors.text }]}>
+                {t.settings.notificationsSwitch}
+              </Text>
               <Text style={[styles.switchHint, { color: colors.textTertiary }]}>
                 {notificationsEnabled
                   ? `${notifySummary} · ${timeLabel}`
@@ -336,9 +343,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
               style={({ pressed }) => [styles.timeRow, { opacity: pressed ? 0.6 : 1 }]}>
               <Clock size={18} color={colors.textSecondary} />
               <Text style={[styles.infoLabel, { color: colors.text }]}>{t.settings.notifyTime}</Text>
-              <Text style={[styles.timeValue, { color: colors.primary }]}>
-                {timeLabel}
-              </Text>
+              <Text style={[styles.timeValue, { color: colors.primary }]}>{timeLabel}</Text>
               {timePickerOpen ? (
                 <ChevronDown size={18} color={colors.textTertiary} />
               ) : (
@@ -363,6 +368,9 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
         </GlassSurface>
       </View>
 
+      </View>
+
+      <View style={[styles.column, columnStyle]}>
       {/* ④ 데이터 백업 및 복원 */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textTertiary }]}>
@@ -526,6 +534,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
           </Text>
         </GlassSurface>
       </View>
+      </View>
 
       {/* 가이드 다시 보기 — 약관 모달처럼 설정 시트 위에 겹쳐 연다 */}
       <OnboardingModal visible={guideOpen} onClose={() => setGuideOpen(false)} />
@@ -539,15 +548,22 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
         documentId={legalDoc}
         onClose={() => setLegalOpen(false)}
       />
-    </SheetModal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    // 그룹 사이 간격 (이전 SheetModal 본문 gap과 동일)
+    gap: spacing.xxl,
+  },
+  column: {
+    // 열 안의 그룹 간격 (Compact에서는 두 열이 세로로 쌓이며 root gap이 열 사이를 띄운다)
+    gap: spacing.xxl,
+  },
   adSlot: {
-    // 시트 헤더(닫기 버튼)·테마 세그먼트와 분리. 투명 배경, 유리 카드 없음
-    marginTop: spacing.lg,
-    marginBottom: spacing.lg,
+    // 투명 배경, 유리 카드 없음. 큰 제목·테마 그룹과 분리
+    alignItems: 'center',
   },
   group: {
     gap: spacing.sm,

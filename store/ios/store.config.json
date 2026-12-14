@@ -23,7 +23,7 @@
           "위젯",
           "구독"
         ],
-        "releaseNotes": "구독 관리 기능이 추가되었어요.\n- OTT·음악·클라우드 등 월·연 구독의 다음 결제일과 금액을 한곳에서 관리\n- 갱신일과 무료 체험 종료 1일 전에 알림\n- 월 구독료 합계를 참고용으로 확인 (연 결제는 월 환산)\n- 구독 항목에서 관리·해지 페이지를 바로 열 수 있어요",
+        "releaseNotes": "구독 관리 기능이 추가되고, 화면이 하단 탭으로 나뉘었어요.\n- 하단 탭: 소모품 · 구독 · 설정\n- 월·연 구독의 다음 결제일과 금액을 한곳에서 관리\n- 갱신일과 무료 체험 종료 1일 전에 알림\n- 월 구독료 합계를 참고용으로 확인 (연 결제는 월 환산)\n- 구독 항목에서 관리·해지 페이지를 바로 열 수 있어요\n- 설정(테마·언어·알림·백업)은 설정 탭에서 모아 볼 수 있어요",
         "promoText": "칫솔·필터 교체일부터 구독 갱신일까지 D-Day로 확인하고 알림으로 놓치지 마세요. 로그인 없이 기기 안에서 바로 시작!",
         "supportUrl": "https://yksoon.github.io/",
         "marketingUrl": "https://yksoon.github.io/",
@@ -45,7 +45,7 @@
           "widget",
           "subscription"
         ],
-        "releaseNotes": "Subscription tracking is here.\n- Keep monthly and yearly subscriptions in one place: next billing date and amount\n- Reminders before renewals and one day before a free trial ends\n- See your monthly subscription total for reference (yearly plans shown as monthly equivalents)\n- Open the subscription management page directly from each item",
+        "releaseNotes": "Subscription tracking is here, and the app now uses tabs.\n- Bottom tabs: Consumables · Subscriptions · Settings\n- Keep monthly and yearly subscriptions in one place: next billing date and amount\n- Reminders before renewals and one day before a free trial ends\n- See your monthly subscription total for reference (yearly plans shown as monthly equivalents)\n- Open the subscription management page directly from each item\n- Theme, language, notifications and backup are gathered in the Settings tab",
         "promoText": "From toothbrushes to water filters and subscription renewals, see every date as a D-Day countdown. No sign-up needed!",
         "supportUrl": "https://yksoon.github.io/",
         "marketingUrl": "https://yksoon.github.io/",
@@ -65,7 +65,7 @@
           "ワイパー",
           "サブスク"
         ],
-        "releaseNotes": "サブスクリプション管理機能を追加しました。\n- 月額・年額サブスクの次回支払日と金額を一箇所で管理\n- 更新日と無料体験終了の1日前にお知らせ\n- 月額の合計を参考表示（年払いは月額換算）\n- 各項目から管理・解約ページをすぐ開けます",
+        "releaseNotes": "サブスクリプション管理機能を追加し、画面を下部タブに分けました。\n- 下部タブ：消耗品・サブスク・設定\n- 月額・年額サブスクの次回支払日と金額を一箇所で管理\n- 更新日と無料体験終了の1日前にお知らせ\n- 月額の合計を参考表示（年払いは月額換算）\n- 各項目から管理・解約ページをすぐ開けます\n- テーマ・言語・通知・バックアップは設定タブにまとめました",
         "promoText": "歯ブラシから浄水器フィルター、サブスクの更新日まで、D-Dayで確認して通知でお知らせ。登録不要ですぐ使えます。",
         "supportUrl": "https://yksoon.github.io/",
         "marketingUrl": "https://yksoon.github.io/",
@@ -89,7 +89,7 @@
           "小组件",
           "订阅"
         ],
-        "releaseNotes": "新增订阅管理功能。\n- 在一处管理月付与年付订阅的下次扣费日和金额\n- 续订日及免费试用结束前 1 天提醒\n- 仅供参考的每月订阅费合计（年付按月换算）\n- 可从各项目直接打开管理/取消页面",
+        "releaseNotes": "新增订阅管理功能，页面也改为底部标签栏。\n- 底部标签：耗材 · 订阅 · 设置\n- 在一处管理月付与年付订阅的下次扣费日和金额\n- 续订日及免费试用结束前 1 天提醒\n- 仅供参考的每月订阅费合计（年付按月换算）\n- 可从各项目直接打开管理/取消页面\n- 主题、语言、通知和备份集中在设置标签",
         "promoText": "从牙刷到净水器滤芯、订阅续费日，用 D-Day 倒计时查看日期，并通过通知提醒。无需注册,即刻上手。",
         "supportUrl": "https://yksoon.github.io/",
         "marketingUrl": "https://yksoon.github.io/",

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, Plus, Settings } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { CalendarClock, Check, Clock, Plus } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
 import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AdBannerPlaceholder } from '@/components/AdComponents';
@@ -13,11 +13,10 @@ import { EmptyState } from '@/components/EmptyState';
 import { FadeIn } from '@/components/FadeIn';
 import { GlassSurface } from '@/components/GlassSurface';
 import { GlassToggle, type GlassToggleOption } from '@/components/GlassToggle';
-import { ItemFormModal } from '@/components/ItemFormModal';
+import { ItemFormModal, type ItemKind } from '@/components/ItemFormModal';
 import { ItemIcon } from '@/components/ItemIcon';
 import { LiquidGlassButton } from '@/components/LiquidGlassButton';
 import { OnboardingModal } from '@/components/OnboardingModal';
-import { SettingsModal } from '@/components/SettingsModal';
 import { Toast } from '@/components/Toast';
 import { H1, H2, Caption, Soft } from '@/components/Typography';
 import { CONSUMABLE_PRESETS } from '@/constants/presets';
@@ -28,8 +27,6 @@ import {
   layout,
   radius,
   spacing,
-  touch,
-  type,
   useAppTheme,
 } from '@/constants/theme';
 import { useToday } from '@/hooks/useToday';
@@ -47,8 +44,8 @@ import { openPurchaseLink } from '@/utils/affiliate';
 import { useSettingsStore, type ListViewMode } from '@/store/useSettingsStore';
 import {
   countByCategory,
-  countByUrgency,
-  getMonthlySubscriptionTotal,
+  getConsumableSummary,
+  getSubscriptionSummary,
   groupByCategory,
   isSubscription,
   normalizeName,
@@ -61,18 +58,34 @@ import { useResponsiveLayout } from '@/utils/useResponsiveLayout';
 
 /** 필터 키. '전체'·카테고리 값은 내부 키이고, 화면에는 현재 언어 라벨을 보여준다 */
 type CategoryFilter = '전체' | ConsumableCategory;
-const FILTERS: CategoryFilter[] = ['전체', ...CONSUMABLE_CATEGORIES];
+/** 소모품 탭 칩: 구독은 별도 탭이므로 제외 */
+const FILTERS: CategoryFilter[] = ['전체', ...CONSUMABLE_CATEGORIES.filter((c) => c !== '구독')];
 /** 상단 안전 영역이 0으로 보고되는 경우(일부 환경)에도 확보할 최소 상단 여백 */
 const MIN_TOP_INSET = 20;
-/** 설정 버튼 터치 인식 확장 영역 */
-const SETTINGS_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 
 /** 단일 FlatList의 행: 카드 행(1~2열) 또는 카테고리 섹션 헤더 행 */
 type ListRow =
   | { kind: 'cards'; key: string; items: ConsumableItem[] }
-  | { kind: 'header'; key: string; group: CategoryGroup; collapsed: boolean; first: boolean };
+  | {
+      kind: 'header';
+      key: string;
+      group: CategoryGroup;
+      collapsed: boolean;
+      first: boolean;
+    };
 
-export default function HomeScreen() {
+interface ItemListScreenProps {
+  kind: ItemKind;
+  /** 최초 실행 가이드와 위젯 딥링크(?action=add)는 소모품 탭(첫 화면)에서만 처리한다 */
+  isPrimary?: boolean;
+}
+
+/**
+ * 소모품·구독 탭 공용 골격: 배경 + 단일 FlatList(행 단위 1~2열) + FAB + 토스트 + 추가/수정 폼.
+ * 두 탭은 헤더·요약 카드·빈 상태만 다르다.
+ */
+export function ItemListScreen({ kind, isPrimary = false }: ItemListScreenProps) {
+  const isSubKind = kind === 'subscription';
   const { colors } = useAppTheme();
   const { lang, t } = useI18n();
   const today = useToday();
@@ -86,29 +99,24 @@ export default function HomeScreen() {
   const { insets, columns, columnGap, itemWidth, paddingLeft, paddingRight, floatingRight } =
     useResponsiveLayout();
 
-  const items = useConsumableStore((state) => state.items);
+  const allItems = useConsumableStore((state) => state.items);
+  // 탭별 분리: 소모품 탭에는 구독이 0건, 구독 탭에는 소모품이 0건
+  const items = allItems.filter((item) => isSubscription(item) === isSubKind);
   const addItem = useConsumableStore((state) => state.addItem);
   const addFromPreset = useConsumableStore((state) => state.addFromPreset);
   const updateItem = useConsumableStore((state) => state.updateItem);
   const removeItem = useConsumableStore((state) => state.removeItem);
   const markReplacedToday = useConsumableStore((state) => state.markReplacedToday);
-  const rollSubscriptions = useConsumableStore((state) => state.rollSubscriptions);
-
-  // 결제일이 지난 구독의 다음 결제일 갱신 (진입 시 1회 + 자정이 지나 today가 바뀔 때, 멱등)
-  useEffect(() => {
-    void rollSubscriptions(today);
-  }, [rollSubscriptions, today]);
 
   const [filter, setFilter] = useState<CategoryFilter>('전체');
   const [formVisible, setFormVisible] = useState(false);
   const [formTarget, setFormTarget] = useState<ConsumableItem | null>(null);
-  const [settingsVisible, setSettingsVisible] = useState(false);
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
   const hideToast = useCallback(() => setToast(null), []);
 
   // 위젯 '+' 버튼 딥링크(resetdayapp://?action=add) → 추가 모달. 닫을 때 파라미터를 지운다.
   const { action } = useLocalSearchParams<{ action?: string }>();
-  const deepLinkCreate = action === 'add' && !formVisible;
+  const deepLinkCreate = isPrimary && action === 'add' && !formVisible;
   const formShown = formVisible || deepLinkCreate;
   const clearDeepLink = () => {
     if (action) router.setParams({ action: undefined });
@@ -122,20 +130,20 @@ export default function HomeScreen() {
   const setHasSeenOnboarding = useSettingsStore((state) => state.setHasSeenOnboarding);
   // 최초 실행 가이드: 루트 레이아웃이 하이드레이션 후에만 이 화면을 그리므로 저장값이 복원된 뒤에 판단된다.
   // 다른 모달(추가·설정)이 떠 있으면 기다린다 — 네이티브 모달은 한 번에 하나만.
-  const onboardingShown = !hasSeenOnboarding && !formShown && !settingsVisible;
+  const onboardingShown = isPrimary && !hasSeenOnboarding && !formShown;
 
   const sortedItems = sortByUrgency(items, today);
   const visibleItems =
     filter === '전체' ? sortedItems : sortedItems.filter((item) => item.category === filter);
-  const { overdue, urgent } = countByUrgency(items, today);
+  const consumableSummary = getConsumableSummary(items, today);
+  const { overdue, urgent } = consumableSummary;
+  const subSummary = getSubscriptionSummary(items, today);
   const categoryCounts = countByCategory(items);
-  const hasSubscriptions = items.some(isSubscription);
-  const subTotal = getMonthlySubscriptionTotal(items, today);
-  const registeredNames = new Set(items.map((item) => normalizeName(item.name)));
+  const registeredNames = new Set(allItems.map((item) => normalizeName(item.name)));
 
   // 카테고리별 묶어보기는 '전체' 칩일 때만 그룹 헤더를 쓴다.
   // 특정 카테고리 칩을 고르면 그룹 헤더 없이 그 카테고리의 임박순 리스트를 바로 보여준다.
-  const grouped = listViewMode === 'category' && filter === '전체';
+  const grouped = !isSubKind && listViewMode === 'category' && filter === '전체';
 
   // 2열 그리드를 numColumns 대신 "행 단위 데이터"로 만든다.
   // numColumns는 런타임에 바꿀 수 없어 리스트를 다시 만들어야 하고(스크롤 위치 초기화),
@@ -251,9 +259,24 @@ export default function HomeScreen() {
   const summaryColor = overdue > 0 ? colors.danger : urgent > 0 ? colors.warning : colors.success;
 
   const stats = [
-    { key: 'managed', label: t.home.statManaged, value: items.length, color: colors.primary },
-    { key: 'urgent', label: t.home.statUrgent, value: urgent, color: colors.warning },
-    { key: 'overdue', label: t.home.statOverdue, value: overdue, color: colors.danger },
+    {
+      key: 'managed',
+      label: t.home.statManaged,
+      value: items.length,
+      color: colors.primary,
+    },
+    {
+      key: 'urgent',
+      label: t.home.statUrgent,
+      value: urgent,
+      color: colors.warning,
+    },
+    {
+      key: 'overdue',
+      label: t.home.statOverdue,
+      value: overdue,
+      color: colors.danger,
+    },
   ];
 
   /**
@@ -263,123 +286,135 @@ export default function HomeScreen() {
   const bleedStyle = { marginLeft: -paddingLeft, marginRight: -paddingRight };
   const bleedContent = { paddingLeft, paddingRight };
 
+  const consumableSummaryCard = (
+    <GlassSurface style={styles.summaryCard}>
+      <Caption style={styles.summaryLabel}>{t.home.summaryLabel}</Caption>
+      <Text style={[styles.summaryText, { color: summaryColor }]}>{summaryText}</Text>
+      <View style={styles.statRow}>
+        {stats.map((stat) => (
+          // 카드 안의 보조 박스: iOS 순정 그룹 셀처럼 아주 옅은 시스템 필
+          <View key={stat.key} style={[styles.statPill, { backgroundColor: colors.input }]}>
+            <Text style={[styles.statValue, { color: stat.color }]}>{stat.value}</Text>
+            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{stat.label}</Text>
+          </View>
+        ))}
+      </View>
+    </GlassSurface>
+  );
+
+  const monthlyLabel = formatAmount(subSummary.monthly.total, subSummary.monthly.currency, lang);
+  const subAccent = colors.category['구독'];
+  const subscriptionSummaryCard = (
+    <GlassSurface style={styles.summaryCard}>
+      <View
+        accessible
+        accessibilityLabel={`${t.subscription.monthlyTotal} ${monthlyLabel}`}
+        style={styles.subTotalRow}>
+        <Text style={[styles.subTotalLabel, { color: colors.textSecondary }]}>
+          {t.subscription.monthlyTotal}
+        </Text>
+        <Text style={[styles.subTotalValue, { color: subAccent }]}>{monthlyLabel}</Text>
+      </View>
+      <Caption>{t.subscription.monthlyTotalHint}</Caption>
+      {subSummary.monthly.otherCurrencyCount > 0 ? (
+        <Caption>{t.subscription.otherCurrency(subSummary.monthly.otherCurrencyCount)}</Caption>
+      ) : null}
+      <View style={[styles.subTotalBox, { backgroundColor: colors.input }]}>
+        {/* 슬롯 ①: 이번 달 결제 예정 (항상 표시) */}
+        <View style={styles.subInfoRow}>
+          <CalendarClock size={16} color={subAccent} />
+          <Text style={[styles.subInfoText, { color: colors.text }]}>
+            {subSummary.dueTotal > 0
+              ? t.subscriptionHome.dueThisMonth(
+                  subSummary.dueCount,
+                  formatAmount(subSummary.dueTotal, subSummary.monthly.currency, lang),
+                )
+              : t.subscriptionHome.dueThisMonthNoAmount(subSummary.dueCount)}
+          </Text>
+        </View>
+        {subSummary.dueOtherCurrencyCount > 0 ? (
+          <Caption>{t.subscription.otherCurrency(subSummary.dueOtherCurrencyCount)}</Caption>
+        ) : null}
+        {/* 슬롯 ②: 체험 종료 임박 — 0건이면 내용만 숨기고 슬롯(위치)은 고정한다 */}
+        {subSummary.trialEndingCount > 0 ? (
+          <View style={styles.subInfoRow}>
+            <Clock size={16} color={colors.warningStrong} />
+            <Text style={[styles.subInfoText, { color: colors.warningStrong }]}>
+              {t.subscriptionHome.trialEnding(
+                subSummary.trialEndingCount,
+                subSummary.trialEndingName ?? '',
+              )}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    </GlassSurface>
+  );
+
   const listHeader = (
     <View style={styles.headerArea}>
       <View style={styles.titleBox}>
-        <H1>{t.appName}</H1>
-        <Soft>{t.home.subtitle}</Soft>
-        {/*
-          설정: 아이콘 + '설정' 텍스트의 투명 유리 캡슐.
-          아이폰 실기기(Expo Go)에서 오른쪽 위 구석은 터치가 앱에 전달되지 않아
-          타이틀 아래 왼쪽(실기기에서 정상 동작이 확인된 자리)에 둔다.
-        */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.home.settings}
-          hitSlop={SETTINGS_HIT_SLOP}
-          onPress={() => setSettingsVisible(true)}
-          style={styles.settingsPressable}>
-          {({ pressed }) => (
-            <GlassSurface
-              variant="clear"
-              radius={radius.pill}
-              pressed={pressed}
-              style={styles.settingsButton}>
-              <Settings size={16} color={colors.onGlass} strokeWidth={2.2} />
-              <Text style={[type.buttonSmall, { color: colors.onGlass }]}>{t.home.settings}</Text>
-            </GlassSurface>
-          )}
-        </Pressable>
+        <H1>{isSubKind ? t.subscriptionHome.title : t.appName}</H1>
+        <Soft>{isSubKind ? t.subscriptionHome.subtitle : t.home.subtitle}</Soft>
       </View>
 
-      {items.length > 0 ? (
-        <GlassSurface style={styles.summaryCard}>
-          <Caption style={styles.summaryLabel}>{t.home.summaryLabel}</Caption>
-          <Text style={[styles.summaryText, { color: summaryColor }]}>{summaryText}</Text>
-          <View style={styles.statRow}>
-            {stats.map((stat) => (
-              // 카드 안의 보조 박스: iOS 순정 그룹 셀처럼 아주 옅은 시스템 필
-              <View key={stat.key} style={[styles.statPill, { backgroundColor: colors.input }]}>
-                <Text style={[styles.statValue, { color: stat.color }]}>{stat.value}</Text>
-                <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{stat.label}</Text>
-              </View>
-            ))}
+      {isSubKind ? subscriptionSummaryCard : consumableSummaryCard}
+
+      {isSubKind ? null : (
+        <>
+          <View style={styles.sectionHeader}>
+            <H2>{t.home.presetsTitle}</H2>
+            <Caption>{t.home.presetsHint}</Caption>
           </View>
-          {hasSubscriptions ? (
-            <View style={[styles.subTotalBox, { backgroundColor: colors.input }]}>
-              <View
-                accessible
-                accessibilityLabel={`${t.subscription.monthlyTotal} ${formatAmount(
-                  subTotal.total,
-                  subTotal.currency,
-                  lang,
-                )}`}
-                style={styles.subTotalRow}>
-                <Text style={[styles.subTotalLabel, { color: colors.textSecondary }]}>
-                  {t.subscription.monthlyTotal}
-                </Text>
-                <Text style={[styles.subTotalValue, { color: colors.category['구독'] }]}>
-                  {formatAmount(subTotal.total, subTotal.currency, lang)}
-                </Text>
-              </View>
-              <Caption>{t.subscription.monthlyTotalHint}</Caption>
-              {subTotal.otherCurrencyCount > 0 ? (
-                <Caption>{t.subscription.otherCurrency(subTotal.otherCurrencyCount)}</Caption>
-              ) : null}
-            </View>
-          ) : null}
-        </GlassSurface>
-      ) : null}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[styles.presetRow, bleedContent]}
+            style={bleedStyle}>
+            {presets.map((preset) => {
+              const added = isPresetRegistered(preset.id, registeredNames);
+              return (
+                <Pressable
+                  key={preset.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.home.presetA11y(preset.name, preset.cycleDays)}
+                  onPress={() => handlePreset(preset)}>
+                  {({ pressed }) => (
+                    <GlassSurface
+                      pressed={pressed}
+                      radius={radius.lg}
+                      intensity={glass.chip}
+                      style={styles.presetCard}>
+                      <ItemIcon
+                        iconName={preset.iconName}
+                        color={colors.category[preset.category]}
+                        size={36}
+                      />
+                      <Text style={[styles.presetName, { color: colors.text }]} numberOfLines={1}>
+                        {preset.name}
+                      </Text>
+                      <View style={styles.presetMetaRow}>
+                        {added ? <Check size={12} color={colors.success} strokeWidth={3} /> : null}
+                        <Text
+                          style={[
+                            styles.presetMeta,
+                            {
+                              color: added ? colors.success : colors.textTertiary,
+                            },
+                          ]}>
+                          {added ? t.home.registered : t.common.days(preset.cycleDays)}
+                        </Text>
+                      </View>
+                    </GlassSurface>
+                  )}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </>
+      )}
 
-      <View style={styles.sectionHeader}>
-        <H2>{t.home.presetsTitle}</H2>
-        <Caption>{t.home.presetsHint}</Caption>
-      </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={[styles.presetRow, bleedContent]}
-        style={bleedStyle}>
-        {presets.map((preset) => {
-          const added = isPresetRegistered(preset.id, registeredNames);
-          return (
-            <Pressable
-              key={preset.id}
-              accessibilityRole="button"
-              accessibilityLabel={t.home.presetA11y(preset.name, preset.cycleDays)}
-              onPress={() => handlePreset(preset)}>
-              {({ pressed }) => (
-                <GlassSurface
-                  pressed={pressed}
-                  radius={radius.lg}
-                  intensity={glass.chip}
-                  style={styles.presetCard}>
-                  <ItemIcon
-                    iconName={preset.iconName}
-                    color={colors.category[preset.category]}
-                    size={36}
-                  />
-                  <Text style={[styles.presetName, { color: colors.text }]} numberOfLines={1}>
-                    {preset.name}
-                  </Text>
-                  <View style={styles.presetMetaRow}>
-                    {added ? <Check size={12} color={colors.success} strokeWidth={3} /> : null}
-                    <Text
-                      style={[
-                        styles.presetMeta,
-                        { color: added ? colors.success : colors.textTertiary },
-                      ]}>
-                      {added ? t.home.registered : t.common.days(preset.cycleDays)}
-                    </Text>
-                  </View>
-                </GlassSurface>
-              )}
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
-      {items.length > 0 ? (
+      {!isSubKind && items.length > 0 ? (
         <>
           <View style={[styles.sectionHeader, styles.sectionHeaderRow]}>
             <H2>{t.home.myItems}</H2>
@@ -410,7 +445,13 @@ export default function HomeScreen() {
     </View>
   );
 
-  const emptyState = (
+  const emptyState = isSubKind ? (
+    <EmptyState
+      emoji="💳"
+      title={t.subscriptionHome.emptyTitle}
+      description={t.subscriptionHome.emptyDesc}
+    />
+  ) : (
     <EmptyState
       emoji={items.length === 0 ? '🧺' : '🔍'}
       title={items.length === 0 ? t.home.emptyTitle : t.home.emptyFilteredTitle}
@@ -419,12 +460,15 @@ export default function HomeScreen() {
   );
 
   // 리스트 맨 아래 푸터: 대가성 문구 → 배너 광고 (플로팅 없이 스크롤 콘텐츠 끝에 정박)
+  // 광고 ①②: 해당 탭에 항목이 1개 이상일 때만 노출 (빈 화면에 광고만 남지 않게)
   const listFooter = (
     <View style={styles.footer}>
-      <AffiliateDisclosure />
-      <View style={styles.bannerSlot}>
-        <AdBannerPlaceholder />
-      </View>
+      {isSubKind ? null : <AffiliateDisclosure />}
+      {items.length > 0 ? (
+        <View style={styles.bannerSlot}>
+          <AdBannerPlaceholder />
+        </View>
+      ) : null}
     </View>
   );
 
@@ -487,7 +531,7 @@ export default function HomeScreen() {
       */}
       <LiquidGlassButton
         size={layout.fabSize}
-        accessibilityLabel={t.home.addA11y}
+        accessibilityLabel={isSubKind ? t.subscriptionHome.addA11y : t.home.addA11y}
         onPress={openCreateForm}
         style={[styles.fab, { right: floatingRight, bottom: fabBottom }]}>
         <Plus size={28} color={colors.onGlass} strokeWidth={2.4} />
@@ -509,14 +553,12 @@ export default function HomeScreen() {
       {formShown ? (
         <ItemFormModal
           visible
+          kind={kind}
           item={deepLinkCreate ? null : formTarget}
           onClose={closeForm}
           onSubmit={handleSubmitForm}
           onDelete={handleDelete}
         />
-      ) : null}
-      {settingsVisible ? (
-        <SettingsModal visible onClose={() => setSettingsVisible(false)} />
       ) : null}
       {onboardingShown ? (
         <OnboardingModal visible onClose={() => setHasSeenOnboarding(true)} />
@@ -546,16 +588,6 @@ const styles = StyleSheet.create({
   titleBox: {
     alignItems: 'flex-start',
     gap: spacing.xs,
-  },
-  settingsPressable: {
-    marginTop: spacing.sm,
-  },
-  settingsButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    minHeight: touch.min,
-    paddingHorizontal: spacing.lg,
   },
   summaryCard: {
     padding: spacing.xl,
@@ -593,6 +625,17 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderRadius: radius.lg,
     gap: spacing.xxs,
+  },
+  subInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: layout.touchTarget - spacing.md,
+  },
+  subInfoText: {
+    flex: 1,
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.semibold,
   },
   subTotalRow: {
     flexDirection: 'row',

@@ -61,20 +61,20 @@
     - 다섯 색은 색상환에서 겹치지 않게 둔다. 회색 계열은 쓰지 않는다 (비선택 필과 구분 불가). 틴트는 `${color}22`처럼 hex 알파를 붙이므로 6자리 hex만 쓴다.
     - `ItemFormModal` 카테고리 칩: `Chip accentColor`로 카테고리 색 점을 표시하고, 선택은 차콜 캡슐(`chipSelected`) + 굵은 글씨 + 점 둘레 링. 아이콘 그리드 선택 칸은 카테고리 색 틴트 `29`(약 16%) + 2pt 테두리.
   - iOS만 `BlurView` 사용. Android는 블러 없이 `*Fallback`(불투명도↑)으로 폴백 — SDK 58 Android 블러는 `BlurTargetView`가 필요하고 리스트 성능 비용이 크다.
-- **Edge-to-Edge:** 메인 리스트는 상태바 뒤부터 하단 광고 영역 위까지 깔고, 여백은 `contentContainerStyle`로만 준다.
+- **Edge-to-Edge:** 각 탭 화면(소모품·구독)의 리스트는 상태바 뒤부터 하단 탭 바 위까지 깔고, 여백은 `contentContainerStyle`로만 준다. 광고는 리스트 맨 끝에 정박한다.
   - 상단 여백은 `Math.max(insets.top, 20) + spacing.lg` 이상 (insets가 0으로 보고되는 환경 대비).
   - **상단에 고정 블러/오버레이를 두지 않는다.** 고정 사각형 블러의 끝선이 스크롤되는 큰 타이틀을 칼로 자른 것처럼 보이게 만든다 (실기기 확인).
-  - **AdMob 배너는 플로팅하지 않는다.** 메인 리스트의 `ListFooterComponent`(대가성 문구 아래, 스크롤 콘텐츠 맨 끝), 추가 모달(`ItemFormModal` 추가 모드) 스크롤 맨 끝, 설정 모달 맨 위(`InlineAdBanner`, 테마 그룹 앞)에 정박한다. 추가 모달의 sticky 푸터(저장 버튼) 안에는 넣지 않는다. 화면 위 고정 광고 레이어를 두지 않는다.
+  - **AdMob 배너는 플로팅하지 않는다 (4곳, 2026-12-14 승인).** ① 소모품 목록 `ListFooterComponent`(대가성 문구 아래, 스크롤 콘텐츠 맨 끝) ② 구독 목록 `ListFooterComponent`(같은 규칙) ③ 소모품·구독 추가 모달 스크롤 맨 끝(`InlineAdBanner`, 추가 모드만) ④ 설정 탭 맨 위(`InlineAdBanner`, 테마 그룹 앞). 목록 끝 배너(①②)는 해당 탭에 항목이 있을 때만 노출하고 빈 목록이면 숨긴다. 추가 모달의 sticky 푸터(저장 버튼) 안에는 넣지 않는다. 화면 위 고정 광고 레이어를 두지 않는다.
   - FAB은 `bottom: insets.bottom + spacing.lg`(홈 인디케이터 바로 위). 리스트 `paddingBottom`은 끝까지 스크롤했을 때 배너가 FAB에 가리지 않도록 FAB 높이만큼 확보한다.
 - **터치 차단 금지:** 배경·장식용 절대 위치 레이어(`AmbientBackground`, `GlassSurface` 내부 블러/막/하이라이트/테두리)는 반드시 `pointerEvents="none"`. 화면 위에 터치를 받는 투명 레이어를 두지 않는다.
-- **루트 레이아웃은 `Slot`** (단일 화면). 네이티브 `Stack`은 `headerShown: false`여도 숨은 내비게이션 바가 iOS 상단 터치를 가로챌 수 있어 쓰지 않는다. 화면 이동이 필요해지면 `Stack` + `headerShown: false`로 전환하고 상단 터치를 실기기에서 재확인한다.
+- **루트 레이아웃은 `Slot`**이고, 그 아래 하단 탭은 Native Tabs 3탭(소모품·구독·설정)이다. 탭 import 경로·아이콘 API는 SDK 58 문서(`expo-router/unstable-native-tabs` 또는 `native-tabs`)로 확인한다. 네이티브 `Stack`은 `headerShown: false`여도 숨은 내비게이션 바가 iOS 상단 터치를 가로챌 수 있어 쓰지 않는다. 화면 이동이 필요해지면 `Stack` + `headerShown: false`로 전환하고 상단 터치를 실기기에서 재확인한다.
 - 넉넉한 여백, 큰 라운드(16~28), 명확한 위계의 타이포그래피, 한 화면 한 목적.
 - 라이트/다크 모드는 `theme.ts`의 토큰으로 대응한다. 색은 항상 `useAppTheme()`로 읽는다 (`useColorScheme()` 직접 사용 금지).
   - 사용자 테마 선택(설정 > 화면 테마: 시스템/라이트/다크)은 `src/store/useSettingsStore.ts`(`reset-day-settings`)에 저장되고,
     `Appearance.setColorScheme()`으로 네이티브(BlurView·pageSheet·GlassView·키보드)까지 함께 덮어쓴다.
 - **오른쪽 위 구석에 핵심 버튼을 두지 않는다.** 실기기(iPhone)에서 이 영역의 터치가 앱에 전달되지 않는 현상을 확인했다. 닫기 버튼은 왼쪽 위.
-  - 타이틀 오른쪽에 둔 `⚙️` 버튼도 Expo Go 실기기에서 눌리지 않았다 (안전 영역 상단에서 약 38pt 아래였는데도). → `[⚙️ 설정]` 캡슐은 **타이틀·부제 아래 왼쪽**에 둔다.
-- **단일 화면(Single-Screen) 구조 유지:** 하단 탭 바를 두지 않는다. 부가 기능(테마·백업·앱 정보)은 `SettingsModal` 한 곳으로 모은다.
+  - 타이틀 오른쪽에 둔 `⚙️` 버튼도 Expo Go 실기기에서 눌리지 않았다 (안전 영역 상단에서 약 38pt 아래였는데도). 그래서 화면 상단에는 설정 진입 버튼을 두지 않고, 설정은 하단 '설정' 탭으로 연다 (2026-12-14, 기존 `[⚙️ 설정]` 캡슐 폐기).
+- **탭 구조 (2026-12-14):** 하단 Native Tabs 3탭 = 소모품 · 구독 · 설정. 부가 기능(테마·언어·알림·백업·앱 정보)은 설정 탭의 `SettingsContent` 한 곳에 모은다. 탭을 더 늘리지 않으며, 탭 추가는 사용자 승인 후 한다.
 
 ### 공통 UI 프리미티브 (2026-12-07 개편, `docs/redesign-2026-12.md`)
 - 화면은 인라인 스타일을 늘리지 말고 `Button`·`Badge`·`IconButton`·`TextField`·`EmptyState`·`Toast`·`Typography`(H1·H2·Body·Soft·Caption)·`FadeIn`을 조립한다. 크기·굵기는 `theme.ts`의 `type`·`touch`·`motion` 토큰.
@@ -180,7 +180,7 @@ export interface ConsumableItem {
 
 ### 3.5 설정 모달 & 1초 JSON 수동 백업/복원 — `src/components/SettingsModal.tsx`
 
-메인 타이틀 아래 왼쪽 `[⚙️ 설정]` 캡슐 버튼으로 연다. 섹션 순서: ① 화면 테마(시스템/라이트/다크 세그먼트, `useSettingsStore`에 영구 저장) ①-2 언어(`시스템 / 한국어 / English / 日本語 / 中文` 칩, §3.9) ② 푸시 알림 설정(마스터 스위치 · 알림 시점 칩 복수 선택(최소 1개) · 알림 시간 `TimePicker`(프리셋 칩 + 오전/오후 + 시/분 스테퍼, 5분 단위), OFF면 하위 옵션 비활성) ③ 데이터 백업 및 복원 ④ 앱 정보(버전 `getAppVersionLabel()` · `[앱 사용 가이드 보기]` · 로컬 알림 안내) ⑤ 약관 및 정책(`[서비스 이용약관]`·`[개인정보처리방침]` → `LegalDocumentModal` 인앱 전문, 오프라인 열람 + '웹에서 보기').
+하단 '설정' 탭에서 연다(설정 탭 화면 = `SettingsContent`, 이전 `SettingsModal` 구성을 그대로 옮긴다). 섹션 순서 맨 위에 광고 `InlineAdBanner`(§4.1 ④), 그 아래: ① 화면 테마(시스템/라이트/다크 세그먼트, `useSettingsStore`에 영구 저장) ①-2 언어(`시스템 / 한국어 / English / 日本語 / 中文` 칩, §3.9) ② 푸시 알림 설정(마스터 스위치 · 알림 시점 칩 복수 선택(최소 1개) · 알림 시간 `TimePicker`(프리셋 칩 + 오전/오후 + 시/분 스테퍼, 5분 단위), OFF면 하위 옵션 비활성) ③ 데이터 백업 및 복원 ④ 앱 정보(버전 `getAppVersionLabel()` · `[앱 사용 가이드 보기]` · 로컬 알림 안내) ⑤ 약관 및 정책(`[서비스 이용약관]`·`[개인정보처리방침]` → `LegalDocumentModal` 인앱 전문, 오프라인 열람 + '웹에서 보기').
 
 - **버전 표시 — `src/utils/appVersion.ts` `getAppVersionLabel()`:** 스토어에 올라간 값과 같게 `1.0.0 (2)` 형태로 보여준다.
   - EAS production은 `appVersionSource: "remote"` + `autoIncrement`라 빌드 번호가 app.json에 없다 → `expo-application`의 `nativeApplicationVersion`(iOS `CFBundleShortVersionString` / Android `versionName`)과 `nativeBuildVersion`(`CFBundleVersion` / `versionCode`)을 읽는다.
@@ -215,7 +215,7 @@ export interface ConsumableItem {
 
 - **원본은 한 곳:** `docs/legal/config.json`(앱명·개발자·문의 이메일·시행일·공개 URL) + `docs/legal/*.template.md`(`{{CONTACT_EMAIL}}` 등 자리표시자).
 - `node scripts/build-legal-docs.mjs` → `docs/privacy-policy.md`·`docs/terms-of-service.md`(저장소 열람용), `docs/index.html`·`docs/privacy.html`·`docs/terms.html`(Pages 배포용), `src/constants/legal.generated.ts`(인앱)를 생성한다. **생성 파일은 직접 수정하지 않는다.**
-- 문서 기준: 비맞춤형 배너 광고 3위치(메인 목록 하단·소모품 추가 화면 하단·설정 화면 상단, AdMob, ATT 요청 없음) · 기기 내부 저장(AsyncStorage) · 로컬 알림 · 쿠팡 파트너스 수수료 고지. 시행일 2026년 11월 9일.
+- 문서 기준: 비맞춤형 배너 광고 4위치(소모품 목록 하단·구독 목록 하단·소모품·구독 추가 화면 하단·설정 화면 상단, AdMob, ATT 요청 없음, 2026-12-14 개정안 — 게시본 반영은 `deploy-site.sh` 승인 후) · 기기 내부 저장(AsyncStorage) · 로컬 알림 · 쿠팡 파트너스 수수료 고지. 시행일 2026년 11월 9일.
 
 ### 3.5.2 공개 사이트 — GitHub Pages `yksoon.github.io` (Public 저장소 `yksoon/yksoon.github.io`)
 
@@ -325,7 +325,7 @@ export interface ConsumableItem {
 ### 4.1 AdMob 광고 (런타임 자동 전환 어댑터) — `src/components/AdComponents.tsx` + `src/utils/admob.ts`
 
 - 화면 코드는 오직 `AdComponents.tsx`의 export만 사용한다 (Props 고정):
-  - `AdBannerPlaceholder` — 메인 리스트 푸터(스크롤 콘텐츠 맨 끝)의 배너 (320×50, 50pt 높이 점유). **광고 위치는 이 배너 계열 3곳뿐이다**: 메인 푸터 `AdBannerPlaceholder`, 추가 모달 하단·설정 모달 상단 `InlineAdBanner`(`AdComponents.tsx`, 가용 폭 < 320이면 미표시). 전면·보상형 광고는 없다.
+  - `AdBannerPlaceholder` — 메인 리스트 푸터(스크롤 콘텐츠 맨 끝)의 배너 (320×50, 50pt 높이 점유). **광고 위치는 이 배너 계열 4곳뿐이다** (2026-12-14 승인): 소모품 목록 푸터·구독 목록 푸터 `AdBannerPlaceholder`(빈 목록이면 숨김), 소모품·구독 추가 모달 하단 `InlineAdBanner`, 설정 탭 상단 `InlineAdBanner`(`AdComponents.tsx`, 가용 폭 < 320이면 미표시). 전면·보상형 광고는 없다.
   - ⛔ 전면·보상형 광고는 넣지 않는다 (2026-11-09 결정, `InterstitialAdModal`·교체 완료 카운터 제거). 다시 넣으려면 개인정보처리방침도 함께 고친다.
 - `src/utils/admob.ts`가 런타임 환경을 감지한다:
   - **Expo Go / 웹 / 패키지 미설치 / 네이티브 모듈 미링크** → `googleMobileAds === null` → Liquid Glass **Mock UI**.
@@ -604,15 +604,15 @@ graph TD
     T --> V
     U --> V
 
-    H --> W[SettingsModal<br/>테마 / 백업·복원 / 앱 정보]
+    H --> W[설정 탭 SettingsContent<br/>테마 / 백업·복원 / 앱 정보]
     W -->|내보내기| X[JSON 직렬화 → expo-clipboard / Share]
     W -->|가져오기| Y[JSON 검증 → importItems]
     Y --> C2
     Y --> F
 
-    H --> Z[하단 AdBannerPlaceholder Mock<br/>+ 공정위 대가성 문구 11px 회색]
-    I --> Z2[추가 모달 맨 끝 InlineAdBanner<br/>sticky 푸터 밖, 추가 모드만]
-    W --> Z3[설정 모달 맨 위 InlineAdBanner<br/>테마 그룹 앞]
+    H --> Z[소모품·구독 목록 끝 AdBannerPlaceholder Mock<br/>+ 공정위 대가성 문구 11px 회색]
+    I --> Z2[소모품·구독 추가 모달 맨 끝 InlineAdBanner<br/>sticky 푸터 밖, 추가 모드만]
+    W --> Z3[설정 탭 맨 위 InlineAdBanner<br/>테마 그룹 앞]
 ```
 
 ---

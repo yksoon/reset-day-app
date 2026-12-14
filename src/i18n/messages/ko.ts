@@ -41,6 +41,22 @@ export const ko = {
     carWiper: '자동차 와이퍼',
     engineOil: '자동차 엔진오일',
   } satisfies Record<PresetId, string> as Record<PresetId, string>,
+  tabs: {
+    consumables: '소모품',
+    subscriptions: '구독',
+    settings: '설정',
+  },
+  subscriptionHome: {
+    title: '구독',
+    subtitle: '결제일 전에 미리 알려드려요',
+    dueThisMonth: (count: number, amount: string) => `이번 달 결제 예정 ${count}건 · ${amount}`,
+    dueThisMonthNoAmount: (count: number) => `이번 달 결제 예정 ${count}건`,
+    trialEnding: (count: number, name: string) => `체험 종료 임박 ${count}건 · ${name}`,
+    myItems: '내 구독',
+    emptyTitle: '아직 등록된 구독이 없어요',
+    emptyDesc: '오른쪽 아래 + 버튼을 누르면\n자주 쓰는 서비스를 바로 골라 추가할 수 있어요.',
+    addA11y: '새 구독 추가',
+  },
   home: {
     subtitle: '잊기 쉬운 소모품, 교체할 때 알려드려요',
     settings: '설정',
@@ -137,6 +153,8 @@ export const ko = {
     trialInvalid: '무료 체험 종료일을 YYYY-MM-DD 형식으로 입력해 주세요.',
   } satisfies Record<DraftErrorCode, string> as Record<DraftErrorCode, string>,
   subscription: {
+    newTitle: '새 구독 추가',
+    editEyebrow: '구독 수정',
     presetsTitle: '자주 쓰는 서비스',
     amountLabel: '결제 금액 (선택)',
     amountPlaceholder: '예: 9900',

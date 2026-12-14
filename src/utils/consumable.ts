@@ -11,6 +11,7 @@ import { getDeviceCurrency, isCurrencyCode } from './currency';
 import {
   calcNextReplaceDate,
   daysBetween,
+  daysUntilMonthEnd,
   getBillingWindow,
   getDDay,
   isAnchorTooFar,
@@ -261,4 +262,82 @@ export function groupByCategory(
 
 export function normalizeName(name: string): string {
   return name.replace(/\s+/g, '').toLowerCase();
+}
+
+/** 소모품 탭 요약: 구독은 제외하고 지남·임박(D-3 이하)·전체 개수 */
+export interface ConsumableSummary {
+  overdue: number;
+  urgent: number;
+  total: number;
+}
+
+export function getConsumableSummary(
+  items: readonly ConsumableItem[],
+  today: string = todayString(),
+): ConsumableSummary {
+  const consumables = items.filter((item) => !isSubscription(item));
+  return { ...countByUrgency(consumables, today), total: consumables.length };
+}
+
+export const TRIAL_ENDING_DAYS = 7;
+
+export interface SubscriptionSummary {
+  /** 월 환산 합계(기존 규칙) */
+  monthly: MonthlySubscriptionTotal;
+  /** 이번 달(오늘~말일) 결제 예정 건수 */
+  dueCount: number;
+  /** 이번 달 결제 예정 중 기기 통화 금액 합계 (금액 없는 항목은 합계에서만 제외) */
+  dueTotal: number;
+  /** 이번 달 결제 예정 중 기기 통화가 아닌 금액 항목 수 */
+  dueOtherCurrencyCount: number;
+  /** 오늘~7일 안에 끝나는 무료 체험 건수와 가장 빠른 항목명 */
+  trialEndingCount: number;
+  trialEndingName?: string;
+  total: number;
+}
+
+export function getSubscriptionSummary(
+  items: readonly ConsumableItem[],
+  today: string = todayString(),
+  deviceCurrency: string = getDeviceCurrency(),
+): SubscriptionSummary {
+  const subs = items.filter(isSubscription);
+  const monthEnd = daysUntilMonthEnd(today);
+  let dueCount = 0;
+  let dueTotal = 0;
+  let dueOtherCurrencyCount = 0;
+  let trialEndingCount = 0;
+  let trialEndingName: string | undefined;
+  let trialEndingIn = Number.POSITIVE_INFINITY;
+  for (const item of subs) {
+    const sub = item.subscription;
+    if (!sub) continue;
+    const dueIn = daysBetween(today, item.nextReplaceDate);
+    if (dueIn >= 0 && dueIn <= monthEnd) {
+      dueCount += 1;
+      if (sub.amount !== undefined) {
+        if (sub.currency === deviceCurrency) dueTotal += sub.amount;
+        else dueOtherCurrencyCount += 1;
+      }
+    }
+    if (sub.trialEndDate) {
+      const trialIn = daysBetween(today, sub.trialEndDate);
+      if (trialIn >= 0 && trialIn <= TRIAL_ENDING_DAYS) {
+        trialEndingCount += 1;
+        if (trialIn < trialEndingIn) {
+          trialEndingIn = trialIn;
+          trialEndingName = item.name;
+        }
+      }
+    }
+  }
+  return {
+    monthly: getMonthlySubscriptionTotal(items, today, deviceCurrency),
+    dueCount,
+    dueTotal,
+    dueOtherCurrencyCount,
+    trialEndingCount,
+    trialEndingName,
+    total: subs.length,
+  };
 }

@@ -9,8 +9,15 @@
 - 미해결: iOS Duo 스크린샷 미업로드(v4 duo 이미지 크기가 Apple 규격과 다름) → 규격 맞춰 다음 버전에 올림.
 - Play 스토어 이미지(v4 play/)는 아직 수동 업로드 안 됨(사용자 작업).
 
-## 2026-12-14 구독 관리 기능 (1.0.3, 미커밋, QA PASS)
+## 2026-12-14 구독 관리 기능 (1.0.3, 커밋 d9f6453 push, TestFlight 빌드 8 업로드)
 - 완료: '구독' 카테고리(로즈 #F43F5E/다크 #FB7185), 월·연 주기(말일·윤년 처리), 금액·월 합계(연÷12, 체험 제외), 갱신·체험 종료 알림, 프리셋 글로벌6+한국(ko), 관리·해지 버튼(openManageLink), persist v5·백업 v2, 위젯은 구독 제외. version 1.0.3, fingerprint 245b46df→d7262c93(새 런타임, 스토어 빌드 필요).
 - 변경: src/{types,utils(date,consumable,currency*,notifications,widgetSnapshot,affiliate,backup),store,constants(subscriptions*,icons,theme,legal.generated),i18n x4,components(ItemFormModal,ConsumableCard,MiniCalendar),app/index}.tsx·ts, app.json, docs/legal/*, docs/store/subscription-release.md, store/ios/store.config.json(ko 키워드 100B 정리)
-- 승인 대기: 커밋·push, 1.0.3 EAS 빌드·제출(iOS/Android), deploy-site.sh(정책 시행일을 출시일로 수정 후). **개인정보처리방침 갱신 필요.**
+- TestFlight: iOS 1.0.3(8) EAS c437136d, submission ffea9d07 (사용자 실기 확인 중)
+- 승인 대기: 1.0.3 심사 제출(1.0.2 승인 후), Android 빌드·제출, store/ios/screenshots/ 미커밋, deploy-site.sh(정책 시행일을 출시일로 수정 후). **개인정보처리방침 갱신 필요.**
 - 다음/참고: 1.0.2 심사 승인 시 v1.0.2 태그. 로즈가 danger #EE3F57과 유사(사용자 판단). notifications.ts:183 getTime 정렬(기존 코드) compareAsc 정리 후보. 1.0.3 스크린샷 새로 제작 필요.
+
+## 2026-12-14 하단 탭 분리 → 1.1.0 (미커밋, QA PASS)
+- 완료: NativeTabs [소모품|구독|설정], 탭별 요약 카드, 설정 탭화(시트 1겹), 광고 4곳(소모품·구독 목록 끝[항목 있을 때만]·추가 폼 끝·설정 상단), Duo 2열(목록·설정), version 1.1.0(사용자 위임, 마이너 +1), 법적 문서 재생성. fingerprint iOS d7262c93(1.0.3 빌드 8과 동일).
+- 변경: src/app/(tabs)/*, components/screens/ItemListScreen, SettingsContent(구 SettingsModal), ItemFormModal, OnboardingPreviews, utils/{consumable,date}, i18n x4, app.json, CLAUDE.md, docs/legal/*, docs/store/subscription-release.md, store/ios/store.config.json
+- 승인 대기: 커밋·push, 1.1.0 TestFlight, 심사 제출(1.0.2 승인 후), Android, deploy-site.sh(시행일 출시일로). **개인정보처리방침 갱신 필요**(광고 위치).
+- 다음: 실기기 확인 — Native Tabs insets.bottom/FAB 겹침, 위젯 딥링크 탭 전환. 1.1.0 스크린샷(탭 바 포함) 제작. CLAUDE.md 버전 규칙에 '기능 추가 시 마이너' 반영 여부.

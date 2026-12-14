@@ -59,7 +59,11 @@ interface ItemFormModalProps {
   onClose: () => void;
   onSubmit: (draft: ConsumableDraft) => Promise<void> | void;
   onDelete?: (item: ConsumableItem) => Promise<void> | void;
+  /** 추가 모드의 폼 종류. 수정 모드에서는 item에서 판단한다 (기본 consumable) */
+  kind?: ItemKind;
 }
+
+export type ItemKind = 'consumable' | 'subscription';
 
 const QUICK_DATES = [
   { key: 'today', daysAgo: 0 },
@@ -73,7 +77,14 @@ const EDIT_ICON_SIZE = 40;
 /**
  * 품목 추가/수정 모달. 부모가 열 때 마운트 / 닫을 때 언마운트하므로 열 때마다 입력값이 초기화된다.
  */
-export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: ItemFormModalProps) {
+export function ItemFormModal({
+  visible,
+  item,
+  onClose,
+  onSubmit,
+  onDelete,
+  kind = 'consumable',
+}: ItemFormModalProps) {
   const { colors } = useAppTheme();
   const { lang, t } = useI18n();
   const today = useToday();
@@ -83,8 +94,14 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
   const isEdit = Boolean(item);
 
   const [name, setName] = useState(item?.name ?? '');
-  const [category, setCategory] = useState<ConsumableCategory>(item?.category ?? '욕실');
-  const [iconName, setIconName] = useState(item?.iconName ?? 'package');
+  // 폼 종류: 수정 모드는 item에서, 추가 모드는 kind prop에서 정한다 (구독 ↔ 소모품 전환 경로 없음)
+  const isSubscriptionForm = item ? item.category === '구독' : kind === 'subscription';
+  const [category, setCategory] = useState<ConsumableCategory>(
+    item?.category ?? (isSubscriptionForm ? '구독' : '욕실'),
+  );
+  const [iconName, setIconName] = useState(
+    item?.iconName ?? (isSubscriptionForm ? 'repeat' : 'package'),
+  );
   const [cycleText, setCycleText] = useState(item ? String(item.cycleDays) : '30');
   const [lastReplacedDate, setLastReplacedDate] = useState(item?.lastReplacedDate ?? todayString);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -213,8 +230,12 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
       visible={visible}
       // 수정 모드: '소모품 수정' 서브라벨 + 처음 열었을 때의 원래 품목명(prop item.name).
       // 아래 입력창에서 이름을 지우거나 바꿔도 헤더는 원래 이름을 유지한다.
-      eyebrow={item ? t.form.editEyebrow : undefined}
-      title={item ? item.name : t.form.newTitle}
+      eyebrow={
+        item ? (isSubscriptionForm ? t.subscription.editEyebrow : t.form.editEyebrow) : undefined
+      }
+      title={
+        item ? item.name : isSubscriptionForm ? t.subscription.newTitle : t.form.newTitle
+      }
       titleIcon={
         item ? (
           <ItemIcon
@@ -238,20 +259,23 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
         />
       </View>
 
-      <View style={styles.section}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t.form.categoryLabel}</Text>
-        <View style={styles.wrapRow}>
-          {CONSUMABLE_CATEGORIES.map((value) => (
-            <Chip
-              key={value}
-              label={t.categories[value]}
-              selected={category === value}
-              accentColor={colors.category[value]}
-              onPress={() => handleSelectCategory(value)}
-            />
-          ))}
+      {/* 구독 폼: 카테고리 '구독' 고정 · 소모품 폼: '구독' 칩 숨김 */}
+      {isSubscriptionForm ? null : (
+        <View style={styles.section}>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>{t.form.categoryLabel}</Text>
+          <View style={styles.wrapRow}>
+            {CONSUMABLE_CATEGORIES.filter((value) => value !== '구독').map((value) => (
+              <Chip
+                key={value}
+                label={t.categories[value]}
+                selected={category === value}
+                accentColor={colors.category[value]}
+                onPress={() => handleSelectCategory(value)}
+              />
+            ))}
+          </View>
         </View>
-      </View>
+      )}
 
       <View style={styles.section}>
         <Text style={[styles.label, { color: colors.textSecondary }]}>{t.form.iconLabel}</Text>

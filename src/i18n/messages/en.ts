@@ -33,6 +33,22 @@ export const en: Messages = {
     carWiper: 'Wiper Blades',
     engineOil: 'Engine Oil',
   },
+  tabs: {
+    consumables: 'Supplies',
+    subscriptions: 'Subscriptions',
+    settings: 'Settings',
+  },
+  subscriptionHome: {
+    title: 'Subscriptions',
+    subtitle: 'Get reminded before each billing date',
+    dueThisMonth: (count: number, amount: string) => `${count} due this month · ${amount}`,
+    dueThisMonthNoAmount: (count: number) => `${count} due this month`,
+    trialEnding: (count: number, name: string) => `${count} trial ending soon · ${name}`,
+    myItems: 'My subscriptions',
+    emptyTitle: 'No subscriptions yet',
+    emptyDesc: 'Tap the + button at the bottom right\nto pick a popular service or add your own.',
+    addA11y: 'Add new subscription',
+  },
   home: {
     subtitle: 'We remind you when it’s time to replace the things you forget',
     settings: 'Settings',
@@ -127,6 +143,8 @@ export const en: Messages = {
     trialInvalid: 'Enter the free trial end date as YYYY-MM-DD.',
   },
   subscription: {
+    newTitle: 'New Subscription',
+    editEyebrow: 'Edit Subscription',
     presetsTitle: 'Popular services',
     amountLabel: 'Price (optional)',
     amountPlaceholder: 'e.g. 9.99',

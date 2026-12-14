@@ -265,3 +265,9 @@ export function isAnchorTooFar(rule: BillingRule, baseDate?: string): boolean {
 export function daysBetween(a: string, b: string): number {
   return differenceInCalendarDays(parseISO(b), parseISO(a));
 }
+
+/** today부터 그 달 말일까지 남은 일수 (말일 당일이면 0) */
+export function daysUntilMonthEnd(today: string): number {
+  const base = parseISO(today);
+  return differenceInCalendarDays(endOfMonth(base), base);
+}

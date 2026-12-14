@@ -32,6 +32,22 @@ export const zh: Messages = {
     carWiper: '汽车雨刮器',
     engineOil: '机油',
   },
+  tabs: {
+    consumables: '消耗品',
+    subscriptions: '订阅',
+    settings: '设置',
+  },
+  subscriptionHome: {
+    title: '订阅',
+    subtitle: '扣款日前提前提醒你',
+    dueThisMonth: (count: number, amount: string) => `本月待扣款 ${count} 项 · ${amount}`,
+    dueThisMonthNoAmount: (count: number) => `本月待扣款 ${count} 项`,
+    trialEnding: (count: number, name: string) => `免费试用即将结束 ${count} 项 · ${name}`,
+    myItems: '我的订阅',
+    emptyTitle: '还没有添加订阅',
+    emptyDesc: '点击右下角的 + 按钮，\n即可选择常用服务或自行添加。',
+    addA11y: '添加新订阅',
+  },
   home: {
     subtitle: '容易忘记的消耗品，到了更换时间就提醒你',
     settings: '设置',
@@ -125,6 +141,8 @@ export const zh: Messages = {
     trialInvalid: '请按YYYY-MM-DD格式填写免费试用结束日。',
   },
   subscription: {
+    newTitle: '添加新订阅',
+    editEyebrow: '编辑订阅',
     presetsTitle: '常用服务',
     amountLabel: '金额（选填）',
     amountPlaceholder: '例如：25',
