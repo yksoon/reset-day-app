@@ -24,3 +24,12 @@
 - 2026-12-14 커밋 da34736 push, iOS 1.1.0(9) EAS d0b37656 → TestFlight submission b1d91f42 (심사 미제출). 
 - ⚠️ 런타임: EAS 기준 1.1.0 fingerprint = 245b46df (1.0.1·1.0.2와 동일, 로컬 QA d7262c93은 불일치·원인 미확인). 1.0.x용 OTA가 1.1.0에, 1.1.0 OTA가 1.0.x에 서로 적용될 위험 → 1.1.0 출시 전 런타임 분리(예: 1.1.0 전용 runtimeVersion) 결정 필요. 그때까지 production OTA 보류.
 - 2026-12-14 구독 폼 아이콘 분리(커밋 e9ffb50 push, QA PASS). JS-only지만 런타임 245b46df가 1.0.x 스토어 빌드와 같아 production OTA 보류 → TestFlight 빌드 10 또는 런타임 분리 결정 대기.
+- 2026-12-15 런타임 마이너 분리(fingerprint.config.js, 커밋 d69e1be push). iOS 1.1.0(10) EAS 2fa57810, runtime 72a6f3e1(1.0.x 245b46df와 분리) → TestFlight submission 8d995478. 이후 1.1.x OTA 가능(1.0.x 무영향). 남은 일: 실기 피드백, 1.1.0 스크린샷, 1.0.2 승인 후 v1.0.2 태그, 1.1.0 심사·Android, deploy-site.sh(개인정보처리방침 갱신 필요).
+
+## ▶ 진행 중 Task (2026-12-15) — 1.1.0 출시 제출 [중단 시 여기서 이어서]
+사용자 지시: 가이드 맞춰 스크린샷 새로 제작 + ASO 준수 메타데이터 + iOS 1.1.0 심사 제출 + Android 빌드·제출. 토큰 부족 시 이 체크리스트로 재개.
+- [x] S1 1.0.2 = WAITING_FOR_REVIEW → 사용자 결정: 1.0.2 심사 철회 후 1.1.0 제출(v1.0.2 태그 없음). 스크린샷 가이드: store/ios/screenshots-and-device-test.md §B, 생성 스크립트 없음. Android submit track=alpha.
+- [x] S2 ASO: store/ios/store.config.json 키워드 교체, docs/store/play-listing-1.1.0.md, docs/store/screenshot-captions-1.1.0.md (바이트 수기 계산 → S4에서 재검증)
+- [x] S3 스크린샷: scripts/build-store-screenshots.mjs(playwright-core /root/.persist/tools/pw), iOS store/ios/screenshots/{loc}/{iphone-6.9,ipad-13}, Android assets/store/1.1.0/{loc}/{phone,tablet-7,tablet-10} 108장 규격 OK. 5번 캡션 설정 탭으로 수정 완료. PNG(83MB)는 스크립트로 재생성 가능 → 커밋 제외.
+- [x] S4 QA PASS(메타 한도·키워드 바이트·스크린샷 규격·알파 0·tsc·lint).
+- [ ] S5 커밋·push → deploy-site.sh(정책 시행일=제출일) → Android 1.1.0 빌드·제출 → iOS 메타·스크린샷 업로드 + 심사 제출 → push
