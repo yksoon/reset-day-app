@@ -23,3 +23,4 @@
 - 다음: 실기기 확인 — Native Tabs insets.bottom/FAB 겹침, 위젯 딥링크 탭 전환. 1.1.0 스크린샷(탭 바 포함) 제작. CLAUDE.md 버전 규칙에 '기능 추가 시 마이너' 반영 여부.
 - 2026-12-14 커밋 da34736 push, iOS 1.1.0(9) EAS d0b37656 → TestFlight submission b1d91f42 (심사 미제출). 
 - ⚠️ 런타임: EAS 기준 1.1.0 fingerprint = 245b46df (1.0.1·1.0.2와 동일, 로컬 QA d7262c93은 불일치·원인 미확인). 1.0.x용 OTA가 1.1.0에, 1.1.0 OTA가 1.0.x에 서로 적용될 위험 → 1.1.0 출시 전 런타임 분리(예: 1.1.0 전용 runtimeVersion) 결정 필요. 그때까지 production OTA 보류.
+- 2026-12-14 구독 폼 아이콘 분리(커밋 e9ffb50 push, QA PASS). JS-only지만 런타임 245b46df가 1.0.x 스토어 빌드와 같아 production OTA 보류 → TestFlight 빌드 10 또는 런타임 분리 결정 대기.

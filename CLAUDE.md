@@ -642,6 +642,7 @@ graphify query "openPurchaseLink" / graphify path "A" "B" / graphify explain "X"
 ### 버전·OTA 정책 (2026-12-11, 같이돌봄 방식)
 - `runtimeVersion: {policy: "fingerprint"}` — 네이티브 변경(패키지·플러그인·app.json 네이티브 필드)이 있으면 런타임이 바뀌어, 호환되지 않는 빌드에 OTA가 내려가지 않는다. 1.0.1부터 적용(1.0.0은 appVersion 정책 빌드라 `1.0.0` 런타임).
 - 스토어 버전은 `app.json` `version`, 빌드 번호는 EAS remote `autoIncrement`.
+- **마이너 단위 런타임 분리(1.1.0~):** 기능 추가 시 마이너 +1(사용자 결정), 버그·소폭 수정은 패치 +1. `fingerprint.config.js`가 `app.json` version의 major.minor를 extraSources로 fingerprint에 넣어, 1.1.x 패치끼리는 런타임 공유·1.0.x와는 분리된다(1.0.x는 이 파일 도입 전 커밋에서 계산된 `245b46df…` — 현재 트리에서 version만 1.0.x로 바꿔 재면 extraSources 때문에 다른 값이 나오므로 1.0.x 런타임 확인·OTA는 반드시 N-1 worktree(1.0.x 커밋)에서 한다, 1.1.x(ios)는 `72a6f3e1…`, 같은 마이너 안에서 네이티브가 바뀌면 달라짐). N+N-1은 '스토어 버전' 기준 그대로이며 마이너 경계에서 런타임이 갈려 N-1 백포트는 반드시 N-1 worktree에서 보낸다. EAS와 같은 로컬 재현: `npx expo-updates runtimeversion:resolve --platform ios`(JSON의 `runtimeVersion`). 파일은 커밋돼야 EAS에 반영된다. 주의: 이 출력의 `fingerprintSources[].hash`(예: `.gitignore`=d7262c93…)는 개별 소스 해시이지 런타임이 아니다.
 - **OTA 지원 범위: 현재 스토어 버전(N) + 직전 스토어 버전(N-1).** 더 오래된 버전엔 OTA를 보내지 않는다. 새 기능은 N에만, N-1에는 버그·보안 수정만 백포트. 같은 번들을 다른 런타임에 보내지 않는다(없는 네이티브 모듈 호출 크래시).
 - **릴리스 태그:** 스토어 버전마다 `vX.Y.Z` 태그 = 그 런타임 계열에서 마지막으로 OTA로 나간 커밋. 현재 `v1.0.0`(d44f6d8, 로컬). 새 스토어 버전을 낼 때 태그를 추가하고 N-2 이하는 지원 종료.
 - N-1 백포트: N(main)에서 수정·검증·OTA → `git worktree add /tmp/rd-v<N-1> -b release/<N-1> v<N-1>` → cherry-pick → 검증 + fingerprint가 N-1 런타임과 정확히 같은지 확인 → 그 worktree에서 `eas update --channel production --environment production --non-interactive` → 태그 이동·worktree 제거.
