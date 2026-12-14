@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { ConsumableDraft, ConsumableItem, ConsumablePreset } from '@/types/consumable';
 import type { WidgetPendingAction } from '@/types/widget';
-import { buildItem, itemToDraft } from '@/utils/consumable';
+import { buildItem, isSubscription, itemToDraft, rollSubscriptionItems } from '@/utils/consumable';
 import { isBeforeDateString, isValidDateString, todayString } from '@/utils/date';
 import { rescheduleAllNotifications } from '@/utils/notifications';
 import { updateDailyLog } from '@/utils/widgetSnapshot';
@@ -16,8 +16,9 @@ export const STORAGE_KEY = 'reset-day-storage';
  * v2: 품목 알림 ID 단일(notificationId) → 다중(notificationIds)
  * v3: 전면 광고 제거 → '오늘 교체 완료' 누적 카운터(replaceCount) 삭제
  * v4: 위젯 스트릭용 dailyLog 추가
+ * v5: 카테고리 '구독' + subscription 필드 (구독인데 subscription 없는 항목은 '기타'로 강등)
  */
-export const STORAGE_VERSION = 4;
+export const STORAGE_VERSION = 5;
 
 interface PersistedState {
   items: ConsumableItem[];
@@ -36,6 +37,8 @@ interface ConsumableState extends PersistedState {
   removeItem: (id: string) => Promise<void>;
   /** 교체 완료 처리: 마지막 교체일 = 오늘 → 다음 주기 재계산 */
   markReplacedToday: (id: string) => Promise<void>;
+  /** 결제일이 지난 구독의 다음 결제일을 다시 계산하고 알림을 재예약 (멱등). 바뀐 게 없으면 아무것도 하지 않는다 */
+  rollSubscriptions: (today?: string) => Promise<void>;
   /** 백업 복원: 전체 덮어쓰기 후 알림 일괄 재예약 */
   importItems: (items: ConsumableItem[]) => Promise<void>;
   /**
@@ -55,6 +58,7 @@ interface ConsumableState extends PersistedState {
 /** v1 품목(단일 notificationId) → v2 품목(notificationIds). 실제 예약 정리는 전체 재예약이 담당 */
 function migrateItem(raw: ConsumableItem): ConsumableItem {
   const { notificationId, ...rest } = raw;
+  if (rest.category === '구독' && !rest.subscription) rest.category = '기타';
   const ids = Array.isArray(rest.notificationIds)
     ? rest.notificationIds.filter((value): value is string => typeof value === 'string')
     : notificationId
@@ -136,7 +140,7 @@ export const useConsumableStore = create<ConsumableState>()(
 
         markReplacedToday: async (id) => {
           const previous = get().items.find((item) => item.id === id);
-          if (!previous) return;
+          if (!previous || isSubscription(previous)) return;
 
           const updated = buildItem(
             { ...itemToDraft(previous), lastReplacedDate: todayString() },
@@ -146,6 +150,14 @@ export const useConsumableStore = create<ConsumableState>()(
           set((state) => ({
             items: state.items.map((item) => (item.id === id ? updated : item)),
           }));
+          await resync();
+        },
+
+        rollSubscriptions: async (today = todayString()) => {
+          const current = get().items;
+          const rolled = rollSubscriptionItems(current, today);
+          if (rolled === current) return;
+          set({ items: rolled });
           await resync();
         },
 
@@ -161,7 +173,7 @@ export const useConsumableStore = create<ConsumableState>()(
           for (const action of actions) {
             const previous = items.find((item) => item.id === action.itemId);
             // 삭제된 품목·미래 날짜·이미 그날 이후 교체된 품목은 건너뛴다
-            if (!previous || isBeforeDateString(today, action.date)) continue;
+            if (!previous || isSubscription(previous) || isBeforeDateString(today, action.date)) continue;
             if (!isBeforeDateString(previous.lastReplacedDate, action.date)) continue;
             const updated = buildItem(
               { ...itemToDraft(previous), lastReplacedDate: action.date },
@@ -195,6 +207,7 @@ export const useConsumableStore = create<ConsumableState>()(
       migrate: (persistedState) => {
         // v1 → v2: notificationId(단일) → notificationIds(다중). 필드별로 검증·보정한다.
         // v2 → v3: replaceCount는 버린다. v3 → v4: dailyLog를 빈 기록으로 시작한다.
+        // v4 → v5: 구독 필드 추가 (migrateItem이 subscription 없는 '구독'을 '기타'로 강등).
         const state = (persistedState ?? {}) as Partial<PersistedState>;
         return {
           items: Array.isArray(state.items) ? state.items.map(migrateItem) : [],

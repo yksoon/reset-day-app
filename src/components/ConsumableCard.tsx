@@ -1,4 +1,4 @@
-import { Check, History, ShoppingCart } from 'lucide-react-native';
+import { Check, ExternalLink, History, ShoppingCart } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -13,13 +13,16 @@ import {
 } from '@/constants/theme';
 import { useI18n } from '@/i18n/useI18n';
 import type { ConsumableItem } from '@/types/consumable';
-import { getUrgencyLevel, type UrgencyLevel } from '@/utils/consumable';
+import { openManageLink } from '@/utils/affiliate';
+import { getUrgencyLevel, isSubscription, type UrgencyLevel } from '@/utils/consumable';
+import { formatAmount } from '@/utils/currency';
 import {
   formatDDay,
   formatDisplayDate,
   getCycleProgress,
   getDDay,
   getDaysSinceReplaced,
+  isBeforeDateString,
 } from '@/utils/date';
 
 import { Badge, type BadgeTone } from './Badge';
@@ -59,8 +62,10 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
   const { colors } = useAppTheme();
   const { lang, t } = useI18n();
   const dday = getDDay(item.nextReplaceDate, today);
-  const status =
-    dday < 0
+  const isSub = isSubscription(item);
+  const status = isSub
+    ? t.subscription.renewsOn(formatDisplayDate(item.nextReplaceDate, lang))
+    : dday < 0
       ? t.card.overdueBy(Math.abs(dday))
       : dday === 0
         ? t.card.dueToday
@@ -69,6 +74,21 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
   const accent = urgencyColor(level, colors);
   const progress = getCycleProgress(item.lastReplacedDate, item.cycleDays, today);
   const isUrgentPurchase = level !== 'normal';
+  const sub = isSubscription(item) ? item.subscription : undefined;
+  const trialActive = !!sub?.trialEndDate && !isBeforeDateString(sub.trialEndDate, today);
+  let subMeta: string | null = null;
+  if (sub) {
+    const every =
+      sub.unit === 'month'
+        ? sub.count === 1
+          ? t.subscription.everyMonth
+          : t.subscription.everyMonths(sub.count)
+        : sub.count === 1
+          ? t.subscription.everyYear
+          : t.subscription.everyYears(sub.count);
+    subMeta =
+      sub.amount !== undefined ? `${formatAmount(sub.amount, sub.currency, lang)} · ${every}` : every;
+  }
   const replacedToday = item.lastReplacedDate === today;
   const daysSinceReplaced = getDaysSinceReplaced(item.lastReplacedDate, today);
 
@@ -130,6 +150,20 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
     />
   );
 
+  // 구독: 구매·교체 완료 대신 관리·해지 페이지 버튼 하나
+  const manageButton = (
+    <Button
+      compact
+      tone="soft"
+      accessibilityRole="link"
+      accessibilityLabel={t.subscription.manageA11y(item.name)}
+      label={t.subscription.manageButton}
+      icon={(color) => <ExternalLink size={16} color={color} strokeWidth={2.2} />}
+      onPress={() => void openManageLink(item, lang)}
+      style={styles.flex}
+    />
+  );
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -145,11 +179,22 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
                 {item.name}
               </Text>
               <Text style={[styles.meta, { color: colors.textTertiary }]} numberOfLines={1}>
-                {t.card.meta(t.categories[item.category], item.cycleDays)}
+                {subMeta
+                  ? `${t.categories[item.category]} · ${subMeta}`
+                  : t.card.meta(t.categories[item.category], item.cycleDays)}
               </Text>
             </View>
             <Badge large tone={urgencyTone(level)} label={formatDDay(dday)} />
           </View>
+
+          {sub && trialActive && sub.trialEndDate ? (
+            <View style={styles.trialRow}>
+              <Badge
+                tone="primary"
+                label={t.subscription.trialBadge(formatDisplayDate(sub.trialEndDate, lang))}
+              />
+            </View>
+          ) : null}
 
           <View style={styles.progressBox}>
             <View
@@ -167,7 +212,9 @@ export function ConsumableCard({ item, today, onPress, onReplace, onPurchase }: 
             <Text style={[styles.status, { color: urgencyTextColor(level, colors) }]}>{status}</Text>
           </View>
 
-          {isUrgentPurchase ? (
+          {isSub ? (
+            <View style={styles.buttonRow}>{manageButton}</View>
+          ) : isUrgentPurchase ? (
             <View style={styles.buttonColumn}>
               {purchaseButton}
               <View style={styles.buttonRow}>{replaceButton}</View>
@@ -220,6 +267,10 @@ const styles = StyleSheet.create({
   status: {
     fontSize: fontSize.sm,
     fontWeight: fontWeight.medium,
+  },
+  trialRow: {
+    flexDirection: 'row',
+    marginTop: -spacing.xs,
   },
   buttonColumn: {
     gap: spacing.sm,

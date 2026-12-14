@@ -8,13 +8,13 @@ export const LEGAL_CONTACT_EMAIL = "ksyong1990@gmail.com";
 /** 개발자 웹사이트 (GitHub Pages) */
 export const LEGAL_SITE_URL = "https://yksoon.github.io/";
 
-export const LEGAL_EFFECTIVE_DATE = "2026년 12월 12일";
+export const LEGAL_EFFECTIVE_DATE = "2026년 12월 14일";
 
 export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
   "privacy": {
     "id": "privacy",
     "title": "개인정보처리방침",
-    "effectiveDate": "2026년 12월 12일",
+    "effectiveDate": "2026년 12월 14일",
     "publicUrl": "https://yksoon.github.io/privacy.html",
     "blocks": [
       {
@@ -79,6 +79,22 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "inlines": [
           {
             "text": "소모품 목록: 품목명, 카테고리, 아이콘, 교체 주기, 마지막 교체일, 다음 교체일, 이용자가 직접 입력한 구매 링크"
+          }
+        ]
+      },
+      {
+        "type": "bullet",
+        "inlines": [
+          {
+            "text": "구독 정보(이용자가 직접 입력한 경우에만): 구독 서비스명, 결제 금액·통화, 결제 주기(월·연), 다음 결제일, 무료 체험 종료일, 관리 페이지 링크"
+          }
+        ]
+      },
+      {
+        "type": "bullet",
+        "inlines": [
+          {
+            "text": "앱은 결제 정보(카드 번호 등)를 받지 않으며, 결제·해지는 Apple 또는 Google의 구독 관리 화면에서 이루어집니다. 이 구독 정보는 갱신 알림과 월 구독료 합계 표시에만 쓰입니다."
           }
         ]
       },
@@ -391,6 +407,14 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "bullet",
         "inlines": [
           {
+            "text": "구독 관리 페이지 열기: 이용자가 구독 항목에서 '관리·해지 페이지 열기'를 누르면 이용자가 지정한 관리 페이지 주소, 또는 Apple(구독 관리 페이지) / Google Play(구독 관리 페이지)를 엽니다. 이동한 이후에는 해당 서비스의 개인정보처리방침이 적용됩니다."
+          }
+        ]
+      },
+      {
+        "type": "bullet",
+        "inlines": [
+          {
             "text": "구매 링크 열기: 이용자가 구매 버튼을 누르면 쿠팡 파트너스 링크를 확인하기 위해 쿠팡 서버에 요청하고, 쿠팡 앱 또는 웹 브라우저로 이동합니다. 이때 쿠팡이 접속 정보와 제휴 추적용 쿠키를 처리할 수 있으며, 이동한 이후에는 쿠팡의 개인정보처리방침이 적용됩니다."
           }
         ]
@@ -573,7 +597,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "bullet",
         "inlines": [
           {
-            "text": "시행일: 2026년 12월 12일"
+            "text": "시행일: 2026년 12월 14일"
           }
         ]
       }
@@ -582,7 +606,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
   "terms": {
     "id": "terms",
     "title": "서비스 이용약관",
-    "effectiveDate": "2026년 12월 12일",
+    "effectiveDate": "2026년 12월 14일",
     "publicUrl": "https://yksoon.github.io/terms.html",
     "blocks": [
       {
@@ -697,6 +721,14 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "inlines": [
           {
             "text": "기기 안에서 예약되는 교체일 로컬 알림"
+          }
+        ]
+      },
+      {
+        "type": "bullet",
+        "inlines": [
+          {
+            "text": "정기 구독 관리: 월·연 주기 구독의 다음 결제일·금액·무료 체험 종료일을 이용자가 직접 입력해 기록하고, 갱신일·무료 체험 종료 전 로컬 알림을 제공 (구독료 합계는 참고용 환산 값)"
           }
         ]
       },
@@ -877,6 +909,14 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "bullet",
         "inlines": [
           {
+            "text": "구독 관리 기능의 금액·다음 결제일·체험 종료일은 이용자가 입력한 참고 정보이며, 실제 결제 금액·갱신·해지는 Apple 또는 Google 등 해당 스토어의 구독 설정에서 확인해야 합니다. 개발자는 구독 결제를 처리하지 않으며, 입력 오류나 알림 지연으로 발생한 요금 문제에 책임을 지지 않습니다."
+          }
+        ]
+      },
+      {
+        "type": "bullet",
+        "inlines": [
+          {
             "text": "특히 자동차 엔진오일·와이퍼 등 안전과 관련된 소모품은 반드시 차량 제조사 권장 주기와 정비 전문가의 점검을 따라야 합니다."
           }
         ]
@@ -1011,7 +1051,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "bullet",
         "inlines": [
           {
-            "text": "이 약관은 2026년 12월 12일부터 시행합니다."
+            "text": "이 약관은 2026년 12월 14일부터 시행합니다."
           }
         ]
       }

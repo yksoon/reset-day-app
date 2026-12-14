@@ -25,22 +25,24 @@ interface MiniCalendarProps {
   /** 오늘 ('YYYY-MM-DD'). 이후 날짜는 비활성화 */
   today: string;
   onSelect: (value: string) => void;
+  /** true면 미래 날짜·미래 달도 고를 수 있다 (구독 다음 결제일·체험 종료일) */
+  allowFuture?: boolean;
 }
 
 /**
  * 인라인 월간 미니 달력 (date-fns 기반).
  * 처음 열 때는 선택된 날짜의 달(없으면 이번 달)을 보여주고, 미래 날짜·미래 달은 고를 수 없다.
  */
-export function MiniCalendar({ value, today, onSelect }: MiniCalendarProps) {
+export function MiniCalendar({ value, today, onSelect, allowFuture = false }: MiniCalendarProps) {
   const { colors } = useAppTheme();
   const { lang, t } = useI18n();
   const selected = isValidDateString(value) ? value : null;
   const [month, setMonth] = useState(() =>
-    monthOf(selected && !isAfterDateString(selected, today) ? selected : today),
+    monthOf(selected && (allowFuture || !isAfterDateString(selected, today)) ? selected : today),
   );
 
   const currentMonth = monthOf(today);
-  const canGoNext = isAfterDateString(currentMonth, month);
+  const canGoNext = allowFuture || isAfterDateString(currentMonth, month);
   const weeks = getCalendarWeeks(month);
 
   return (
@@ -92,7 +94,7 @@ export function MiniCalendar({ value, today, onSelect }: MiniCalendarProps) {
             if (!date) return <View key={`blank-${index}`} style={styles.cell} />;
             const isSelected = date === selected;
             const isToday = date === today;
-            const isFuture = isAfterDateString(date, today);
+            const isFuture = !allowFuture && isAfterDateString(date, today);
             const textColor = isSelected
               ? colors.onChipSelected
               : isToday

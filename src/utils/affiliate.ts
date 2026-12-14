@@ -20,6 +20,7 @@ import {
   GOOGLE_SHOPPING_SEARCH_URL,
   PRODUCT_LINK_SLOTS,
 } from '@/constants/monetization';
+import { getManageUrl } from '@/constants/subscriptions';
 import { getMessages, type AppLanguage } from '@/i18n';
 import type { ConsumableCategory, ConsumableItem } from '@/types/consumable';
 
@@ -270,6 +271,11 @@ export function buildAppSearchDeepLink(name: string): string {
 type PurchaseTarget = Pick<ConsumableItem, 'name' | 'purchaseUrl'> &
   Partial<Pick<ConsumableItem, 'category'>>;
 
+/** 구독 항목은 구매 링크 대상이 아니다 (관리·해지 페이지는 `openManageLink`) */
+function isSubscriptionTarget(item: Partial<Pick<ConsumableItem, 'category'>>): boolean {
+  return item.category === '구독';
+}
+
 /** 구글 쇼핑 검색 URL (한국어 외 언어) */
 export function buildGoogleShoppingUrl(name: string, language: Exclude<AppLanguage, 'ko'>): string {
   return GOOGLE_SHOPPING_SEARCH_URL.replace(QUERY_PLACEHOLDER, encodeURIComponent(name.trim())).replace(
@@ -287,7 +293,8 @@ export function resolvePurchaseLink(
   item: PurchaseTarget,
   config: AffiliateConfig = currentConfig,
   language: AppLanguage = 'ko',
-): ResolvedPurchaseLink {
+): ResolvedPurchaseLink | null {
+  if (isSubscriptionTarget(item)) return null;
   const userUrl = item.purchaseUrl?.trim();
   if (userUrl && !isBlockedPurchaseUrl(userUrl)) return { source: 'user', url: ensureScheme(userUrl) };
 
@@ -515,6 +522,7 @@ export async function openPurchaseLink(
 ): Promise<void> {
   alertLanguage = language;
   const link = resolvePurchaseLink(item, currentConfig, language);
+  if (!link) return;
   const query = getSearchQuery(item.name, undefined, item.category);
 
   if (link.source === 'google') {
@@ -533,6 +541,18 @@ export async function openPurchaseLink(
     if (opened) return;
     console.warn('[affiliate] 링크 열기 실패', link.url);
   }
+  const t = getMessages(language);
+  Alert.alert(t.affiliate.openFailTitle, t.affiliate.openFailBody);
+}
+
+/** 구독 '관리·해지 페이지 열기' — 항목 manageUrl(https) → 플랫폼 기본 구독 페이지. 실패하면 안내 Alert */
+export async function openManageLink(
+  item: Pick<ConsumableItem, 'subscription'>,
+  language: AppLanguage = 'ko',
+): Promise<void> {
+  const url = getManageUrl(item);
+  if (await tryOpen(url)) return;
+  console.warn('[subscription] 관리 페이지 열기 실패', url);
   const t = getMessages(language);
   Alert.alert(t.affiliate.openFailTitle, t.affiliate.openFailBody);
 }

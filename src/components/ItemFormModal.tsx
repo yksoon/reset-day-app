@@ -5,6 +5,10 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ICON_NAMES } from '@/constants/icons';
 import { QUICK_CYCLE_DAYS } from '@/constants/presets';
 import {
+  getSubscriptionPresets,
+  type SubscriptionPresetId,
+} from '@/constants/subscriptions';
+import {
   fontSize,
   fontWeight,
   layout,
@@ -20,8 +24,10 @@ import {
   type ConsumableCategory,
   type ConsumableDraft,
   type ConsumableItem,
+  type SubscriptionUnit,
 } from '@/types/consumable';
 import { MAX_NAME_LENGTH, validateDraft } from '@/utils/consumable';
+import { getDeviceCurrency } from '@/utils/currency';
 import {
   calcNextReplaceDate,
   daysBeforeString,
@@ -42,6 +48,7 @@ import { Button } from './Button';
 import { Chip } from './Chip';
 import { ItemIcon } from './ItemIcon';
 import { MiniCalendar } from './MiniCalendar';
+import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { SheetModal } from './SheetModal';
 import { TextField } from './TextField';
 
@@ -85,6 +92,44 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // 구독 입력 (category '구독'일 때만 화면에 보인다)
+  const sub = item?.subscription;
+  const isSub = category === '구독';
+  const [presetId, setPresetId] = useState<SubscriptionPresetId | null>(null);
+  const [subUnit, setSubUnit] = useState<SubscriptionUnit>(sub?.unit ?? 'month');
+  const [subCountText, setSubCountText] = useState(String(sub?.count ?? 1));
+  const [amountText, setAmountText] = useState(sub?.amount !== undefined ? String(sub.amount) : '');
+  const [anchorDate, setAnchorDate] = useState(
+    sub ? item?.nextReplaceDate ?? sub.anchorDate : todayString,
+  );
+  const [anchorCalendarOpen, setAnchorCalendarOpen] = useState(false);
+  const [trialDate, setTrialDate] = useState(sub?.trialEndDate ?? '');
+  const [trialCalendarOpen, setTrialCalendarOpen] = useState(false);
+  const [manageUrl, setManageUrl] = useState(sub?.manageUrl ?? '');
+  // 통화는 생성 시 기기 통화로 고정, 수정 시에는 저장된 통화 유지
+  const currency = sub?.currency ?? getDeviceCurrency();
+  const subPresets = getSubscriptionPresets(lang);
+  const unitOptions: readonly SegmentOption<SubscriptionUnit>[] = [
+    { value: 'month', label: t.subscription.unitMonth },
+    { value: 'year', label: t.subscription.unitYear },
+  ];
+
+  const handleSelectCategory = (value: ConsumableCategory) => {
+    setCategory(value);
+    // 구독으로 바꿀 때 기본 아이콘(상자)이면 반복 아이콘으로
+    if (value === '구독' && iconName === 'package') setIconName('repeat');
+  };
+
+  const handlePickPreset = (id: SubscriptionPresetId) => {
+    const preset = subPresets.find((p) => p.id === id);
+    if (!preset) return;
+    setPresetId(id);
+    setName(t.subscriptionPresets[id]);
+    setIconName(preset.iconName);
+    setSubUnit(preset.unit);
+    setManageUrl(preset.manageUrl ?? '');
+  };
+
   const cycleDays = Number(cycleText);
   const dateValid = isValidDateString(lastReplacedDate);
   const canPreview = Number.isInteger(cycleDays) && cycleDays > 0 && dateValid;
@@ -101,6 +146,7 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
 
   const handleSubmit = async () => {
     if (submitting) return;
+    const amountValue = amountText.trim() === '' ? undefined : Number(amountText);
     const draft: ConsumableDraft = {
       name,
       category,
@@ -108,6 +154,19 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
       cycleDays,
       lastReplacedDate: lastReplacedDate.trim(),
       purchaseUrl,
+      subscription: isSub
+        ? {
+            unit: subUnit,
+            count: Number(subCountText),
+            // 수정 때 날짜를 건드리지 않았다면 원래 기준일 유지 (말일 보정 방지)
+            anchorDate:
+              sub && anchorDate === item?.nextReplaceDate ? sub.anchorDate : anchorDate.trim(),
+            amount: amountValue,
+            currency,
+            trialEndDate: trialDate.trim() || undefined,
+            manageUrl: manageUrl.trim() || undefined,
+          }
+        : undefined,
     };
     const validationError = validateDraft(draft);
     if (validationError) {
@@ -188,7 +247,7 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
               label={t.categories[value]}
               selected={category === value}
               accentColor={colors.category[value]}
-              onPress={() => setCategory(value)}
+              onPress={() => handleSelectCategory(value)}
             />
           ))}
         </View>
@@ -224,6 +283,196 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
         </View>
       </View>
 
+      {isSub ? (
+        <>
+          {!isEdit ? (
+            <View style={styles.section}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                {t.subscription.presetsTitle}
+              </Text>
+              <View style={styles.wrapRow}>
+                {subPresets.map((preset) => (
+                  <Chip
+                    key={preset.id}
+                    label={t.subscriptionPresets[preset.id]}
+                    selected={presetId === preset.id}
+                    onPress={() => handlePickPreset(preset.id)}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          <View style={styles.section}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>
+              {t.subscription.amountLabel}
+            </Text>
+            <View style={styles.dateRow}>
+              <TextField
+                accessibilityLabel={t.subscription.amountLabel}
+                value={amountText}
+                onChangeText={(text) => setAmountText(text.replace(',', '.').replace(/[^0-9.]/g, ''))}
+                placeholder={t.subscription.amountPlaceholder}
+                keyboardType="decimal-pad"
+                maxLength={12}
+                containerStyle={styles.flex}
+              />
+              <View
+                accessible
+                accessibilityLabel={`${t.subscription.currencyA11y} ${currency}`}
+                style={[styles.currencyBox, { backgroundColor: colors.input }]}>
+                <Text style={[styles.currencyText, { color: colors.textSecondary }]}>{currency}</Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.section}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>
+              {t.subscription.unitLabel}
+            </Text>
+            <SegmentedControl
+              accessibilityLabel={t.subscription.unitLabel}
+              options={unitOptions}
+              value={subUnit}
+              onChange={setSubUnit}
+            />
+            <TextField
+              accessibilityLabel={t.subscription.countLabel}
+              value={subCountText}
+              onChangeText={(text) => setSubCountText(text.replace(/[^0-9]/g, ''))}
+              keyboardType="number-pad"
+              placeholder="1"
+              maxLength={2}
+            />
+            <Text style={[styles.helper, { color: colors.textTertiary }]}>
+              {t.subscription.countLabel}
+            </Text>
+          </View>
+
+          <View style={styles.section}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>
+              {t.subscription.nextBillingLabel}
+            </Text>
+            <View style={styles.dateRow}>
+              <TextField
+                accessibilityLabel={t.subscription.nextBillingLabel}
+                value={anchorDate}
+                onChangeText={(text) => setAnchorDate(formatDateInput(text))}
+                placeholder="YYYY-MM-DD"
+                keyboardType="number-pad"
+                autoCorrect={false}
+                maxLength={10}
+                containerStyle={styles.flex}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  anchorCalendarOpen ? t.form.calendarCloseA11y : t.form.calendarOpenA11y
+                }
+                accessibilityState={{ expanded: anchorCalendarOpen }}
+                onPress={() => setAnchorCalendarOpen((open) => !open)}
+                style={({ pressed }) => [
+                  styles.calendarButton,
+                  {
+                    backgroundColor: anchorCalendarOpen ? colors.primarySoft : colors.input,
+                    opacity: pressed ? 0.6 : 1,
+                  },
+                ]}>
+                <CalendarDays
+                  size={20}
+                  color={anchorCalendarOpen ? colors.primary : colors.textSecondary}
+                />
+              </Pressable>
+            </View>
+            {anchorDate.length === DATE_INPUT_LENGTH && !isValidDateString(anchorDate) ? (
+              <Text style={[styles.helper, { color: colors.danger }]}>{t.form.dateInvalid}</Text>
+            ) : null}
+            {anchorCalendarOpen ? (
+              <MiniCalendar
+                allowFuture
+                value={anchorDate}
+                today={today}
+                onSelect={(value) => {
+                  setAnchorDate(value);
+                  setAnchorCalendarOpen(false);
+                }}
+              />
+            ) : null}
+          </View>
+
+          <View style={styles.section}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>
+              {t.subscription.trialLabel}
+            </Text>
+            <View style={styles.dateRow}>
+              <TextField
+                accessibilityLabel={t.subscription.trialLabel}
+                value={trialDate}
+                onChangeText={(text) => setTrialDate(formatDateInput(text))}
+                placeholder="YYYY-MM-DD"
+                keyboardType="number-pad"
+                autoCorrect={false}
+                maxLength={10}
+                containerStyle={styles.flex}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  trialCalendarOpen ? t.form.calendarCloseA11y : t.form.calendarOpenA11y
+                }
+                accessibilityState={{ expanded: trialCalendarOpen }}
+                onPress={() => setTrialCalendarOpen((open) => !open)}
+                style={({ pressed }) => [
+                  styles.calendarButton,
+                  {
+                    backgroundColor: trialCalendarOpen ? colors.primarySoft : colors.input,
+                    opacity: pressed ? 0.6 : 1,
+                  },
+                ]}>
+                <CalendarDays
+                  size={20}
+                  color={trialCalendarOpen ? colors.primary : colors.textSecondary}
+                />
+              </Pressable>
+            </View>
+            {trialCalendarOpen ? (
+              <MiniCalendar
+                allowFuture
+                value={trialDate}
+                today={today}
+                onSelect={(value) => {
+                  setTrialDate(value);
+                  setTrialCalendarOpen(false);
+                }}
+              />
+            ) : null}
+            <Text style={[styles.helper, { color: colors.textTertiary }]}>
+              {t.subscription.trialHint}
+            </Text>
+          </View>
+
+          <View style={styles.section}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>
+              {t.subscription.manageUrlLabel}
+            </Text>
+            <TextField
+              accessibilityLabel={t.subscription.manageUrlLabel}
+              value={manageUrl}
+              onChangeText={setManageUrl}
+              placeholder="https://"
+              keyboardType="url"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <Text style={[styles.helper, { color: colors.textTertiary }]}>
+              {t.subscription.manageUrlHint}
+            </Text>
+          </View>
+        </>
+      ) : null}
+
+      {!isSub ? (
+      <>
       <View style={styles.section}>
         <Text style={[styles.label, { color: colors.textSecondary }]}>{t.form.cycleLabel}</Text>
         <TextField
@@ -335,6 +584,8 @@ export function ItemFormModal({ visible, item, onClose, onSubmit, onDelete }: It
       </View>
 
       <AffiliateDisclosure />
+      </>
+      ) : null}
 
       {!isEdit ? <InlineAdBanner style={styles.adSlot} /> : null}
     </SheetModal>
@@ -402,6 +653,18 @@ const styles = StyleSheet.create({
   },
   helper: {
     fontSize: fontSize.xs,
+  },
+  currencyBox: {
+    minHeight: layout.touchTarget,
+    minWidth: layout.touchTarget + spacing.lg,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  currencyText: {
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.semibold,
   },
   error: {
     fontSize: fontSize.sm,

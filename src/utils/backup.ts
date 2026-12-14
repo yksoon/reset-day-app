@@ -10,7 +10,8 @@ import {
 import { nowIsoString } from './date';
 
 export const BACKUP_APP_ID = 'reset-day';
-export const BACKUP_VERSION = 1;
+/** 내보내기 형식: 구독 항목이 있을 때만 2, 없으면 1(구버전 앱 호환). 파서는 1·2를 모두 받는다 */
+export const BACKUP_VERSION = 2;
 
 export interface BackupPayload {
   app: typeof BACKUP_APP_ID;
@@ -32,7 +33,7 @@ export type ParseBackupResult =
 export function serializeBackup(items: readonly ConsumableItem[]): string {
   const payload: BackupPayload = {
     app: BACKUP_APP_ID,
-    version: BACKUP_VERSION,
+    version: items.some((item) => item.category === '구독') ? BACKUP_VERSION : 1,
     exportedAt: nowIsoString(),
     // 알림 ID는 기기 종속 값이므로 내보내지 않는다 (예전 단일 notificationId 포함)
     items: items.map(({ notificationId: _legacy, ...item }) => ({ ...item, notificationIds: [] })),
@@ -52,6 +53,8 @@ function toDraft(raw: unknown): ConsumableDraft | null {
   ) {
     return null;
   }
+  const subscription = r.category === '구독' ? parseSubscription(r.subscription) : undefined;
+  if (r.category === '구독' && !subscription) return null;
   return {
     name: r.name,
     category: r.category,
@@ -59,6 +62,26 @@ function toDraft(raw: unknown): ConsumableDraft | null {
     cycleDays,
     lastReplacedDate: r.lastReplacedDate,
     purchaseUrl: typeof r.purchaseUrl === 'string' ? r.purchaseUrl : undefined,
+    subscription,
+  };
+}
+
+/** 구독 정보 복원: 형식이 틀리면 null(→ missingFields). 값 범위 검증은 validateDraft가 한다 */
+function parseSubscription(raw: unknown): ConsumableDraft['subscription'] {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const r = raw as Record<string, unknown>;
+  if ((r.unit !== 'month' && r.unit !== 'year') || typeof r.anchorDate !== 'string') return undefined;
+  const count = typeof r.count === 'string' ? Number(r.count) : r.count;
+  if (typeof count !== 'number') return undefined;
+  const amount = typeof r.amount === 'string' && r.amount.trim() ? Number(r.amount) : r.amount;
+  return {
+    unit: r.unit,
+    count,
+    anchorDate: r.anchorDate,
+    amount: typeof amount === 'number' ? amount : undefined,
+    currency: typeof r.currency === 'string' ? r.currency : undefined,
+    trialEndDate: typeof r.trialEndDate === 'string' && r.trialEndDate ? r.trialEndDate : undefined,
+    manageUrl: typeof r.manageUrl === 'string' ? r.manageUrl : undefined,
   };
 }
 

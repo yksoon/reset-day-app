@@ -1,0 +1,16 @@
+# ResetDay PROGRESS (2026-12-14)
+
+- 완료: 1.0.1 (커밋 178cb64, push) — version 1.0.1, runtimeVersion fingerprint, OTA N+N-1 규칙. iOS 빌드 6 심사 승인, Android versionCode 7 alpha 제출.
+- 태그(annotated, push 완료 2026-12-12): v1.0.0=d44f6d8, v1.0.1=178cb64. 1.0.1 계열로 OTA가 나가면 v1.0.1을 그 커밋으로 옮긴다.
+- 완료(미커밋, QA PASS): 배너 광고 추가. ① 추가하기 팝업 최하단 ② 설정 최상단. `InlineAdBanner`가 웹과 폭 320 미만에서 렌더를 생략한다. 정책 문서 광고 위치 3곳으로 재생성(시행일 2026-12-12).
+- 변경 파일: src/components/{AdComponents,ItemFormModal,SettingsModal}.tsx, docs/legal/*, docs/*.md·html, src/constants/legal.generated.ts, CLAUDE.md
+- 배포 완료(2026-12-12): 커밋 9f6b945 push, production OTA(iOS 8a40cc30-79fa-49e9-b6a5-ff74410d8d8c / Android aced37a7-a8a4-4b89-b3e5-17a33b2a49a4), v1.0.1 태그 이동, 사이트 커밋 2910a38.
+- 2026-12-14 iOS 1.0.2(ASO 메타데이터) 심사 제출: 빌드 7(EAS 955fd0e2), fingerprint 245b46df 동일, 커밋 bfc3d95 push, submission 8e494e4f, v4 iPhone 스크린샷 4개 로케일 교체 완료. 승인 후 v1.0.2 태그 push.
+- 미해결: iOS Duo 스크린샷 미업로드(v4 duo 이미지 크기가 Apple 규격과 다름) → 규격 맞춰 다음 버전에 올림.
+- Play 스토어 이미지(v4 play/)는 아직 수동 업로드 안 됨(사용자 작업).
+
+## 2026-12-14 구독 관리 기능 (1.0.3, 미커밋, QA PASS)
+- 완료: '구독' 카테고리(로즈 #F43F5E/다크 #FB7185), 월·연 주기(말일·윤년 처리), 금액·월 합계(연÷12, 체험 제외), 갱신·체험 종료 알림, 프리셋 글로벌6+한국(ko), 관리·해지 버튼(openManageLink), persist v5·백업 v2, 위젯은 구독 제외. version 1.0.3, fingerprint 245b46df→d7262c93(새 런타임, 스토어 빌드 필요).
+- 변경: src/{types,utils(date,consumable,currency*,notifications,widgetSnapshot,affiliate,backup),store,constants(subscriptions*,icons,theme,legal.generated),i18n x4,components(ItemFormModal,ConsumableCard,MiniCalendar),app/index}.tsx·ts, app.json, docs/legal/*, docs/store/subscription-release.md, store/ios/store.config.json(ko 키워드 100B 정리)
+- 승인 대기: 커밋·push, 1.0.3 EAS 빌드·제출(iOS/Android), deploy-site.sh(정책 시행일을 출시일로 수정 후). **개인정보처리방침 갱신 필요.**
+- 다음/참고: 1.0.2 심사 승인 시 v1.0.2 태그. 로즈가 danger #EE3F57과 유사(사용자 판단). notifications.ts:183 getTime 정렬(기존 코드) compareAsc 정리 후보. 1.0.3 스크린샷 새로 제작 필요.

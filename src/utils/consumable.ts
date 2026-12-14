@@ -4,12 +4,24 @@ import {
   type ConsumableCategory,
   type ConsumableDraft,
   type ConsumableItem,
+  type SubscriptionInfo,
 } from '@/types/consumable';
 
-import { calcNextReplaceDate, getDDay, isFutureDateString, isValidDateString } from './date';
+import { getDeviceCurrency, isCurrencyCode } from './currency';
+import {
+  calcNextReplaceDate,
+  daysBetween,
+  getBillingWindow,
+  getDDay,
+  isAnchorTooFar,
+  isFutureDateString,
+  isValidDateString,
+  todayString,
+} from './date';
 
 export const MAX_CYCLE_DAYS = 3650;
 export const MAX_NAME_LENGTH = 30;
+export const MAX_SUBSCRIPTION_COUNT = 12;
 
 export function generateId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -32,7 +44,26 @@ export type DraftErrorCode =
   | 'cycleInvalid'
   | 'cycleTooLong'
   | 'dateFormat'
-  | 'dateFuture';
+  | 'dateFuture'
+  | 'invalidAmount'
+  | 'anchorTooFar'
+  | 'trialInvalid';
+
+/** 구독 입력 검증 (cycleInvalid = 단위·주기 수 오류, dateFormat = 다음 결제일 형식) */
+function validateSubscriptionDraft(sub: ConsumableDraft['subscription']): DraftErrorCode | null {
+  if (!sub) return 'categoryRequired';
+  if (sub.unit !== 'month' && sub.unit !== 'year') return 'cycleInvalid';
+  if (!Number.isInteger(sub.count) || sub.count < 1 || sub.count > MAX_SUBSCRIPTION_COUNT) {
+    return 'cycleInvalid';
+  }
+  if (typeof sub.anchorDate !== 'string' || !isValidDateString(sub.anchorDate)) return 'dateFormat';
+  if (isAnchorTooFar(sub, todayString())) return 'anchorTooFar';
+  if (sub.amount !== undefined && (typeof sub.amount !== 'number' || !Number.isFinite(sub.amount) || sub.amount < 0)) {
+    return 'invalidAmount';
+  }
+  if (sub.trialEndDate !== undefined && !isValidDateString(sub.trialEndDate)) return 'trialInvalid';
+  return null;
+}
 
 /** 입력값 검증. 문제가 없으면 null, 있으면 오류 코드 */
 export function validateDraft(draft: ConsumableDraft): DraftErrorCode | null {
@@ -40,6 +71,7 @@ export function validateDraft(draft: ConsumableDraft): DraftErrorCode | null {
   if (!name) return 'nameRequired';
   if (name.length > MAX_NAME_LENGTH) return 'nameTooLong';
   if (!isConsumableCategory(draft.category)) return 'categoryRequired';
+  if (draft.category === '구독') return validateSubscriptionDraft(draft.subscription);
   if (!Number.isInteger(draft.cycleDays) || draft.cycleDays <= 0) return 'cycleInvalid';
   if (draft.cycleDays > MAX_CYCLE_DAYS) return 'cycleTooLong';
   if (!isValidDateString(draft.lastReplacedDate)) return 'dateFormat';
@@ -47,12 +79,46 @@ export function validateDraft(draft: ConsumableDraft): DraftErrorCode | null {
   return null;
 }
 
+/** https 주소만 허용 (아니면 버린다) */
+export function normalizeManageUrl(url: string | undefined): string | undefined {
+  const trimmed = url?.trim();
+  return trimmed && /^https:\/\/\S+$/i.test(trimmed) ? trimmed : undefined;
+}
+
+function buildSubscription(sub: NonNullable<ConsumableDraft['subscription']>): SubscriptionInfo {
+  return {
+    unit: sub.unit,
+    count: sub.count,
+    anchorDate: sub.anchorDate,
+    amount: sub.amount,
+    currency: isCurrencyCode(sub.currency) ? sub.currency : getDeviceCurrency(),
+    trialEndDate: sub.trialEndDate || undefined,
+    manageUrl: normalizeManageUrl(sub.manageUrl),
+  };
+}
+
 /** draft → 저장용 품목. nextReplaceDate는 항상 파생 계산한다. */
 export function buildItem(
   draft: ConsumableDraft,
   id: string = generateId(),
   notificationIds: string[] = [],
+  baseDate: string = todayString(),
 ): ConsumableItem {
+  if (draft.category === '구독' && draft.subscription) {
+    const subscription = buildSubscription(draft.subscription);
+    const { prev, next } = getBillingWindow(subscription, baseDate);
+    return {
+      id,
+      name: draft.name.trim(),
+      category: draft.category,
+      iconName: ICON_MAP[draft.iconName] ? draft.iconName : DEFAULT_ICON_NAME,
+      cycleDays: Math.max(1, daysBetween(prev, next)),
+      lastReplacedDate: prev,
+      nextReplaceDate: next,
+      notificationIds,
+      subscription,
+    };
+  }
   return {
     id,
     name: draft.name.trim(),
@@ -74,7 +140,58 @@ export function itemToDraft(item: ConsumableItem): ConsumableDraft {
     cycleDays: item.cycleDays,
     lastReplacedDate: item.lastReplacedDate,
     purchaseUrl: item.purchaseUrl,
+    subscription: item.subscription,
   };
+}
+
+export function isSubscription(item: Pick<ConsumableItem, 'category' | 'subscription'>): boolean {
+  return item.category === '구독' && !!item.subscription;
+}
+
+/** 구독 갱신: next가 baseDate보다 지난 구독만 다시 계산한 새 목록. 바뀐 게 없으면 같은 배열을 돌려준다 */
+export function rollSubscriptionItems(
+  items: readonly ConsumableItem[],
+  baseDate: string = todayString(),
+): ConsumableItem[] {
+  let changed = false;
+  const next = items.map((item) => {
+    if (!isSubscription(item) || getDDay(item.nextReplaceDate, baseDate) >= 0) return item;
+    changed = true;
+    return buildItem(itemToDraft(item), item.id, item.notificationIds, baseDate);
+  });
+  return changed ? next : (items as ConsumableItem[]);
+}
+
+export interface MonthlySubscriptionTotal {
+  /** 기기 통화(`deviceCurrency`) 월 환산 합계 */
+  total: number;
+  currency: string;
+  /** 기기 통화가 아니라 합계에서 빠진 항목 수 */
+  otherCurrencyCount: number;
+}
+
+/**
+ * 월 구독료 합계. 연 결제는 /12 월 환산(count 반영), 무료 체험 중(trialEndDate ≥ today)·금액 없는 항목은 제외.
+ * 기기 통화가 아닌 항목은 합산하지 않고 건수만 센다.
+ */
+export function getMonthlySubscriptionTotal(
+  items: readonly ConsumableItem[],
+  today: string = todayString(),
+  deviceCurrency: string = getDeviceCurrency(),
+): MonthlySubscriptionTotal {
+  let total = 0;
+  let otherCurrencyCount = 0;
+  for (const item of items) {
+    const sub = item.subscription;
+    if (!sub || item.category !== '구독' || sub.amount === undefined) continue;
+    if (sub.trialEndDate && daysBetween(today, sub.trialEndDate) >= 0) continue;
+    if (sub.currency !== deviceCurrency) {
+      otherCurrencyCount += 1;
+      continue;
+    }
+    total += sub.amount / (sub.unit === 'year' ? 12 * sub.count : sub.count);
+  }
+  return { total, currency: deviceCurrency, otherCurrencyCount };
 }
 
 /** D-Day 오름차순 (교체일 지난 품목이 가장 위) */

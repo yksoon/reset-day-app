@@ -7,6 +7,7 @@ import {
   type WidgetSnapshot,
 } from '@/types/widget';
 
+import { isSubscription } from './consumable';
 import { daysBeforeString, isBeforeDateString, isValidDateString, nowIsoString, todayString } from './date';
 
 /**
@@ -67,9 +68,10 @@ export function streakEndingBefore(
 /** 오늘의 관찰값을 기록하고 보존 기간이 지난 기록을 지운다 */
 export function updateDailyLog(
   dailyLog: Record<string, boolean>,
-  items: DatedItem[],
+  allItems: ConsumableItem[],
   today = todayString(),
 ): Record<string, boolean> {
+  const items = allItems.filter((item) => !isSubscription(item));
   const oldest = daysBeforeString(today, DAILY_LOG_RETENTION_DAYS);
   const next: Record<string, boolean> = {};
   for (const [day, clean] of Object.entries(dailyLog)) {
@@ -82,11 +84,13 @@ export function updateDailyLog(
 }
 
 export function buildWidgetSnapshot(
-  items: ConsumableItem[],
+  allItems: ConsumableItem[],
   dailyLog: Record<string, boolean>,
   language: AppLanguage,
   baseDate = todayString(),
 ): WidgetSnapshot {
+  // 구독은 위젯에서 제외 (네이티브 위젯이 cycleDays 일 단위로 가산해 결제일이 어긋난다)
+  const items = allItems.filter((item) => !isSubscription(item));
   const sorted = [...items].sort((a, b) => a.nextReplaceDate.localeCompare(b.nextReplaceDate));
   const history: Record<string, boolean> = {};
   for (let offset = HISTORY_DAYS; offset >= 1; offset--) {

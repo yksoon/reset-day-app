@@ -3,6 +3,7 @@ import {
   Bath,
   BatteryFull,
   Brush,
+  Cloud,
   CarFront,
   Droplets,
   Eye,
@@ -11,12 +12,16 @@ import {
   GlassWater,
   Leaf,
   Lightbulb,
+  Music,
   Package,
   Pill,
+  Play,
+  Repeat,
   Shirt,
   ShowerHead,
   Sparkles,
   SprayCan,
+  Tv,
   Utensils,
   Wind,
   Wrench,
@@ -48,6 +53,12 @@ export const ICON_MAP: Record<string, LucideIcon> = {
   leaf: Leaf,
   wrench: Wrench,
   package: Package,
+  // 구독 (브랜드 아이콘 대신 일반 아이콘)
+  tv: Tv,
+  play: Play,
+  music: Music,
+  cloud: Cloud,
+  repeat: Repeat,
 };
 
 export const DEFAULT_ICON_NAME = 'package';
@@ -59,6 +70,7 @@ export const CATEGORY_ICON_NAMES: Record<ConsumableCategory, string> = {
   '생활/가전': 'lightbulb',
   자동차: 'car',
   기타: 'package',
+  구독: 'repeat',
 };
 
 export const ICON_NAMES = Object.keys(ICON_MAP);

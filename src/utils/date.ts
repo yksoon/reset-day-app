@@ -1,6 +1,7 @@
 import {
   addDays,
   addMonths,
+  addYears,
   differenceInCalendarDays,
   differenceInMilliseconds,
   eachDayOfInterval,
@@ -222,4 +223,45 @@ export function isWithinMs(since: Date, ms: number): boolean {
 
 export function nowIsoString(): string {
   return new Date().toISOString();
+}
+
+// ── 구독 결제일 ────────────────────────────────────────────
+/** 구독 결제일 계산에 필요한 최소 정보 */
+export interface BillingRule {
+  unit: 'month' | 'year';
+  count: number;
+  anchorDate: string;
+}
+
+/** anchor에서 n주기 뒤 날짜. 항상 anchor 기준 곱셈(연쇄 가산 금지) → 말일은 클램프 후 다시 복귀한다 */
+export function addPeriods(anchorDate: string, rule: Pick<BillingRule, 'unit' | 'count'>, n: number): string {
+  const anchor = parseISO(anchorDate);
+  const amount = n * rule.count;
+  return toDateString(rule.unit === 'year' ? addYears(anchor, amount) : addMonths(anchor, amount));
+}
+
+/**
+ * base(기본 오늘) 이상인 첫 결제일(next)과 그 직전 결제일(prev).
+ * anchor가 base보다 미래이면 k=0이 바로 next이고 prev는 anchor 한 주기 전이다.
+ */
+export function getBillingWindow(rule: BillingRule, baseDate?: string): { prev: string; next: string } {
+  const base = resolveBase(baseDate);
+  let k = 0;
+  while (differenceInCalendarDays(parseISO(addPeriods(rule.anchorDate, rule, k)), base) < 0) {
+    k += 1;
+    if (k > 20000) break; // 방어: 손상된 데이터로 무한 루프 방지
+  }
+  return { prev: addPeriods(rule.anchorDate, rule, k - 1), next: addPeriods(rule.anchorDate, rule, k) };
+}
+
+/** anchor가 base로부터 1주기보다 먼 미래인지 (허용 범위 ≤ base + 1주기) */
+export function isAnchorTooFar(rule: BillingRule, baseDate?: string): boolean {
+  const base = resolveBase(baseDate);
+  const limit = rule.unit === 'year' ? addYears(base, rule.count) : addMonths(base, rule.count);
+  return isAfter(parseISO(rule.anchorDate), limit);
+}
+
+/** 두 날짜 사이 일수 (b - a) */
+export function daysBetween(a: string, b: string): number {
+  return differenceInCalendarDays(parseISO(b), parseISO(a));
 }

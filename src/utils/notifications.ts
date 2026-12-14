@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { getMessages, type AppLanguage } from '@/i18n';
 import type { ConsumableItem } from '@/types/consumable';
 
+import { formatAmount } from './currency';
 import { formatDisplayDate, getReminderDate, isFutureDateTime } from './date';
 
 /**
@@ -102,11 +103,28 @@ export async function requestNotificationPermission(): Promise<boolean> {
 
 /** 시점별 맞춤 알림 문구 (현재 언어) */
 export function buildReminderContent(
-  item: Pick<ConsumableItem, 'name' | 'nextReplaceDate'>,
+  item: Pick<ConsumableItem, 'name' | 'nextReplaceDate'> & Partial<Pick<ConsumableItem, 'subscription'>>,
   daysBefore: NotifyDaysBefore,
   language: AppLanguage,
 ): { title: string; body: string } {
   const t = getMessages(language).notifications;
+  if (item.subscription) {
+    const amount =
+      item.subscription.amount === undefined
+        ? null
+        : formatAmount(item.subscription.amount, item.subscription.currency, language);
+    const due = t.subscriptionDueBody(formatDisplayDate(item.nextReplaceDate, language), amount);
+    switch (daysBefore) {
+      case 7:
+        return { title: t.subscriptionTitleD7(item.name), body: due };
+      case 3:
+        return { title: t.subscriptionTitleD3(item.name), body: due };
+      case 1:
+        return { title: t.subscriptionTitleD1(item.name), body: due };
+      case 0:
+        return { title: t.subscriptionTitleD0(item.name), body: t.subscriptionDDayBody(amount) };
+    }
+  }
   const due = t.dueBody(formatDisplayDate(item.nextReplaceDate, language));
   switch (daysBefore) {
     case 7:
@@ -120,8 +138,20 @@ export function buildReminderContent(
   }
 }
 
+/** 무료 체험 종료 알림 문구 */
+export function buildTrialEndContent(
+  name: string,
+  trialEndDate: string,
+  language: AppLanguage,
+): { title: string; body: string } {
+  const t = getMessages(language).notifications;
+  return { title: t.trialEndTitle(name), body: t.trialEndBody(formatDisplayDate(trialEndDate, language)) };
+}
+
 interface ReminderCandidate {
   item: ConsumableItem;
+  /** 'trial' = 무료 체험 종료 1일 전 알림 (daysBefore는 1로 고정) */
+  kind: 'renew' | 'trial';
   daysBefore: NotifyDaysBefore;
   date: Date;
 }
@@ -141,7 +171,13 @@ export function planReminders(
         preferences.hour,
         preferences.minute,
       );
-      if (isFutureDateTime(date)) candidates.push({ item, daysBefore, date });
+      if (isFutureDateTime(date)) candidates.push({ item, kind: 'renew', daysBefore, date });
+    }
+    // 무료 체험 종료 1일 전 (구독 전용, 같은 후보 풀·60개 상한 공유)
+    const trialEnd = item.subscription?.trialEndDate;
+    if (trialEnd) {
+      const date = getReminderDate(trialEnd, 1, preferences.hour, preferences.minute);
+      if (isFutureDateTime(date)) candidates.push({ item, kind: 'trial', daysBefore: 1, date });
     }
   }
   candidates.sort((a, b) => a.date.getTime() - b.date.getTime());
@@ -152,12 +188,16 @@ async function scheduleCandidate(
   candidate: ReminderCandidate,
   language: AppLanguage,
 ): Promise<string | null> {
-  const { item, daysBefore, date } = candidate;
+  const { item, kind, daysBefore, date } = candidate;
   try {
+    const content =
+      kind === 'trial' && item.subscription?.trialEndDate
+        ? buildTrialEndContent(item.name, item.subscription.trialEndDate, language)
+        : buildReminderContent(item, daysBefore, language);
     return await Notifications.scheduleNotificationAsync({
       content: {
-        ...buildReminderContent(item, daysBefore, language),
-        data: { itemId: item.id, daysBefore },
+        ...content,
+        data: { itemId: item.id, daysBefore, kind },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,

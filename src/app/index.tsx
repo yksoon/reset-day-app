@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Plus, Settings } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AdBannerPlaceholder } from '@/components/AdComponents';
@@ -48,11 +48,14 @@ import { useSettingsStore, type ListViewMode } from '@/store/useSettingsStore';
 import {
   countByCategory,
   countByUrgency,
+  getMonthlySubscriptionTotal,
   groupByCategory,
+  isSubscription,
   normalizeName,
   sortByUrgency,
   type CategoryGroup,
 } from '@/utils/consumable';
+import { formatAmount } from '@/utils/currency';
 import { calcNextReplaceDate, formatDisplayDate } from '@/utils/date';
 import { useResponsiveLayout } from '@/utils/useResponsiveLayout';
 
@@ -89,6 +92,12 @@ export default function HomeScreen() {
   const updateItem = useConsumableStore((state) => state.updateItem);
   const removeItem = useConsumableStore((state) => state.removeItem);
   const markReplacedToday = useConsumableStore((state) => state.markReplacedToday);
+  const rollSubscriptions = useConsumableStore((state) => state.rollSubscriptions);
+
+  // 결제일이 지난 구독의 다음 결제일 갱신 (진입 시 1회 + 자정이 지나 today가 바뀔 때, 멱등)
+  useEffect(() => {
+    void rollSubscriptions(today);
+  }, [rollSubscriptions, today]);
 
   const [filter, setFilter] = useState<CategoryFilter>('전체');
   const [formVisible, setFormVisible] = useState(false);
@@ -120,6 +129,8 @@ export default function HomeScreen() {
     filter === '전체' ? sortedItems : sortedItems.filter((item) => item.category === filter);
   const { overdue, urgent } = countByUrgency(items, today);
   const categoryCounts = countByCategory(items);
+  const hasSubscriptions = items.some(isSubscription);
+  const subTotal = getMonthlySubscriptionTotal(items, today);
   const registeredNames = new Set(items.map((item) => normalizeName(item.name)));
 
   // 카테고리별 묶어보기는 '전체' 칩일 때만 그룹 헤더를 쓴다.
@@ -294,6 +305,29 @@ export default function HomeScreen() {
               </View>
             ))}
           </View>
+          {hasSubscriptions ? (
+            <View style={[styles.subTotalBox, { backgroundColor: colors.input }]}>
+              <View
+                accessible
+                accessibilityLabel={`${t.subscription.monthlyTotal} ${formatAmount(
+                  subTotal.total,
+                  subTotal.currency,
+                  lang,
+                )}`}
+                style={styles.subTotalRow}>
+                <Text style={[styles.subTotalLabel, { color: colors.textSecondary }]}>
+                  {t.subscription.monthlyTotal}
+                </Text>
+                <Text style={[styles.subTotalValue, { color: colors.category['구독'] }]}>
+                  {formatAmount(subTotal.total, subTotal.currency, lang)}
+                </Text>
+              </View>
+              <Caption>{t.subscription.monthlyTotalHint}</Caption>
+              {subTotal.otherCurrencyCount > 0 ? (
+                <Caption>{t.subscription.otherCurrency(subTotal.otherCurrencyCount)}</Caption>
+              ) : null}
+            </View>
+          ) : null}
         </GlassSurface>
       ) : null}
 
@@ -554,6 +588,26 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: fontSize.xs,
     fontWeight: fontWeight.medium,
+  },
+  subTotalBox: {
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    gap: spacing.xxs,
+  },
+  subTotalRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  subTotalLabel: {
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.semibold,
+  },
+  subTotalValue: {
+    fontSize: fontSize.xl,
+    fontWeight: fontWeight.bold,
+    fontVariant: ['tabular-nums'],
   },
   sectionHeader: {
     gap: spacing.xxs,

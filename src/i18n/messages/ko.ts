@@ -1,3 +1,4 @@
+import type { SubscriptionPresetId } from '@/constants/subscriptions';
 import type { ConsumableCategory, PresetId } from '@/types/consumable';
 import type { LegalDocumentId } from '@/types/legal';
 import type { BackupError } from '@/utils/backup';
@@ -27,6 +28,7 @@ export const ko = {
     '생활/가전': '생활/가전',
     자동차: '자동차',
     기타: '기타',
+    구독: '구독',
   } satisfies Record<ConsumableCategory, string> as Record<ConsumableCategory, string>,
   allCategories: '전체',
   presets: {
@@ -130,7 +132,48 @@ export const ko = {
     cycleTooLong: `교체 주기는 최대 ${MAX_CYCLE_DAYS}일까지 설정할 수 있어요.`,
     dateFormat: '마지막 교체일을 YYYY-MM-DD 형식으로 입력해 주세요.',
     dateFuture: '마지막 교체일은 오늘 이후로 설정할 수 없어요.',
+    invalidAmount: '금액은 0 이상의 숫자로 입력해 주세요.',
+    anchorTooFar: '다음 결제일은 한 주기 이내의 날짜로 설정해 주세요.',
+    trialInvalid: '무료 체험 종료일을 YYYY-MM-DD 형식으로 입력해 주세요.',
   } satisfies Record<DraftErrorCode, string> as Record<DraftErrorCode, string>,
+  subscription: {
+    presetsTitle: '자주 쓰는 서비스',
+    amountLabel: '결제 금액 (선택)',
+    amountPlaceholder: '예: 9900',
+    currencyA11y: '통화',
+    unitLabel: '결제 주기',
+    unitMonth: '월',
+    unitYear: '연',
+    countLabel: '주기 수',
+    nextBillingLabel: '다음 결제일',
+    trialLabel: '무료 체험 종료일 (선택)',
+    trialHint: '종료 하루 전에 알려드려요.',
+    manageUrlLabel: '관리·해지 페이지 (선택)',
+    manageUrlHint: 'https 주소만 쓸 수 있어요. 비워두면 기본 구독 관리 페이지를 열어요.',
+    everyMonth: '매월',
+    everyYear: '매년',
+    everyMonths: (count: number) => `${count}개월마다`,
+    everyYears: (count: number) => `${count}년마다`,
+    renewsOn: (date: string) => `${date} 갱신`,
+    trialBadge: (date: string) => `체험 중 · ${date} 종료`,
+    manageButton: '관리·해지 페이지 열기',
+    manageA11y: (name: string) => `${name} 구독 관리·해지 페이지 열기`,
+    monthlyTotal: '월 구독료',
+    monthlyTotalHint: '연 결제는 월 환산, 무료 체험 중인 항목은 제외',
+    otherCurrency: (count: number) => `다른 통화 ${count}건 제외`,
+  },
+  subscriptionPresets: {
+    netflix: '넷플릭스',
+    youtubePremium: '유튜브 프리미엄',
+    disneyPlus: '디즈니+',
+    spotify: '스포티파이',
+    icloud: 'iCloud+',
+    googleOne: 'Google One',
+    tving: '티빙',
+    coupangPlay: '쿠팡플레이',
+    wavve: '웨이브',
+    watcha: '왓챠',
+  } satisfies Record<SubscriptionPresetId, string> as Record<SubscriptionPresetId, string>,
   calendar: {
     /** 일요일 시작 */
     weekdays: ['일', '월', '화', '수', '목', '금', '토'],
@@ -160,6 +203,16 @@ export const ko = {
     dDayBody: "새것으로 바꾼 뒤 앱에서 '오늘 교체 완료'를 눌러주세요.",
     channelName: '교체일 알림',
     channelDescription: '소모품 교체일과 교체 전 미리 알림을 보내드려요.',
+    subscriptionTitleD7: (name: string) => `💳 ${name} 결제 일주일 전이에요. 계속 쓸지 확인해 보세요.`,
+    subscriptionTitleD3: (name: string) => `💳 ${name} 결제 3일 전이에요.`,
+    subscriptionTitleD1: (name: string) => `⏰ 내일은 ${name} 결제일이에요.`,
+    subscriptionTitleD0: (name: string) => `💳 오늘은 ${name} 결제일이에요.`,
+    subscriptionDueBody: (date: string, amount: string | null) =>
+      amount ? `결제 예정일: ${date} · ${amount}` : `결제 예정일: ${date}`,
+    subscriptionDDayBody: (amount: string | null) =>
+      amount ? `오늘 ${amount}이(가) 결제될 예정이에요.` : '오늘 구독이 갱신될 예정이에요.',
+    trialEndTitle: (name: string) => `⏳ ${name} 무료 체험이 내일 끝나요.`,
+    trialEndBody: (date: string) => `체험 종료일: ${date}. 계속 쓰지 않으면 미리 해지해 보세요.`,
   },
   settings: {
     title: '설정',
