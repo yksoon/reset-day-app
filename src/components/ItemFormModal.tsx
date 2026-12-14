@@ -2,7 +2,7 @@ import { CalendarDays } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ICON_NAMES } from '@/constants/icons';
+import { getFormIconKeys } from '@/constants/icons';
 import { QUICK_CYCLE_DAYS } from '@/constants/presets';
 import {
   getSubscriptionPresets,
@@ -280,7 +280,7 @@ export function ItemFormModal({
       <View style={styles.section}>
         <Text style={[styles.label, { color: colors.textSecondary }]}>{t.form.iconLabel}</Text>
         <View style={styles.iconGrid}>
-          {ICON_NAMES.map((key) => {
+          {getFormIconKeys(isSubscriptionForm, item?.iconName).map((key) => {
             const selected = key === iconName;
             const tint = selected ? colors.category[category] : colors.textTertiary;
             return (
