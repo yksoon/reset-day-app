@@ -33,3 +33,8 @@
 - [x] S3 스크린샷: scripts/build-store-screenshots.mjs(playwright-core /root/.persist/tools/pw), iOS store/ios/screenshots/{loc}/{iphone-6.9,ipad-13}, Android assets/store/1.1.0/{loc}/{phone,tablet-7,tablet-10} 108장 규격 OK. 5번 캡션 설정 탭으로 수정 완료. PNG(83MB)는 스크립트로 재생성 가능 → 커밋 제외.
 - [x] S4 QA PASS(메타 한도·키워드 바이트·스크린샷 규격·알파 0·tsc·lint).
 - [ ] S5 커밋·push → deploy-site.sh(정책 시행일=제출일) → Android 1.1.0 빌드·제출 → iOS 메타·스크린샷 업로드 + 심사 제출 → push
+  - [x] S5-1 커밋 fbbd251 push 완료
+  - [x] S5-2 deploy-site 완료(pages 374b4c8)
+  - [x] S5-3 Android 빌드 versionCode 8, EAS 6cb5baf6, alpha 제출 88b057a6 완료. Play 등록정보·스크린샷은 사용자 수동 업로드 필요
+  - [x] S5-4a 1.0.2 심사 철회 완료(DEVELOPER_REJECTED), 같은 버전 레코드를 1.1.0으로 개명(id 74c6bb1b)
+  - [x] S5-4b~f 메타 push, 스크린샷 44장 업로드(COMPLETE), 빌드10 선택, 심사 제출 b0fff2a9 WAITING_FOR_REVIEW(AFTER_APPROVAL 수동 출시). 남음: 승인 후 v1.1.0 태그, Play 수동 업로드
