@@ -1,3 +1,9 @@
+2026-12-16 1.1.1 제출: iOS 빌드 11 심사 WAITING_FOR_REVIEW, Android vc9 alpha 제출
+- 완료: UMP·compareAsc·아이콘 라벨·구독색·법률 생성물 커밋 6adf3a8 push. iOS EAS c0687b84(1.1.1 빌드 11, AFTER_APPROVAL), 메타 4개 언어, 스크린샷 6.9·iPad·Duo(10장) 교체, reviewSubmission c2ad8f0d. Android EAS 96b32a31 vc9 → alpha 제출.
+- 변경 파일: src/utils/adsConsent.ts 외 앱 코드·docs·store 문서(커밋 6adf3a8), 스크린샷 PNG 미커밋.
+- 승인 대기 원격 배포: deploy-site.sh(방침 사이트). **개인정보처리방침 갱신 필요**(UMP·맞춤형 광고 문구 반영본 배포 전). Play 등록정보·ASC App Privacy는 사용자가 처리함.
+- 다음: iOS 승인 시 v1.1.1 annotated 태그 push(런타임 iOS 72a6f3e1/Android 1fcf0f8e).
+
 2026-12-16 1.1.0 iOS 승인·출시, v1.1.0 태그=4cb0cbe push
 
 # ResetDay PROGRESS (2026-12-14)
