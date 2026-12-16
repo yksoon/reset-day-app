@@ -531,13 +531,13 @@ export const ADMOB_TEST_UNIT_IDS = {
  *   `app.json`의 `react-native-google-mobile-ads` 플러그인(iosAppId/androidAppId)에 **같은 값**이 들어 있어야 한다.
  * - 단위 ID(`/`)는 프로덕션(`!__DEV__`)에서만 쓴다. 개발 중(`__DEV__`)에는 무조건 Google 테스트 ID
  *   (무효 트래픽으로 인한 계정 정지 방지 — `getAdUnitId`).
- * - 광고는 메인 리스트 하단 배너 하나만 쓴다 (전면 광고 없음). 비맞춤형 요청을 유지한다.
+ * - 광고는 메인 리스트 하단 배너 하나만 쓴다 (전면 광고 없음). 맞춤형 광고를 허용한다.
  *
  * 전환 절차 전체는 CLAUDE.md §4.1 'AdMob 실광고 전환 가이드' 참고.
  */
 export const ADMOB_CONFIG = {
-  /** 비맞춤형 광고만 요청 (ATT 권한 요청·UMP 동의 흐름 없음 — 개인정보처리방침과 일치) */
-  requestNonPersonalizedAdsOnly: true,
+  /** 맞춤형 광고 허용 (ATT 미요청이라 iOS IDFA는 쓰지 않음, Android 광고 ID는 기기 설정에 따름. UMP 동의 흐름 없음) */
+  requestNonPersonalizedAdsOnly: false,
   appId: {
     ios: 'ca-app-pub-9266769830924125~3005723586',
     android: 'ca-app-pub-9266769830924125~7462000038',

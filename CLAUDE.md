@@ -215,7 +215,7 @@ export interface ConsumableItem {
 
 - **원본은 한 곳:** `docs/legal/config.json`(앱명·개발자·문의 이메일·시행일·공개 URL) + `docs/legal/*.template.md`(`{{CONTACT_EMAIL}}` 등 자리표시자).
 - `node scripts/build-legal-docs.mjs` → `docs/privacy-policy.md`·`docs/terms-of-service.md`(저장소 열람용), `docs/index.html`·`docs/privacy.html`·`docs/terms.html`(Pages 배포용), `src/constants/legal.generated.ts`(인앱)를 생성한다. **생성 파일은 직접 수정하지 않는다.**
-- 문서 기준: 비맞춤형 배너 광고 4위치(소모품 목록 하단·구독 목록 하단·소모품·구독 추가 화면 하단·설정 화면 상단, AdMob, ATT 요청 없음, 2026-12-14 개정안 — 게시본 반영은 `deploy-site.sh` 승인 후) · 기기 내부 저장(AsyncStorage) · 로컬 알림 · 쿠팡 파트너스 수수료 고지. 시행일 2026년 11월 9일.
+- 문서 기준: 배너 광고(맞춤형 허용) 4위치(소모품 목록 하단·구독 목록 하단·소모품·구독 추가 화면 하단·설정 화면 상단, AdMob, ATT 요청 없음, 2026-12-14 개정안 — 게시본 반영은 `deploy-site.sh` 승인 후) · 기기 내부 저장(AsyncStorage) · 로컬 알림 · 쿠팡 파트너스 수수료 고지. 시행일 2026년 11월 9일.
 
 ### 3.5.2 공개 사이트 — GitHub Pages `yksoon.github.io` (Public 저장소 `yksoon/yksoon.github.io`)
 
@@ -341,13 +341,13 @@ export interface ConsumableItem {
   | 배너 단위 ID (`/`) | `ca-app-pub-9266769830924125/1299986179` | `ca-app-pub-9266769830924125/3814468879` |
 
   - `getAdUnitId()`: **`__DEV__`에서는 무조건 Google 테스트 ID**(`TestIds`, 모듈이 없으면 같은 값의 `ADMOB_TEST_UNIT_IDS`) — 무효 트래픽으로 인한 계정 정지 방지. 프로덕션(`!__DEV__`)에서만 실제 단위 ID.
-  - **비맞춤형 유지:** `requestNonPersonalizedAdsOnly: true`. 바꾸면 ATT·UMP 흐름과 개인정보처리방침·스토어 개인정보 라벨을 함께 바꿔야 한다.
+  - **맞춤형 허용:** `requestNonPersonalizedAdsOnly: false`. ATT 미요청이라 iOS IDFA는 쓰지 않고 Android 광고 ID는 기기 설정에 따른다. UMP(AdsConsent) 미도입 — 도입 시 방침·스토어 개인정보 라벨을 함께 바꾼다.
   - App ID는 `ADMOB_CONFIG.appId`와 `app.json` 플러그인(`iosAppId`/`androidAppId`) **두 곳이 같은 값**이어야 한다.
 - `app.json` 플러그인 설정 (`npx expo config --type introspect`로 Info.plist 반영 확인):
   - ⛔ `userTrackingUsageDescription`(iOS `NSUserTrackingUsageDescription`)은 **넣지 않는다** (2026-11-09 제거). ATT 팝업을 띄우지 않는데 문구만 있으면 Apple 심사 반려(Guideline 5.1.2) 사유가 된다. introspect 결과에 `NSUserTrackingUsageDescription`이 없어야 한다.
   - `skAdNetworkItems` → iOS `SKAdNetworkItems` 50개 (Google `cstr6suwn9` + Google 권장 서드파티 구매자 목록, https://developers.google.com/admob/ios/3p-skadnetworks 2026-11-09 기준). 플러그인은 이 옵션이 없으면 아무것도 넣지 않으므로 **목록을 지우지 않는다**. Google이 목록을 갱신하면 같이 갱신한다.
 - 실광고 로드 실패 시: 배너는 Mock 자리표시자로 자리를 유지한다 → 사용자 흐름을 막지 않는다.
-- ATT: 사용하지 않는다 (권한 요청·문구 모두 없음, `requestNonPersonalizedAdsOnly: true`). 맞춤형 광고를 쓰려면 `expo-tracking-transparency`로 ATT 요청 + `NSUserTrackingUsageDescription` + UMP 동의 흐름을 **함께** 추가하고, 개인정보처리방침(§3.5.1)과 스토어 개인정보 라벨도 고친다.
+- ATT: 사용하지 않는다 (권한 요청·문구 모두 없음, `NSUserTrackingUsageDescription` 금지). 맞춤형 광고 허용 상태(`requestNonPersonalizedAdsOnly: false`)이며 UMP 미도입. ATT·UMP를 추가하려면 `expo-tracking-transparency` + 문구 + UMP 동의 흐름을 **함께** 넣고 방침(§3.5.1)·스토어 라벨도 고친다.
 
 #### AdMob 실광고 동작 확인 (EAS Build)
 

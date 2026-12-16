@@ -70,7 +70,7 @@ Public 저장소 [`yksoon/yksoon.github.io`](https://github.com/yksoon/yksoon.gi
 이 대가성 문구는 메인 리스트 푸터와 품목 수정 모달에 항상 표시됩니다.
 
 ### 광고 (AdMob 런타임 자동 전환)
-- 메인 리스트 맨 끝 **비맞춤형 배너 1개**만 사용합니다 (전면 광고 없음).
+- 메인 리스트 맨 끝 **배너 1개(맞춤형 광고 허용)**만 사용합니다 (전면 광고 없음).
 - `react-native-google-mobile-ads`와 실제 AdMob 앱·배너 ID가 반영되어 있습니다. **Expo Go / 웹**에서는 Liquid Glass **Mock UI**, **EAS 빌드**에서는 실제 AdMob으로 자동 전환됩니다.
 - 개발 모드(`__DEV__`)에서는 무조건 Google 테스트 광고, 릴리스 빌드에서만 실제 배너 단위를 씁니다.
 

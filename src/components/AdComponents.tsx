@@ -10,7 +10,7 @@ import { useResponsiveLayout } from '@/utils/useResponsiveLayout';
  * 광고 컴포넌트 — 런타임 환경에 따라 자동 전환되는 어댑터.
  *
  * - Expo Go / 웹 / 패키지 미설치: Liquid Glass Mock UI (네이티브 모듈을 전혀 건드리지 않음)
- * - EAS Build + `react-native-google-mobile-ads` 설치: 실제 AdMob 배너 (비맞춤형)
+ * - EAS Build + `react-native-google-mobile-ads` 설치: 실제 AdMob 배너
  *
  * 광고는 소모품 목록 푸터·구독 목록 푸터(항목 있을 때만)·추가 폼 스크롤 끝·설정 탭 최상단 4곳의 배너뿐이다 (전면 광고 없음).
  * 화면 코드는 이 파일의 export(`AdBannerPlaceholder`)만 사용하며,

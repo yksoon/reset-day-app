@@ -26,7 +26,7 @@
 - 2026-12-14 구독 폼 아이콘 분리(커밋 e9ffb50 push, QA PASS). JS-only지만 런타임 245b46df가 1.0.x 스토어 빌드와 같아 production OTA 보류 → TestFlight 빌드 10 또는 런타임 분리 결정 대기.
 - 2026-12-15 런타임 마이너 분리(fingerprint.config.js, 커밋 d69e1be push). iOS 1.1.0(10) EAS 2fa57810, runtime 72a6f3e1(1.0.x 245b46df와 분리) → TestFlight submission 8d995478. 이후 1.1.x OTA 가능(1.0.x 무영향). 남은 일: 실기 피드백, 1.1.0 스크린샷, 1.0.2 승인 후 v1.0.2 태그, 1.1.0 심사·Android, deploy-site.sh(개인정보처리방침 갱신 필요).
 
-## ▶ 진행 중 Task (2026-12-15) — 1.1.0 출시 제출 [중단 시 여기서 이어서]
+## ✅ 완료 Task (2026-12-15) — 1.1.0 출시 제출
 사용자 지시: 가이드 맞춰 스크린샷 새로 제작 + ASO 준수 메타데이터 + iOS 1.1.0 심사 제출 + Android 빌드·제출. 토큰 부족 시 이 체크리스트로 재개.
 - [x] S1 1.0.2 = WAITING_FOR_REVIEW → 사용자 결정: 1.0.2 심사 철회 후 1.1.0 제출(v1.0.2 태그 없음). 스크린샷 가이드: store/ios/screenshots-and-device-test.md §B, 생성 스크립트 없음. Android submit track=alpha.
 - [x] S2 ASO: store/ios/store.config.json 키워드 교체, docs/store/play-listing-1.1.0.md, docs/store/screenshot-captions-1.1.0.md (바이트 수기 계산 → S4에서 재검증)
@@ -38,3 +38,5 @@
   - [x] S5-3 Android 빌드 versionCode 8, EAS 6cb5baf6, alpha 제출 88b057a6 완료. Play 등록정보·스크린샷은 사용자 수동 업로드 필요
   - [x] S5-4a 1.0.2 심사 철회 완료(DEVELOPER_REJECTED), 같은 버전 레코드를 1.1.0으로 개명(id 74c6bb1b)
   - [x] S5-4b~f 메타 push, 스크린샷 44장 업로드(COMPLETE), 빌드10 선택, 심사 제출 b0fff2a9 WAITING_FOR_REVIEW(AFTER_APPROVAL 수동 출시). 남음: 승인 후 v1.1.0 태그, Play 수동 업로드
+- 결과: 커밋 fbbd251·bd300cc push, 사이트 374b4c8. Android vc8(EAS 6cb5baf6, runtime 1fcf0f8e) alpha 제출 88b057a6. iOS 1.0.2 철회→버전 레코드 1.1.0 전환, 메타·스크린샷 44장, 빌드 10 심사 제출 b0fff2a9(WAITING_FOR_REVIEW, releaseType AFTER_APPROVAL=승인 즉시 자동 출시).
+- 다음: 승인 시 v1.1.0 annotated 태그 push. 사용자 수동: Play Console 등록정보·assets/store/1.1.0 이미지 업로드. 다음 빌드 때 알릴 항목은 메모리(store-screenshots-next-version).

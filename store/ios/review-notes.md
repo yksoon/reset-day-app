@@ -21,7 +21,7 @@ ResetDay is a local-first utility that tracks replacement cycles of everyday hou
 
 5) Home screen widgets (iOS 17+ WidgetKit): long-press the Home Screen > "+" > search "ResetDay" > add "Today's Reset" (small) or "Care Dashboard" (small/medium). Today's Reset lets you check an item due today without opening the app (App Intent); the change syncs the next time the app opens. The widgets share data with the app through the App Group group.com.yksoon.resetday. Add at least one item in the app first, otherwise widgets show an empty state.
 
-6) Advertising. The app shows one banner ad (Google AdMob) at the bottom of the list. Only NON-personalized ads are requested (requestNonPersonalizedAdsOnly = true). We do not use the IDFA, do not show the App Tracking Transparency prompt and do not link data with other companies' apps/sites, so NSUserTrackingUsageDescription is intentionally absent and "Tracking" is answered "No" in App Privacy. The SKAdNetwork identifiers are included for ad attribution only.
+6) Advertising. The app shows one banner ad (Google AdMob) at the bottom of the list. Personalized ads are allowed (requestNonPersonalizedAdsOnly = false). Because the app does not show the ATT prompt, the IDFA is not accessed; we do not show the App Tracking Transparency prompt and do not link data with other companies' apps/sites, so NSUserTrackingUsageDescription is intentionally absent and "Tracking" is answered "No" in App Privacy. The SKAdNetwork identifiers are included for ad attribution only.
 
 7) Privacy policy / support / marketing: https://yksoon.github.io/privacy.html , https://yksoon.github.io/ . Contact: ksyong1990@gmail.com
 8) Export compliance: HTTPS only, ITSAppUsesNonExemptEncryption = NO.
@@ -30,7 +30,7 @@ ResetDay is a local-first utility that tracks replacement cycles of everyday hou
 ## 한글 요약
 - 로그인/가입/결제/서버 없음, 데이터는 기기 내부에만 저장. 알림은 로컬 알림만(원격 푸시 없음).
 - 구매 버튼은 실물 상품 외부 쇼핑 연결이라 IAP 대상 아님. 앱 언어가 한국어일 때만 쿠팡 파트너스(공정위 대가성 문구 노출), en/ja/zh는 쿠팡 미사용·구글 쇼핑 검색(제휴·문구 없음). 쿠팡 연동은 "스토어 국가"가 아니라 "앱 언어" 기준으로 숨겨지므로, 한국어 기기가 아닌 스토어 사용자는 사실상 쿠팡에 접근하지 않는다. 심사 중에도 끄지 않음.
-- 위젯 2종 사용법, 비맞춤형 AdMob·ATT 미사용 사유 기재.
+- 위젯 2종 사용법, 맞춤형 AdMob 허용·ATT 미사용(IDFA 미접근) 사유 기재.
 - 심사 연락처(이름·전화·이메일)는 사용자가 ASC에 직접 입력해야 한다.
 
 ## 연령 등급 설문 (웹에서 입력, EAS 반영 실패) — 권장 답변
