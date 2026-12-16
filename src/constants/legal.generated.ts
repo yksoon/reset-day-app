@@ -198,7 +198,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "bullet",
         "inlines": [
           {
-            "text": "수집될 수 있는 항목: Android 광고 ID(AAID), IP 주소, 기기 모델·운영체제 버전·언어 등 기기 정보, 광고 노출·클릭 기록, 앱 충돌 로그 및 성능 등 진단 데이터"
+            "text": "수집될 수 있는 항목: Android 광고 ID(AAID), IP 주소, 기기 모델·운영체제 버전·언어 등 기기 정보, 광고 노출·클릭 기록, 앱 충돌 로그 및 성능 등 진단 데이터, EEA·영국·스위스 이용자의 광고 동의 상태(TC 문자열)"
           }
         ]
       },
@@ -269,7 +269,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "paragraph",
         "inlines": [
           {
-            "text": "유럽경제지역(EEA)·영국 이용자에게는 Google 인증 동의 관리 절차(CMP)를 아직 적용하지 않아, 맞춤형 광고 대신 제한된 광고만 표시될 수 있습니다."
+            "text": "유럽경제지역(EEA)·영국·스위스 이용자에게는 Google UMP(사용자 메시지 플랫폼) 동의 화면을 표시합니다. 동의 여부(TC 문자열)는 기기에 저장되며, 설정 > 광고 개인정보 옵션에서 언제든 변경할 수 있습니다. 이 동의 정보는 Google이 처리합니다(처리 주체: Google LLC). 동의하지 않은 경우 맞춤형 광고 대신 비맞춤형 광고가 표시됩니다."
           }
         ]
       },
@@ -852,7 +852,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentId, LegalDocument> = {
         "type": "bullet",
         "inlines": [
           {
-            "text": "광고와 관련된 정보 처리는 개인정보처리방침에 따릅니다."
+            "text": "광고는 맞춤형 광고가 포함될 수 있으며, 광고와 관련된 정보 처리는 개인정보처리방침에 따릅니다. 유럽경제지역(EEA)·영국·스위스 이용자에게는 Google UMP 광고 동의 화면이 표시되며, 동의 여부는 설정 > 광고 개인정보 옵션에서 변경할 수 있습니다."
           }
         ]
       },

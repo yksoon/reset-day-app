@@ -4,6 +4,7 @@ import { Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from
 import { fontSize, fontWeight, layout, radius, spacing, useAppTheme } from '@/constants/theme';
 import { useI18n } from '@/i18n/useI18n';
 import { AD_REQUEST_OPTIONS, getAdUnitId, googleMobileAds } from '@/utils/admob';
+import { useAdConsentStore } from '@/utils/adsConsent';
 import { useResponsiveLayout } from '@/utils/useResponsiveLayout';
 
 /**
@@ -27,7 +28,13 @@ export interface AdBannerPlaceholderProps {
  * 배경은 투명 — 화면에서 플로팅 유리 필로 감싸 배치한다.
  */
 export function AdBannerPlaceholder({ style }: AdBannerPlaceholderProps) {
-  return googleMobileAds ? <NativeBanner style={style} /> : <MockBanner style={style} />;
+  // 동의 확인(canRequestAds) 전·거부 시에는 같은 높이의 Mock 자리표시자 (레이아웃 점프 없음)
+  const canRequestAds = useAdConsentStore((state) => state.consentState === 'ready');
+  return googleMobileAds && canRequestAds ? (
+    <NativeBanner style={style} />
+  ) : (
+    <MockBanner style={style} />
+  );
 }
 
 /**

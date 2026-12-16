@@ -8,7 +8,7 @@
 
 ## ko-KR
 
-**제목 (17자)**
+**제목 (16자)**
 리셋데이 - 소모품 교체 알림
 
 **짧은 설명 (50자)**
@@ -40,7 +40,7 @@
 - 다크 모드, 한국어·English·日本語·中文 지원
 
 ■ 개인정보는 기기 안에서만
-회원가입과 로그인이 없고, 입력한 소모품과 구독 정보는 서버로 전송되지 않고 기기에만 저장됩니다. 앱 하단에는 맞춤형이 아닌(비개인화) 배너 광고가 표시됩니다.
+회원가입과 로그인이 없고, 입력한 소모품과 구독 정보는 서버로 전송되지 않고 기기에만 저장됩니다. 앱 하단에는 배너 광고가 표시됩니다.
 
 ■ 안내
 - 구매 링크 중 일부는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
@@ -51,7 +51,7 @@
 **Title (27 chars)**
 ResetDay - Replace Reminder
 
-**Short description (71 chars)**
+**Short description (72 chars)**
 Track replacement dates and subscription renewals, with D-Day reminders.
 
 **Full description**
@@ -80,13 +80,13 @@ KEY FEATURES
 - Dark mode; English, Korean, Japanese and Simplified Chinese
 
 YOUR DATA STAYS ON YOUR DEVICE
-There is no sign-up or login. The items and subscriptions you enter are stored only on your device and are never sent to a server. A non-personalized banner ad is shown at the bottom of the list.
+There is no sign-up or login. The items and subscriptions you enter are stored only on your device and are never sent to a server. Banner ads are shown at the bottom of the list.
 
 Contact: use the contact details in this listing's Developer contact section.
 
 ## ja-JP
 
-**タイトル (15文字)**
+**タイトル (17文字)**
 リセットデイ - 消耗品の交換通知
 
 **簡単な説明**
@@ -118,11 +118,11 @@ Contact: use the contact details in this listing's Developer contact section.
 - ダークモード対応、日本語・English・한국어・中文に対応
 
 ■ データは端末の中だけ
-会員登録やログインはなく、入力した情報はサーバーに送信されず端末内にのみ保存されます。リスト下部にはパーソナライズされない(非パーソナライズ)バナー広告が表示されます。
+会員登録やログインはなく、入力した情報はサーバーに送信されず端末内にのみ保存されます。リスト下部にはバナー広告が表示されます。
 
 ## zh-CN
 
-**标题 (11 字)**
+**标题 (12 字)**
 重置日 - 耗材更换提醒
 
 **简短说明**
@@ -154,4 +154,4 @@ Contact: use the contact details in this listing's Developer contact section.
 - 支持深色模式，支持简体中文、English、日本語、한국어
 
 ■ 数据只保存在你的设备上
-无需注册或登录，你输入的信息不会发送到服务器，仅保存在设备中。列表底部会显示非个性化的横幅广告。
+无需注册或登录，你输入的信息不会发送到服务器，仅保存在设备中。列表底部会显示横幅广告。

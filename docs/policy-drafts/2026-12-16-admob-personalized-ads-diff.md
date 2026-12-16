@@ -80,3 +80,14 @@ Play 설명은 사용자가 Play Console에서 즉시 수동 수정할 수 있�
 ## 7. 체크리스트
 
 사용자 수동 작업(ASC App Privacy, Play 데이터 보안, Play 광고 ID 신고 등): `/projects/reset-day-app/store/admob-personalized-checklist.md`
+
+## 8. 반영 현황 (1.1.1 DOCS 작업, 2026-12-16)
+
+- 원본 템플릿: 제4조 '맞춤형 허용' 문단·거부 방법·이용 목적·수집 항목(iOS IDFA 제외)은 이미 반영되어 있었다. 이번에 추가로 반영했다.
+  - `privacy-policy.template.md` 제4조: §2 선택 문장(CMP 미적용·제한 광고)을 **UMP 동의 문단**으로 교체 (SPEC 결정: 1.1.1에서 EEA·영국·스위스 UMP 도입). 수집 항목에 "광고 동의 상태(TC 문자열)" 추가.
+  - `terms-of-service.template.md` 제6조: UMP 안내 문장 추가.
+- §4 결정 사항 처리: (1) iOS IDFA 표기 → 수집 항목에서 제외된 상태 유지. (2) 이용 목적 → 맞춤형 광고 제공 명시 유지. (3) EEA·UK 문장 → **포함하되 내용을 UMP 동의 문단으로 교체**.
+- §6 시행일: `docs/legal/config.json` effectiveDate는 이미 "2026년 12월 16일"이다. 배포일과 다르면 DEV가 맞춘다.
+- 생성물(`docs/*.md`, `docs/*.html`, `src/constants/legal.generated.ts`)은 **아직 재생성하지 않았다**. `node scripts/build-legal-docs.mjs`는 DEV가 실행한다.
+- 배포(`deploy-site.sh`)는 사용자 승인 대기. 실행하지 않았다.
+- 스토어 문구: §5의 8곳 중 **store.config.json 4곳 + play-listing 4곳 모두 교체 완료**(다음 버전 대기 아님, 1.1.1 제출에 함께 반영).

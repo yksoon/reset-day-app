@@ -34,8 +34,27 @@ export interface BannerAdProps {
   onAdFailedToLoad?: (error: unknown) => void;
 }
 
+/** UMP 동의 정보 (AdsConsent가 돌려주는 값 중 사용하는 부분) */
+export interface AdsConsentInfo {
+  canRequestAds: boolean;
+  status: string;
+  privacyOptionsRequirementStatus: string;
+}
+
+export interface AdsConsentDebugOptions {
+  debugGeography?: number;
+  testDeviceIdentifiers?: string[];
+}
+
 interface GoogleMobileAdsModule {
   default: () => { initialize: () => Promise<unknown> };
+  AdsConsent: {
+    gatherConsent: (options?: AdsConsentDebugOptions) => Promise<AdsConsentInfo>;
+    getConsentInfo: () => Promise<AdsConsentInfo>;
+    showPrivacyOptionsForm: () => Promise<AdsConsentInfo>;
+  };
+  AdsConsentPrivacyOptionsRequirementStatus: { REQUIRED: string };
+  AdsConsentDebugGeography: { EEA: number };
   BannerAd: ComponentType<BannerAdProps>;
   BannerAdSize: { BANNER: string };
   TestIds: { BANNER: string };
@@ -80,19 +99,3 @@ export function getAdUnitId(format: AdFormat): string | null {
 export const AD_REQUEST_OPTIONS: AdRequestOptions = {
   requestNonPersonalizedAdsOnly: ADMOB_CONFIG.requestNonPersonalizedAdsOnly,
 };
-
-let initPromise: Promise<void> | null = null;
-
-/** 앱 시작 시 1회 SDK 초기화. Mock 환경에서는 아무것도 하지 않으며 절대 throw하지 않는다 */
-export function initializeAds(): Promise<void> {
-  if (initPromise) return initPromise;
-  initPromise = (async () => {
-    if (!googleMobileAds) return;
-    try {
-      await googleMobileAds.default().initialize();
-    } catch (error) {
-      console.warn('[admob] 초기화 실패', error);
-    }
-  })();
-  return initPromise;
-}

@@ -287,7 +287,7 @@ export function ItemFormModal({
               <Pressable
                 key={key}
                 accessibilityRole="button"
-                accessibilityLabel={t.form.iconA11y(key)}
+                accessibilityLabel={t.form.iconA11y(t.iconNames[key] ?? key)}
                 accessibilityState={{ selected }}
                 onPress={() => setIconName(key)}
                 style={({ pressed }) => [

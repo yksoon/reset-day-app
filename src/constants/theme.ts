@@ -101,7 +101,7 @@ const light = {
     '생활/가전': '#8B5CF6',
     자동차: '#14B8A6',
     기타: '#C026D3',
-    구독: '#F43F5E',
+    구독: '#E11D74',
   } as Record<ConsumableCategory, string>,
 };
 
@@ -177,7 +177,7 @@ const dark: ThemeColors = {
     '생활/가전': '#8B5CF6',
     자동차: '#14B8A6',
     기타: '#E879F9',
-    구독: '#FB7185',
+    구독: '#F472B6',
   },
 };
 

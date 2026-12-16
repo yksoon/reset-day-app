@@ -1,5 +1,10 @@
+2026-12-16 1.1.0 iOS 승인·출시, v1.1.0 태그=4cb0cbe push
+
 # ResetDay PROGRESS (2026-12-14)
 
+- 완료(2026-12-16, AdMob 맞춤형 광고 허용, QA PASS): monetization.ts requestNonPersonalizedAdsOnly false(ATT 없음, UMP 없음 → EEA·UK는 제한 광고), 방침·약관 템플릿·생성물(시행 2026-12-16, IDFA 표기 삭제·맞춤형 목적·거부 방법). 커밋 4cb0cbe push, deploy-site 완료, OTA 1.1.x만 iOS 6597f555-8735-444f-af1d-35a106eb4591 / Android 0563ece5-f212-40e2-bdbd-6cea8d0c11b4(1.0.x 백포트 없음). 개인정보처리방침 갱신 완료.
+  - 사용자 할 일: ASC App Privacy·Play 데이터 보안/광고 ID 신고(store/admob-personalized-checklist.md). 미커밋 스크린샷 assets/store/1.1.0/·store/ios/screenshots/(81MB) 처리 결정.
+  - 다음 스토어 버전: 4개 언어 설명 '비개인화' 문구 8곳 수정(docs/policy-drafts/2026-12-16-admob-personalized-ads-diff.md), UMP 도입 검토, v1.1.0 태그는 승인 후 4cb0cbe 이후 마지막 OTA 커밋.
 - 완료: 1.0.1 (커밋 178cb64, push) — version 1.0.1, runtimeVersion fingerprint, OTA N+N-1 규칙. iOS 빌드 6 심사 승인, Android versionCode 7 alpha 제출.
 - 태그(annotated, push 완료 2026-12-12): v1.0.0=d44f6d8, v1.0.1=178cb64. 1.0.1 계열로 OTA가 나가면 v1.0.1을 그 커밋으로 옮긴다.
 - 완료(미커밋, QA PASS): 배너 광고 추가. ① 추가하기 팝업 최하단 ② 설정 최상단. `InlineAdBanner`가 웹과 폭 320 미만에서 렌더를 생략한다. 정책 문서 광고 위치 3곳으로 재생성(시행일 2026-12-12).

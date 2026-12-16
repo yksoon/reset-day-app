@@ -31,6 +31,7 @@ import { useSettingsStore, type ThemeMode } from '@/store/useSettingsStore';
 import type { LegalDocumentId } from '@/types/legal';
 import { PRIVATE_RELAY_TIP } from '@/utils/affiliate';
 import { getAppVersionLabel } from '@/utils/appVersion';
+import { showPrivacyOptions, useAdConsentStore } from '@/utils/adsConsent';
 import { parseBackup, serializeBackup } from '@/utils/backup';
 import { formatTimeOfDay } from '@/utils/date';
 import {
@@ -85,6 +86,8 @@ export function SettingsContent() {
   const notifyHour = useSettingsStore((state) => state.notifyHour);
   const notifyMinute = useSettingsStore((state) => state.notifyMinute);
   const setNotifyTime = useSettingsStore((state) => state.setNotifyTime);
+
+  const privacyOptionsRequired = useAdConsentStore((state) => state.privacyOptionsRequired);
 
   const [importText, setImportText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -528,6 +531,22 @@ export function SettingsContent() {
               </Pressable>
             </View>
           ))}
+          {privacyOptionsRequired ? (
+            <View style={styles.legalItem}>
+              <View style={[styles.divider, { backgroundColor: colors.border }]} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.settings.adPrivacyOptions}
+                onPress={() => void showPrivacyOptions()}
+                style={({ pressed }) => [styles.timeRow, { opacity: pressed ? 0.6 : 1 }]}>
+                <ShieldCheck size={18} color={colors.textSecondary} />
+                <Text style={[styles.infoLabel, { color: colors.text }]}>
+                  {t.settings.adPrivacyOptions}
+                </Text>
+                <ChevronRight size={18} color={colors.textTertiary} />
+              </Pressable>
+            </View>
+          ) : null}
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
           <Text style={[styles.tipNote, { color: colors.textTertiary }]}>
             {t.settings.contact(LEGAL_CONTACT_EMAIL)}

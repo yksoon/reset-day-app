@@ -1,3 +1,4 @@
+import { compareAsc } from 'date-fns';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -180,7 +181,7 @@ export function planReminders(
       if (isFutureDateTime(date)) candidates.push({ item, kind: 'trial', daysBefore: 1, date });
     }
   }
-  candidates.sort((a, b) => a.date.getTime() - b.date.getTime());
+  candidates.sort((a, b) => compareAsc(a.date, b.date));
   return candidates.slice(0, MAX_SCHEDULED_NOTIFICATIONS);
 }
 

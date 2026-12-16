@@ -10,6 +10,8 @@
  *   mkdir -p /root/.persist/tools/pw && cd /root/.persist/tools/pw && npm init -y && npm i playwright-core@<캐시된 chromium 리비전과 맞는 버전>
  *   (또는 PLAYWRIGHT_CORE_DIR=<playwright-core가 들어 있는 node_modules의 부모> 로 지정)
  *
+ * iPhone Duo: --targets iphone-duo [--duo-scenes 1,2,3,4,5] [--duo-outer-size WxH] [--duo-inner-size WxH]
+ *   → store/ios/screenshots/<locale>/iphone-duo-outer/(외부 세로 기본 1398x2034)·iphone-duo-inner/(내부 가로 기본 2853x2007). 같이돌봄 2026-12-10 ASC 업로드 성공 규격. 알파 0·'로켓배송' 가드 포함.
  * 사용: node scripts/build-store-screenshots.mjs [--targets ios,android] [--locales ko,en-US,ja,zh-Hans]
  *                                                [--scenes 1,2,3,4,5,6] [--web-dir <기존 export>] [--port 8765]
  * 캡션 원본: docs/store/screenshot-captions-1.1.0.md (표의 ko/en-US/ja/zh-Hans 열)
@@ -37,6 +39,11 @@ const SCENES = (args.scenes ?? '1,2,3,4,5,6').split(',').map(Number);
 const PORT = Number(args.port ?? 8765); // 8081·4173 등 사용 중인 포트 금지
 const OUT_IOS = path.resolve(ROOT, args['out-ios'] ?? 'store/ios/screenshots');
 const OUT_ANDROID = path.resolve(ROOT, args['out-android'] ?? 'assets/store/1.1.0');
+// iphone-duo(APP_IPHONE_DUO): 기본 규격은 같이돌봄이 ASC 업로드에 성공한 값(외부 세로 1398x2034, 내부 가로 2853x2007). 인자로 덮어쓴다.
+const parseSize = (v, d) => (v ?? '').match(/^(\d+)x(\d+)$/)?.slice(1, 3).map(Number) ?? d;
+const DUO_OUTER_SIZE = parseSize(args['duo-outer-size'], [1398, 2034]);
+const DUO_INNER_SIZE = parseSize(args['duo-inner-size'], [2853, 2007]);
+const DUO_SCENES = (args['duo-scenes'] ?? '1,2,3,4,5').split(',').map(Number);
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-shots-'));
 
 // ---------- playwright-core ----------
@@ -143,6 +150,9 @@ const DEVICES = {
   iphone:   { os: 'ios', out: [1320, 2868], css: [440, 956], top: 62, bar: 83, dsf: 3, radius: 62, bezel: 0.014, island: true },
   ipad:     { os: 'ios', out: [2064, 2752], css: [1032, 1376], top: 24, bar: 70, dsf: 2, radius: 30, bezel: 0.012 },
   duo:      { os: 'ios', out: [1320, 2868], css: [720, 1040], top: 24, bar: 70, dsf: 2.2, radius: 36, bezel: 0.014, fold: true },
+  // APP_IPHONE_DUO 전용: 출력 픽셀은 --duo-outer-size/--duo-inner-size, 앱은 Expanded(폭 ≥ 600) 2열로 렌더. 가로(W>H)면 css 폭·높이를 맞바꾼다.
+  iduoOuter: { os: 'ios', out: DUO_OUTER_SIZE, css: DUO_OUTER_SIZE[0] > DUO_OUTER_SIZE[1] ? [1040, 720] : [720, 1040], top: 24, bar: 70, dsf: 2.2, radius: 36, bezel: 0.014, fold: true },
+  iduoInner: { os: 'ios', out: DUO_INNER_SIZE, css: DUO_INNER_SIZE[0] > DUO_INNER_SIZE[1] ? [1040, 720] : [720, 1040], top: 24, bar: 70, dsf: 2.2, radius: 36, bezel: 0.014, fold: true },
   aphone:   { os: 'android', out: [1080, 1920], css: [412, 732], top: 30, bar: 96, dsf: 2.7, radius: 40, bezel: 0.016 },
   aduo:     { os: 'android', out: [1080, 1920], css: [720, 960], top: 30, bar: 96, dsf: 2.2, radius: 32, bezel: 0.016, fold: true },
   atab7:    { os: 'android', out: [1200, 1920], css: [600, 960], top: 30, bar: 96, dsf: 2.2, radius: 24, bezel: 0.016 },
@@ -368,6 +378,12 @@ async function main() {
   const browser = await chromium.launch();
   const jobs = [];
   for (const lc of LOCALES) {
+    if (TARGETS.includes('iphone-duo')) {
+      for (const s of DUO_SCENES) {
+        jobs.push({ lc, scene: s, devKey: 'iduoOuter', out: path.join(OUT_IOS, lc, 'iphone-duo-outer') });
+        jobs.push({ lc, scene: s, devKey: 'iduoInner', out: path.join(OUT_IOS, lc, 'iphone-duo-inner') });
+      }
+    }
     for (const s of SCENES) {
       if (TARGETS.includes('ios')) {
         jobs.push({ lc, scene: s, devKey: s === 6 ? 'duo' : 'iphone', out: path.join(OUT_IOS, lc, 'iphone-6.9') });
@@ -394,7 +410,9 @@ async function main() {
     await shotPage.goto(`file://${htmlFile}`);
     await shotPage.waitForLoadState('load');
     fs.mkdirSync(j.out, { recursive: true });
-    await shotPage.screenshot({ path: path.join(j.out, `${String(j.scene).padStart(2, '0')}-${SCENE_NAMES[j.scene]}.png`) });
+    const outFile = path.join(j.out, `${String(j.scene).padStart(2, '0')}-${SCENE_NAMES[j.scene]}.png`);
+    await shotPage.screenshot({ path: outFile, omitBackground: false });
+    if (fs.readFileSync(outFile)[25] === 6) throw new Error(`알파 채널이 있는 PNG: ${outFile}`); // IHDR color type 6 = RGBA
     fs.rmSync(shot.file);
     done += 1;
     if (done % 10 === 0) console.log(`${done}/${jobs.length}`);

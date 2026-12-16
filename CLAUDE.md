@@ -57,7 +57,7 @@
   - **원형 플로팅 버튼(FAB)은 `LiquidGlassButton`** — iOS 26+에서 `expo-glass-effect`의 네이티브 `GlassView`(UIGlassEffect, `isInteractive`)를 쓰고, `isLiquidGlassAvailable() && isGlassEffectAPIAvailable()`가 false이거나 '투명도 줄이기'가 켜져 있으면 `GlassSurface clear`로 폴백한다.
   - 선택된 칩: `fillColor={colors.chipSelected}` — 메일 앱 '모든 메일' 칩처럼 차콜 `#1C1C1E` + 흰 글씨 (다크 모드는 반전).
   - 카드 안 보조 박스(통계·입력창·보조 버튼·진행 바 트랙)는 `colors.input`(iOS tertiarySystemFill 톤의 아주 옅은 필).
-  - **카테고리 포인트 컬러는 `colors.category[카테고리]`** (`theme.ts` 팔레트 토큰, 라이트/다크 별도). 욕실 `#3DA9FC` · 주방 `#FF8A3D` · 생활/가전 `#8B5CF6` · 자동차 `#14B8A6` · 기타 퓨셔/플럼 라이트 `#C026D3` / 다크 `#E879F9` (2026-11-13, 예전 회색 `#94A3B8`은 `colors.input`과 구분되지 않아 교체).
+  - **카테고리 포인트 컬러는 `colors.category[카테고리]`** (`theme.ts` 팔레트 토큰, 라이트/다크 별도). 욕실 `#3DA9FC` · 주방 `#FF8A3D` · 생활/가전 `#8B5CF6` · 자동차 `#14B8A6` · 기타 퓨셔/플럼 라이트 `#C026D3` / 다크 `#E879F9` (2026-11-13, 예전 회색 `#94A3B8`은 `colors.input`과 구분되지 않아 교체). 구독 `#E11D74`(라이트, 흰 배경 4.54:1) / `#F472B6`(다크), danger와 색상환 분리 (2026-12-16).
     - 다섯 색은 색상환에서 겹치지 않게 둔다. 회색 계열은 쓰지 않는다 (비선택 필과 구분 불가). 틴트는 `${color}22`처럼 hex 알파를 붙이므로 6자리 hex만 쓴다.
     - `ItemFormModal` 카테고리 칩: `Chip accentColor`로 카테고리 색 점을 표시하고, 선택은 차콜 캡슐(`chipSelected`) + 굵은 글씨 + 점 둘레 링. 아이콘 그리드 선택 칸은 카테고리 색 틴트 `29`(약 16%) + 2pt 테두리.
   - iOS만 `BlurView` 사용. Android는 블러 없이 `*Fallback`(불투명도↑)으로 폴백 — SDK 58 Android 블러는 `BlurTargetView`가 필요하고 리스트 성능 비용이 크다.
@@ -341,13 +341,13 @@ export interface ConsumableItem {
   | 배너 단위 ID (`/`) | `ca-app-pub-9266769830924125/1299986179` | `ca-app-pub-9266769830924125/3814468879` |
 
   - `getAdUnitId()`: **`__DEV__`에서는 무조건 Google 테스트 ID**(`TestIds`, 모듈이 없으면 같은 값의 `ADMOB_TEST_UNIT_IDS`) — 무효 트래픽으로 인한 계정 정지 방지. 프로덕션(`!__DEV__`)에서만 실제 단위 ID.
-  - **맞춤형 허용:** `requestNonPersonalizedAdsOnly: false`. ATT 미요청이라 iOS IDFA는 쓰지 않고 Android 광고 ID는 기기 설정에 따른다. UMP(AdsConsent) 미도입 — 도입 시 방침·스토어 개인정보 라벨을 함께 바꾼다.
+  - **맞춤형 허용:** `requestNonPersonalizedAdsOnly: false`. ATT 미요청이라 iOS IDFA는 쓰지 않고 Android 광고 ID는 기기 설정에 따른다. UMP(AdsConsent) 도입(1.1.1) — `src/utils/adsConsent.ts`, EEA·UK는 동의 후에만 광고 요청, 설정 '광고 개인정보 옵션'에서 변경.
   - App ID는 `ADMOB_CONFIG.appId`와 `app.json` 플러그인(`iosAppId`/`androidAppId`) **두 곳이 같은 값**이어야 한다.
 - `app.json` 플러그인 설정 (`npx expo config --type introspect`로 Info.plist 반영 확인):
   - ⛔ `userTrackingUsageDescription`(iOS `NSUserTrackingUsageDescription`)은 **넣지 않는다** (2026-11-09 제거). ATT 팝업을 띄우지 않는데 문구만 있으면 Apple 심사 반려(Guideline 5.1.2) 사유가 된다. introspect 결과에 `NSUserTrackingUsageDescription`이 없어야 한다.
   - `skAdNetworkItems` → iOS `SKAdNetworkItems` 50개 (Google `cstr6suwn9` + Google 권장 서드파티 구매자 목록, https://developers.google.com/admob/ios/3p-skadnetworks 2026-11-09 기준). 플러그인은 이 옵션이 없으면 아무것도 넣지 않으므로 **목록을 지우지 않는다**. Google이 목록을 갱신하면 같이 갱신한다.
 - 실광고 로드 실패 시: 배너는 Mock 자리표시자로 자리를 유지한다 → 사용자 흐름을 막지 않는다.
-- ATT: 사용하지 않는다 (권한 요청·문구 모두 없음, `NSUserTrackingUsageDescription` 금지). 맞춤형 광고 허용 상태(`requestNonPersonalizedAdsOnly: false`)이며 UMP 미도입. ATT·UMP를 추가하려면 `expo-tracking-transparency` + 문구 + UMP 동의 흐름을 **함께** 넣고 방침(§3.5.1)·스토어 라벨도 고친다.
+- ATT: 사용하지 않는다 (권한 요청·문구 모두 없음, `NSUserTrackingUsageDescription` 금지). 맞춤형 광고 허용 상태(`requestNonPersonalizedAdsOnly: false`)이며 UMP 도입(1.1.1, canRequestAds일 때만 SDK 초기화·배너). ATT를 추가하려면 `expo-tracking-transparency` + 문구를 넣고 방침(§3.5.1)·스토어 라벨도 고친다.
 
 #### AdMob 실광고 동작 확인 (EAS Build)
 

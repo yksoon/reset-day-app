@@ -7,7 +7,7 @@ import { palette, useAppTheme } from '@/constants/theme';
 import { getCurrentLanguage } from '@/i18n/useI18n';
 import { useConsumableStore } from '@/store/useConsumableStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
-import { initializeAds } from '@/utils/admob';
+import { initializeAds } from '@/utils/adsConsent';
 import { loadAffiliateConfig } from '@/utils/affiliate';
 import {
   configureNotificationHandler,
