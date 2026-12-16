@@ -1,4 +1,6 @@
+2026-12-17 1.1.1 심사 승인 → annotated 태그 v1.1.1=6adf3a8 push(iOS 빌드11 c0687b84·Android vc9 96b32a31, 런타임 72a6f3e1/1fcf0f8e, 이후 1.1.1 OTA 없음). 다음: 1.1.2 준비 시 PROGRESS 정리.
 2026-12-16 1.1.1 제출: iOS 빌드 11 심사 WAITING_FOR_REVIEW, Android vc9 alpha 제출
+- 2026-12-16 1.1.1 방침·약관 사이트 배포 완료(yksoon.github.io 0181817, UMP 문구 공개 확인) — deploy-site 승인 대기 항목 해소.
 - 완료: UMP·compareAsc·아이콘 라벨·구독색·법률 생성물 커밋 6adf3a8 push. iOS EAS c0687b84(1.1.1 빌드 11, AFTER_APPROVAL), 메타 4개 언어, 스크린샷 6.9·iPad·Duo(10장) 교체, reviewSubmission c2ad8f0d. Android EAS 96b32a31 vc9 → alpha 제출.
 - 변경 파일: src/utils/adsConsent.ts 외 앱 코드·docs·store 문서(커밋 6adf3a8), 스크린샷 PNG 미커밋.
 - 승인 대기 원격 배포: deploy-site.sh(방침 사이트). **개인정보처리방침 갱신 필요**(UMP·맞춤형 광고 문구 반영본 배포 전). Play 등록정보·ASC App Privacy는 사용자가 처리함.
