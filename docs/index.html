@@ -75,6 +75,14 @@
         background: linear-gradient(135deg, #3f86ff, #4fd1c5); color: #fff;
       }
       .hero h1 { font-size: 30px; }
+      .stores { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 20px 0 0; }
+      .stores a {
+        display: inline-flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 14px;
+        background: var(--text); color: var(--bg); text-decoration: none; font-weight: 600; line-height: 1.2; text-align: left;
+      }
+      .stores a small { display: block; font-size: 11px; font-weight: 500; opacity: 0.8; }
+      .stores a svg { width: 22px; height: 22px; fill: currentColor; flex: none; }
+      .stores a.first { order: -1; }
       .tagline { margin: 4px 0 0; color: var(--text-2); }
       .features { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 12px; }
       .features li {
@@ -98,6 +106,25 @@
         <p class="eyebrow">생활 소모품 교체 주기 &amp; 디데이 알림</p>
         <h1>리셋데이 (ResetDay)</h1>
         <p class="tagline">칫솔, 샤워기 필터, 정수기 필터, 에어컨 필터, 자동차 와이퍼…<br />잊기 쉬운 교체 시기를 대신 기억해 드려요.</p>
+        <div class="stores">
+          <a id="store-ios" href="https://apps.apple.com/app/id6842860281" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.8-3-.8c-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7 2-1.1 2.8-2.2c.9-1.3 1.2-2.5 1.3-2.6-.1 0-2.5-1-2.5-3.9zM14.2 5.8c.6-.8 1.1-1.9.9-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-.9 2.9 1 .1 2.1-.5 2.7-1.3z"/></svg>
+            <span><small>Download on the</small>App Store</span>
+          </a>
+          <a id="store-android" href="https://play.google.com/store/apps/details?id=com.yksoon.resetday" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5v17c0 .5.5.8.9.5l14-8.5c.4-.2.4-.8 0-1l-14-8.5C5.5 2.7 5 3 5 3.5z"/></svg>
+            <span><small>GET IT ON</small>Google Play</span>
+          </a>
+        </div>
+        <script>
+          (function () {
+            var ua = navigator.userAgent || '';
+            var id = /Android/i.test(ua) ? 'store-android'
+              : (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 'store-ios' : '';
+            var el = id && document.getElementById(id);
+            if (el) el.className = 'first';
+          })();
+        </script>
       </section>
       <ul class="features">
         <li>🗓️ 교체 주기 D-Day<span>칫솔·필터·와이퍼 등 소모품의 다음 교체일을 자동으로 계산해요.</span></li>

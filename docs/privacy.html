@@ -75,6 +75,14 @@
         background: linear-gradient(135deg, #3f86ff, #4fd1c5); color: #fff;
       }
       .hero h1 { font-size: 30px; }
+      .stores { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 20px 0 0; }
+      .stores a {
+        display: inline-flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 14px;
+        background: var(--text); color: var(--bg); text-decoration: none; font-weight: 600; line-height: 1.2; text-align: left;
+      }
+      .stores a small { display: block; font-size: 11px; font-weight: 500; opacity: 0.8; }
+      .stores a svg { width: 22px; height: 22px; fill: currentColor; flex: none; }
+      .stores a.first { order: -1; }
       .tagline { margin: 4px 0 0; color: var(--text-2); }
       .features { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 12px; }
       .features li {
